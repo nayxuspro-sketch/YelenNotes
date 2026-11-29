@@ -171,9 +171,25 @@ def _decode_private_key(stored: bytes) -> bytes:
 
 def _load_private_key(path: Path) -> Ed25519PrivateKey:
     try:
-        key = serialization.load_pem_private_key(_decode_private_key(path.read_bytes()), password=None)
-    except (OSError, ValueError, TypeError) as exc:
-        raise BulletinSignatureError("La clé locale de signature des bulletins est illisible.") from exc
+        stored_key = path.read_bytes()
+    except OSError as exc:
+        raise BulletinSignatureError(
+            "Le fichier de clé locale est inaccessible; vérifiez le compte Windows et les droits du dossier de données."
+        ) from exc
+
+    try:
+        pem = _decode_private_key(stored_key)
+    except BulletinSignatureError as exc:
+        # Do not hide DPAPI failures or migration errors behind a generic PEM parsing message.
+        raise BulletinSignatureError(f"Impossible de déchiffrer la clé locale : {exc}") from exc
+
+    try:
+        key = serialization.load_pem_private_key(pem, password=None)
+    except (ValueError, TypeError) as exc:
+        raise BulletinSignatureError(
+            "Le fichier de clé locale est endommagé ou son format est invalide. "
+            "Ne le supprimez pas : restaurez une sauvegarde de la clé avant toute réémission."
+        ) from exc
     if not isinstance(key, Ed25519PrivateKey):
         raise BulletinSignatureError("La clé locale des bulletins n'est pas une clé Ed25519 valide.")
     return key

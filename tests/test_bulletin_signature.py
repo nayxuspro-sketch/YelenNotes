@@ -12,6 +12,7 @@ from reportlab.pdfgen import canvas
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import ROLE_SUPER_ADMIN, User
+from yelen_notes.services import bulletin_signature_service
 from yelen_notes.security import ensure_user_role_synced
 from yelen_notes.services.bulletin_signature_service import (
     BulletinSignatureError,
@@ -52,6 +53,26 @@ def test_bulletin_signing_key_is_created_once_and_public_key_export_is_stable(ap
     assert bulletin_public_key_id(second_load.public_key()) == key_id
     assert serialization.load_pem_public_key(public_pem) == private_key.public_key()
     assert (paths.data_dir / "keys" / "ovicloud_bulletin_signing_private.pem").is_file()
+
+
+def test_unreadable_local_key_reports_recovery_guidance(tmp_path):
+    key_path = tmp_path / "ovicloud_bulletin_signing_private.pem"
+    key_path.write_bytes(b"not-a-private-key")
+
+    with pytest.raises(BulletinSignatureError, match="endommagé|format est invalide"):
+        bulletin_signature_service._load_private_key(key_path)
+
+
+def test_dpapi_failure_is_not_hidden_as_generic_key_parse_error(tmp_path, monkeypatch):
+    key_path = tmp_path / "ovicloud_bulletin_signing_private.pem"
+    key_path.write_bytes(b"OVC-BULLETIN-DPAPI1\\nencrypted")
+
+    def fail_to_decrypt(_stored):
+        raise BulletinSignatureError("Windows DPAPI a refusé la clé locale (erreur 13).")
+
+    monkeypatch.setattr(bulletin_signature_service, "_decode_private_key", fail_to_decrypt)
+    with pytest.raises(BulletinSignatureError, match="Impossible de déchiffrer.*DPAPI.*13"):
+        bulletin_signature_service._load_private_key(key_path)
 
 
 def test_signed_multi_page_bulletin_verifies_locally_and_binds_each_page():
