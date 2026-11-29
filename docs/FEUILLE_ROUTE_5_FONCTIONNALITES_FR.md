@@ -24,7 +24,7 @@ Produit un résumé audio du bulletin, accompagné d’un texte simple. On pourr
 
 Chaque bulletin reçoit une signature numérique et un QR code. Un vérificateur local permet à l’école ou à la CEB de confirmer qu’il est authentique, même sans Internet, et de détecter une modification du document.
 
-**État :** non développé.
+**État :** développement en cours sur la branche active. Les bulletins périodiques et annuels sont signés par page avec une clé Ed25519 propre à l’école; chaque page reçoit un QR vérifiable hors ligne dans l’application ou avec l’outil local. La CEB doit approuver la clé publique par un canal indépendant. Tests automatisés réussis; le build Windows, les ACL/DPAPI réels et la recette papier/CEB restent à valider avant de déclarer la fonctionnalité livrée.
 
 ## 5. Communication familiale adaptée au faible réseau
 

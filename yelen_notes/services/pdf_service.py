@@ -9,9 +9,10 @@ from __future__ import annotations
 import io
 from datetime import datetime
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Callable, Sequence
 from xml.sax.saxutils import escape
 
+import fitz
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
@@ -31,6 +32,10 @@ from reportlab.platypus import (
 
 from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.bulletin_signature_service import (
+    load_or_create_bulletin_signing_key,
+    sign_bulletin_pdf,
+)
 from yelen_notes.version import APP_NAME
 from yelen_notes.services.calculation_service import (
     PROPOSITION_NON_DETERMINE,
@@ -806,18 +811,87 @@ def _build_single_periodic_bulletin_flowables(
     return flow
 
 
+def _generate_signed_bulletin_batch(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    selected_rows: Sequence[StudentPeriodComputed | StudentAnnualComputed],
+    *,
+    title: str,
+    document_type: str,
+    empty_message: str,
+    build_flowables: Callable[[Any, dict[str, ParagraphStyle], float], list],
+) -> bytes:
+    """Construit chaque bulletin séparément, le signe page par page puis assemble le lot."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    margin = 11 * mm
+    usable_width = A4[0] - 2 * margin
+    signing_key = load_or_create_bulletin_signing_key(paths) if selected_rows else None
+    combined = fitz.open()
+
+    if not selected_rows:
+        buffer = io.BytesIO()
+        empty_doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=margin,
+            rightMargin=margin,
+            topMargin=10 * mm,
+            bottomMargin=48 * mm,
+            title=title,
+        )
+        empty_doc.build(
+            [Paragraph(empty_message, styles["doc_title"])],
+            onFirstPage=_footer_canvas_callback,
+            onLaterPages=_footer_canvas_callback,
+        )
+        empty_pdf = fitz.open(stream=buffer.getvalue(), filetype="pdf")
+        try:
+            combined.insert_pdf(empty_pdf)
+        finally:
+            empty_pdf.close()
+    else:
+        for row in selected_rows:
+            buffer = io.BytesIO()
+            single_doc = SimpleDocTemplate(
+                buffer,
+                pagesize=A4,
+                leftMargin=margin,
+                rightMargin=margin,
+                topMargin=10 * mm,
+                bottomMargin=48 * mm,  # réserve le cartouche de vérification QR
+                title=title,
+            )
+            single_doc.build(
+                build_flowables(row, styles, usable_width),
+                onFirstPage=_footer_canvas_callback,
+                onLaterPages=_footer_canvas_callback,
+            )
+            signed_bytes = sign_bulletin_pdf(
+                buffer.getvalue(),
+                private_key=signing_key,
+                issuer_name=settings.school_name or "Établissement",
+                document_type=document_type,
+            )
+            signed_document = fitz.open(stream=signed_bytes, filetype="pdf")
+            try:
+                combined.insert_pdf(signed_document)
+            finally:
+                signed_document.close()
+
+    combined.set_metadata({"title": title, "author": settings.school_name or "OviCloud Notes"})
+    result = combined.tobytes(garbage=4, deflate=True)
+    combined.close()
+    return result
+
+
 def generate_periodic_bulletins_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,
     results: PeriodClassResults,
     enrollment_ids: Sequence[int] | None = None,
 ) -> bytes:
-    """Produit 1 ou plusieurs bulletins périodiques dans un même PDF A4 séparés par page (§12.1, §12.2 CdC)."""
-    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
-    styles = _build_styles(font_reg, font_bold)
-    margin = 11 * mm
-    usable_width = A4[0] - 2 * margin
-
+    """Produit des bulletins périodiques A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
         wanted = set(enrollment_ids)
         selected_rows = [
@@ -825,33 +899,18 @@ def generate_periodic_bulletins_pdf(
         ]
     else:
         selected_rows = list(results.active_rows)
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=A4,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=10 * mm,
-        bottomMargin=13 * mm,
-        title=f"Bulletins - {results.academic_class.name} - {results.period.name}",
+    title = f"Bulletins - {results.academic_class.name} - {results.period.name}"
+    return _generate_signed_bulletin_batch(
+        settings,
+        paths,
+        selected_rows,
+        title=title,
+        document_type="periodic",
+        empty_message="Aucun élève sélectionné pour l'édition du bulletin.",
+        build_flowables=lambda row, styles, width: _build_single_periodic_bulletin_flowables(
+            settings, paths, results, row, styles, width
+        ),
     )
-
-    story: list = []
-    for idx, st_row in enumerate(selected_rows):
-        if idx > 0:
-            story.append(PageBreak())
-        story.extend(
-            _build_single_periodic_bulletin_flowables(
-                settings, paths, results, st_row, styles, usable_width
-            )
-        )
-
-    if not story:
-        story.append(Paragraph("Aucun élève sélectionné pour l'édition du bulletin.", styles["doc_title"]))
-
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
-    return buf.getvalue()
 
 
 def _build_single_annual_bulletin_flowables(
@@ -1060,12 +1119,7 @@ def generate_annual_bulletins_pdf(
     annual_results: AnnualClassResults,
     enrollment_ids: Sequence[int] | None = None,
 ) -> bytes:
-    """Produit 1 ou plusieurs bulletins scolaires annuels dans un même PDF A4 (§12.2, §12.3 CdC)."""
-    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
-    styles = _build_styles(font_reg, font_bold)
-    margin = 11 * mm
-    usable_width = A4[0] - 2 * margin
-
+    """Produit des bulletins annuels A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
         wanted = set(enrollment_ids)
         selected_rows = [
@@ -1075,33 +1129,18 @@ def generate_annual_bulletins_pdf(
         ]
     else:
         selected_rows = list(annual_results.active_rows)
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=A4,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=10 * mm,
-        bottomMargin=13 * mm,
-        title=f"Bulletins annuels - {annual_results.academic_class.name}",
+    title = f"Bulletins annuels - {annual_results.academic_class.name}"
+    return _generate_signed_bulletin_batch(
+        settings,
+        paths,
+        selected_rows,
+        title=title,
+        document_type="annual",
+        empty_message="Aucun élève sélectionné pour l'édition du bulletin annuel.",
+        build_flowables=lambda row, styles, width: _build_single_annual_bulletin_flowables(
+            settings, paths, annual_results, row, styles, width
+        ),
     )
-
-    story: list = []
-    for idx, st_row in enumerate(selected_rows):
-        if idx > 0:
-            story.append(PageBreak())
-        story.extend(
-            _build_single_annual_bulletin_flowables(
-                settings, paths, annual_results, st_row, styles, usable_width
-            )
-        )
-
-    if not story:
-        story.append(Paragraph("Aucun élève sélectionné pour l'édition du bulletin annuel.", styles["doc_title"]))
-
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
-    return buf.getvalue()
 
 
 def generate_synoptic_period_pdf(

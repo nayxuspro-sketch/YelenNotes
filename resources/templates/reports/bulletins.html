@@ -8,6 +8,12 @@
         <h1 class="yn-page-title mb-1">Bulletins scolaires périodiques et annuels (A4 PDF)</h1>
         <p class="text-muted small mb-0">Aperçu fidèle avant impression et édition individuelle, par sélection ou pour toute la classe.</p>
     </div>
+    {% if can_manage_bulletin_keys %}
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.bulletin_signature_public_key_download') }}">{{ icon('shield-check', 14) }} Exporter la clé publique pour la CEB</a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('reports.bulletin_verify_offline') }}">{{ icon('shield-check', 14) }} Vérifier un bulletin hors ligne</a>
+    </div>
+    {% endif %}
 </div>
 
 <!-- Sélection Classe / Type de bulletin / Période -->

@@ -20,6 +20,7 @@ from flask import (
 from flask_login import current_user, login_required
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
+from yelen_notes.blueprints.licensing import super_admin_only
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     ROLE_ADMIN,
@@ -36,6 +37,7 @@ from yelen_notes.security import (
     get_accessible_classes_query,
     get_accessible_years_query,
     has_permission,
+    is_super_admin,
     is_strictly_scoped_parent,
     permission_required,
     record_audit_log,
@@ -64,6 +66,11 @@ from yelen_notes.services.pdf_service import (
     generate_period_releve_pdf,
     generate_periodic_bulletins_pdf,
     generate_synoptic_period_pdf,
+)
+from yelen_notes.services.bulletin_signature_service import (
+    BulletinSignatureError,
+    export_bulletin_public_key,
+    verify_bulletin_pdf,
 )
 from yelen_notes.services.speech_service import (
     MAX_BULLETIN_AUDIO_CHARS,
@@ -374,6 +381,7 @@ def bulletins_center():
         preview_enrollment_id=preview_enrollment_id,
         audio_summary=audio_summary,
         can_generate_bulletin_audio=has_permission(current_user, "bulletins.print"),
+        can_manage_bulletin_keys=is_super_admin(current_user),
     )
 
 
@@ -469,7 +477,11 @@ def bulletins_pdf():
 
     if scope == "ANNUEL":
         ann_res = compute_annual_class_results(ac)
-        pdf_bytes = generate_annual_bulletins_pdf(settings, paths, ann_res, enrollment_ids=selected_ids)
+        try:
+            pdf_bytes = generate_annual_bulletins_pdf(settings, paths, ann_res, enrollment_ids=selected_ids)
+        except BulletinSignatureError as exc:
+            flash(f"Signature du bulletin impossible : {exc}", "danger")
+            return redirect(url_for("reports.bulletins_center", class_id=ac.id, scope=scope))
         suffix = f"eleve_{single_id}" if single_id else "classe_entiere"
         fname = f"bulletins_annuels_{ac.name.replace(' ', '_')}_{ac.school_year.label}_{suffix}.pdf"
     else:
@@ -477,16 +489,102 @@ def bulletins_pdf():
         if period.school_year_id != ac.school_year_id:
             abort(403)
         p_res = compute_period_class_results(ac, period)
-        pdf_bytes = generate_periodic_bulletins_pdf(settings, paths, p_res, enrollment_ids=selected_ids)
+        try:
+            pdf_bytes = generate_periodic_bulletins_pdf(settings, paths, p_res, enrollment_ids=selected_ids)
+        except BulletinSignatureError as exc:
+            flash(f"Signature du bulletin impossible : {exc}", "danger")
+            return redirect(
+                url_for("reports.bulletins_center", class_id=ac.id, period_id=period.id, scope=scope)
+            )
         suffix = f"eleve_{single_id}" if single_id else "classe_entiere"
         fname = f"bulletins_{ac.name.replace(' ', '_')}_{period.short_code}_{ac.school_year.label}_{suffix}.pdf"
 
     _archive_document(paths.bulletins_dir, fname, pdf_bytes)
+    issued_results = ann_res if scope == "ANNUEL" else p_res
+    issued_rows = issued_results.active_rows + issued_results.inactive_rows
+    selected_set = set(selected_ids) if selected_ids is not None else None
+    actual_bulletin_count = sum(
+        1 for row in issued_rows if selected_set is None or row.enrollment.id in selected_set
+    )
+    _public_key_pem, signing_key_id = export_bulletin_public_key(paths)
+    record_audit_log(
+        "OFFICIAL_BULLETIN_SIGNED",
+        f"Émission d'un lot de bulletins {scope.lower()} signé pour la classe {ac.name}",
+        module="bulletins",
+        details={
+            "class_id": ac.id,
+            "scope": scope,
+            "bulletin_count": actual_bulletin_count,
+            "signing_key_id": signing_key_id,
+            "filename": fname,
+        },
+        commit=True,
+    )
     return send_file(
         io.BytesIO(pdf_bytes),
         mimetype="application/pdf",
         as_attachment=(not inline),
         download_name=fname,
+    )
+
+
+@reports_bp.route("/administration/bulletins/cle-publique")
+@super_admin_only
+def bulletin_signature_public_key_download():
+    """Exporte le certificat public que la CEB doit approuver par un canal indépendant."""
+    paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
+    try:
+        public_pem, key_id = export_bulletin_public_key(paths)
+    except BulletinSignatureError as exc:
+        flash(f"Clé publique indisponible : {exc}", "danger")
+        return redirect(url_for("reports.bulletins_center"))
+    record_audit_log(
+        "BULLETIN_PUBLIC_KEY_EXPORTED",
+        f"Export de la clé publique de signature des bulletins ({key_id})",
+        module="bulletins",
+        details={"key_id": key_id},
+        commit=True,
+    )
+    response = send_file(
+        io.BytesIO(public_pem),
+        mimetype="application/x-pem-file",
+        as_attachment=True,
+        download_name=f"ovicloud-bulletin-{key_id}.pem",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-OviCloud-Bulletin-Key-Id"] = key_id
+    return response
+
+
+@reports_bp.route("/administration/bulletins/verifier", methods=["GET", "POST"])
+@super_admin_only
+def bulletin_verify_offline():
+    verification = None
+    error_message = None
+    if request.method == "POST":
+        uploaded_pdf = request.files.get("bulletin_pdf")
+        uploaded_key = request.files.get("trusted_public_key")
+        if not uploaded_pdf or not uploaded_pdf.filename or not uploaded_pdf.filename.lower().endswith(".pdf"):
+            error_message = "Sélectionnez le bulletin PDF à vérifier."
+        elif not uploaded_key or not uploaded_key.filename or not uploaded_key.filename.lower().endswith((".pem", ".pub")):
+            error_message = "Sélectionnez la clé publique de confiance remise par l'école."
+        else:
+            pdf_bytes = uploaded_pdf.stream.read(64 * 1024 * 1024 + 1)
+            public_pem = uploaded_key.stream.read(16 * 1024 + 1)
+            if len(pdf_bytes) > 64 * 1024 * 1024 or len(public_pem) > 16 * 1024:
+                error_message = "Le PDF dépasse 64 Mio ou le fichier de clé dépasse 16 Kio."
+            else:
+                try:
+                    verification = verify_bulletin_pdf(
+                        pdf_bytes,
+                        trusted_public_key_pem=public_pem,
+                    )
+                except BulletinSignatureError as exc:
+                    error_message = str(exc)
+    return render_template(
+        "reports/verify_bulletin.html",
+        verification=verification,
+        error_message=error_message,
     )
 
 

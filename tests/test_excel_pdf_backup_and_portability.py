@@ -25,6 +25,10 @@ from yelen_notes.models import (
     User,
 )
 from yelen_notes.paths import build_runtime_paths, is_network_unc_path
+from yelen_notes.services.bulletin_signature_service import (
+    export_bulletin_public_key,
+    verify_bulletin_pdf,
+)
 from yelen_notes.services.backup_service import (
     BackupError,
     create_safe_backup,
@@ -133,6 +137,9 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         pdf_rank_a = generate_merit_ranking_pdf(settings, paths, ann_res, is_annual=True)
         pdf_bul_p = generate_periodic_bulletins_pdf(settings, paths, p_res)
         pdf_bul_a = generate_annual_bulletins_pdf(settings, paths, ann_res)
+        trusted_bulletin_key, _key_id = export_bulletin_public_key(paths)
+        assert verify_bulletin_pdf(pdf_bul_p, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
+        assert verify_bulletin_pdf(pdf_bul_a, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
 
         for doc_bytes in (pdf_releve, pdf_rank_p, pdf_rank_a, pdf_bul_p, pdf_bul_a):
             assert doc_bytes.startswith(b"%PDF-")

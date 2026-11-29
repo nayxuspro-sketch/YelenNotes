@@ -9,6 +9,7 @@ Les données scolaires sont stockées séparément dans C:\\ProgramData\\YelenNo
 """
 
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 ROOT_DIR = Path(SPECPATH).resolve().parent
 
@@ -29,7 +30,21 @@ update_public_key = ROOT_DIR / "config" / "ovicloud_update_pub.pem"
 if update_public_key.is_file():
     added_files.append((str(update_public_key), "config"))
 
+# Modules runtime-découverts par le signataire et le vérificateur QR local.
+extra_datas = []
+extra_binaries = []
+extra_hiddenimports = []
+for package_name in ("fitz", "pymupdf", "qrcode"):
+    package_datas, package_binaries, package_hiddenimports = collect_all(package_name)
+    extra_datas.extend(package_datas)
+    extra_binaries.extend(package_binaries)
+    extra_hiddenimports.extend(package_hiddenimports)
+
 hidden_imports = [
+    "fitz",
+    "pymupdf",
+    "qrcode",
+    "zxingcpp",
     "waitress",
     "logging.config",
     "sqlalchemy.dialects.sqlite",
@@ -47,13 +62,14 @@ hidden_imports = [
     "cryptography.hazmat.backends.openssl",
     "cryptography.hazmat.primitives.asymmetric.ed25519",
     "cryptography.hazmat.primitives.serialization",
+    *extra_hiddenimports,
 ]
 
 a = Analysis(
     [str(ROOT_DIR / "run.py")],
     pathex=[str(ROOT_DIR)],
-    binaries=[],
-    datas=added_files,
+    binaries=extra_binaries,
+    datas=added_files + extra_datas,
     hiddenimports=hidden_imports,
     hookspath=[],
     hooksconfig={},

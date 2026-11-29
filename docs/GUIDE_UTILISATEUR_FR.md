@@ -76,6 +76,8 @@ Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la c
 
 Les **Relevés de notes**, le **Classement de mérite** et le **Tableau synoptique** proposent les synthèses correspondant aux filtres choisis. Vérifiez l'année, la période, la classe, les effectifs et les matières avant tout export PDF ou Excel. Les résultats incomplets ne doivent pas être interprétés comme des décisions définitives.
 
+Dans un build qui intègre les bulletins vérifiables, chaque page de bulletin comporte un QR signé. Le Super Admin peut exporter la clé publique à remettre à la CEB par un canal de confiance et ouvrir le vérificateur hors ligne. Consultez [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) avant de diffuser ces PDF.
+
 La **Proposition de fin d'année** récapitule les résultats annuels et peut afficher des propositions automatiques. Elles sont des aides à la décision pédagogique : l'autorité compétente doit examiner et valider les décisions définitives avant leur diffusion ou le passage d'année.
 
 ![Proposition annuelle — classe et élèves fictifs](images/06-proposition-fin-annee.png)
