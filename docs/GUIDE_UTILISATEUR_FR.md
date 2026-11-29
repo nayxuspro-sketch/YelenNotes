@@ -82,11 +82,11 @@ La **Proposition de fin d'année** récapitule les résultats annuels et peut af
 
 ![Proposition annuelle — classe et élèves fictifs](images/06-proposition-fin-annee.png)
 
-## 7. Communication familiale par SMS — préparation locale
+## 7. Communication familiale par SMS — file locale et SMSGate
 
-La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner le choix de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
+La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner hors ligne le choix recueilli auprès de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
 
-Dans cette première étape, l'application prépare un aperçu local quand une absence est enregistrée ou qu'un bulletin est généré. Les messages n'incluent ni note, ni moyenne, ni appréciation, ni motif d'absence. **Aucun SMS n'est envoyé** : l'interface du téléphone connecté n'est pas encore identifiée ou validée. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les limites, le consentement et la protection des numéros.
+Les événements créent des aperçus dans la file locale. L'envoi utilise SMSGate Local Server sur Android, après vérification de disponibilité et confirmation manuelle de chaque message. L'absence ne contient que le prénom et la date; le message de résultats annonce uniquement que le bulletin est disponible. Aucun chiffre ou appréciation n'est transmis. L'intégration est testée automatiquement, mais le téléphone, le réseau local, la SIM et l'envoi réel n'ont pas été testés; ne présumez pas d'une compatibilité USB/Bluetooth. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les étapes, les précautions HTTP et les limites.
 
 ## 8. Sauvegarder et protéger les données
 

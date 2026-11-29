@@ -28,6 +28,7 @@ from yelen_notes.models import (
     ClassEnrollment,
     EstablishmentSettings,
     EvaluationPeriod,
+    FamilySmsGatewayConfig,
     FamilySmsOutbox,
     FamilySmsPreference,
     ParentStudentLink,
@@ -62,6 +63,10 @@ from yelen_notes.services.family_sms_service import (
     SMS_ABSENCE,
     SMS_CANCELLED,
     SMS_PENDING_REVIEW,
+    SMS_SENDING,
+    SMS_SUBMITTED,
+    SMS_FAILED,
+    SMS_UNKNOWN,
     SMS_RESULTS,
     SMS_SOURCE_PARENT,
     SMS_SOURCE_SCHOOL,
@@ -69,8 +74,27 @@ from yelen_notes.services.family_sms_service import (
     enqueue_for_student,
     normalize_phone_number,
 )
+from yelen_notes.services.smsgate_local_service import (
+    SmsGateEndpoint,
+    SmsGateError,
+    SmsGateOutcomeUnknown,
+    SmsGateRejected,
+    check_smsgate_health,
+    decrypt_smsgate_password,
+    encrypt_smsgate_password,
+    normalize_smsgate_base_url,
+    send_smsgate_sms,
+)
 
 operations_bp = Blueprint("operations", __name__)
+
+
+def _load_smsgate_endpoint(establishment_id: int) -> SmsGateEndpoint:
+    config = FamilySmsGatewayConfig.query.filter_by(establishment_id=establishment_id).first()
+    if config is None:
+        raise SmsGateError("Aucun serveur local SMSGate n'est configuré pour cet établissement.")
+    password = decrypt_smsgate_password(config.password_ciphertext, current_app.config["SECRET_KEY"])
+    return SmsGateEndpoint(config.base_url, config.username, password)
 
 
 @operations_bp.route("/espace-parent")
@@ -288,6 +312,186 @@ def family_sms_center():
             flash("Choix de la famille enregistrés. Conservez le consentement recueilli par l'école.", "success")
             return redirect(url_for("operations.family_sms_center"))
 
+        if action == "save_gateway":
+            establishment_id = get_current_establishment_id(current_user)
+            if not user_can_access_establishment(current_user, establishment_id):
+                abort(403)
+            existing = FamilySmsGatewayConfig.query.filter_by(establishment_id=establishment_id).first()
+            if request.form.get("clear_gateway") == "1":
+                if existing:
+                    db.session.delete(existing)
+                record_audit_log(
+                    "FAMILY_SMS_GATEWAY_REMOVED",
+                    "Configuration du serveur local SMSGate supprimée",
+                    module="communication_familles",
+                    establishment_id=establishment_id,
+                    commit=True,
+                )
+                flash("Configuration SMSGate supprimée.", "info")
+                return redirect(url_for("operations.family_sms_center"))
+            try:
+                base_url = normalize_smsgate_base_url(request.form.get("base_url", ""))
+                username = (request.form.get("gateway_username") or "").strip()
+                password = request.form.get("gateway_password") or ""
+                if not username or len(username) > 128:
+                    raise SmsGateError("Le nom d'utilisateur SMSGate est obligatoire (128 caractères maximum).")
+                if not existing and not password:
+                    raise SmsGateError("Saisissez le mot de passe SMSGate affiché dans Local Server.")
+                if len(password) > 256:
+                    raise SmsGateError("Le mot de passe SMSGate dépasse 256 caractères.")
+            except SmsGateError as exc:
+                flash(str(exc), "danger")
+                return redirect(url_for("operations.family_sms_center"))
+
+            gateway = existing or FamilySmsGatewayConfig(establishment_id=establishment_id)
+            gateway.base_url = base_url
+            gateway.username = username
+            if password:
+                gateway.password_ciphertext = encrypt_smsgate_password(
+                    password, current_app.config["SECRET_KEY"]
+                )
+            db.session.add(gateway)
+            record_audit_log(
+                "FAMILY_SMS_GATEWAY_SAVED",
+                "Configuration du serveur SMSGate mise à jour",
+                module="communication_familles",
+                establishment_id=establishment_id,
+                details={"host": base_url},
+                commit=True,
+            )
+            flash("Configuration SMSGate enregistrée; les identifiants sont chiffrés localement.", "success")
+            return redirect(url_for("operations.family_sms_center"))
+
+        if action == "test_gateway":
+            establishment_id = get_current_establishment_id(current_user)
+            if not user_can_access_establishment(current_user, establishment_id):
+                abort(403)
+            try:
+                check_smsgate_health(_load_smsgate_endpoint(establishment_id))
+            except SmsGateError as exc:
+                flash(f"SMSGate injoignable : {exc}", "danger")
+            else:
+                record_audit_log(
+                    "FAMILY_SMS_GATEWAY_TESTED",
+                    "Test de disponibilité du serveur SMSGate réussi",
+                    module="communication_familles",
+                    establishment_id=establishment_id,
+                    commit=True,
+                )
+                flash("SMSGate répond sur le réseau local. Aucun SMS de test n'a été envoyé.", "success")
+            return redirect(url_for("operations.family_sms_center"))
+
+        if action == "send_message":
+            outbox_id = request.form.get("outbox_id", type=int)
+            item = db.get_or_404(FamilySmsOutbox, outbox_id)
+            if not user_can_access_establishment(current_user, item.establishment_id):
+                abort(403)
+            if item.status != SMS_PENDING_REVIEW:
+                flash("Ce message n'est plus en attente de validation; aucun renvoi automatique n'est autorisé.", "warning")
+                return redirect(url_for("operations.family_sms_center"))
+            link = db.session.get(ParentStudentLink, item.parent_student_link_id)
+            preference = (
+                FamilySmsPreference.query.filter_by(parent_student_link_id=item.parent_student_link_id).first()
+                if link
+                else None
+            )
+            consent_is_current = bool(
+                preference
+                and preference.phone_number == item.destination_phone
+                and (
+                    preference.allow_absences if item.category == SMS_ABSENCE else preference.allow_results
+                )
+            )
+            if not consent_is_current:
+                item.status = SMS_CANCELLED
+                item.cancelled_at = utcnow_naive()
+                item.destination_phone = ""
+                item.message_text = ""
+                db.session.commit()
+                flash("Consentement ou numéro modifié : le message a été annulé.", "warning")
+                return redirect(url_for("operations.family_sms_center"))
+            try:
+                endpoint = _load_smsgate_endpoint(item.establishment_id)
+                normalize_smsgate_base_url(endpoint.base_url)
+            except SmsGateError as exc:
+                flash(f"Configuration SMSGate invalide : {exc}", "danger")
+                return redirect(url_for("operations.family_sms_center"))
+
+            item.status = SMS_SENDING
+            item.last_error = None
+            db.session.commit()
+            try:
+                result = send_smsgate_sms(
+                    endpoint,
+                    phone_number=item.destination_phone,
+                    message=item.message_text,
+                )
+            except SmsGateRejected as exc:
+                item.status = SMS_FAILED
+                item.last_error = str(exc)[:400]
+                item.destination_phone = ""
+                item.message_text = ""
+                record_audit_log(
+                    "FAMILY_SMS_REJECTED",
+                    f"SMSGate a refusé le message préparé #{item.id}",
+                    module="communication_familles",
+                    establishment_id=item.establishment_id,
+                    target_type="FamilySmsOutbox",
+                    target_id=item.id,
+                    details={"status": "FAILED"},
+                    commit=True,
+                )
+                flash("SMSGate a refusé ce message. Consultez le motif; aucun nouvel essai automatique ne sera lancé.", "danger")
+            except SmsGateOutcomeUnknown as exc:
+                item.status = SMS_UNKNOWN
+                item.last_error = str(exc)[:400]
+                record_audit_log(
+                    "FAMILY_SMS_OUTCOME_UNKNOWN",
+                    f"Résultat incertain pour le message préparé #{item.id}; vérifier le téléphone avant toute action",
+                    module="communication_familles",
+                    establishment_id=item.establishment_id,
+                    target_type="FamilySmsOutbox",
+                    target_id=item.id,
+                    details={"status": "UNKNOWN"},
+                    commit=True,
+                )
+                flash("Résultat d'envoi incertain. Vérifiez SMSGate sur le téléphone; ne renvoyez pas ce message pour éviter un doublon.", "warning")
+            except SmsGateError as exc:
+                item.status = SMS_FAILED
+                item.last_error = str(exc)[:400]
+                item.destination_phone = ""
+                item.message_text = ""
+                record_audit_log(
+                    "FAMILY_SMS_FAILED",
+                    f"Échec de la transmission locale du message préparé #{item.id}",
+                    module="communication_familles",
+                    establishment_id=item.establishment_id,
+                    target_type="FamilySmsOutbox",
+                    target_id=item.id,
+                    details={"status": "FAILED"},
+                    commit=True,
+                )
+                flash(f"Échec de la transmission SMSGate : {exc}", "danger")
+            else:
+                item.status = SMS_SUBMITTED
+                item.gateway_message_id = result.message_id
+                item.submitted_at = utcnow_naive()
+                item.destination_phone = ""
+                item.message_text = ""
+                item.last_error = None
+                record_audit_log(
+                    "FAMILY_SMS_SUBMITTED",
+                    f"SMSGate a accepté le message préparé #{item.id}",
+                    module="communication_familles",
+                    establishment_id=item.establishment_id,
+                    target_type="FamilySmsOutbox",
+                    target_id=item.id,
+                    details={"gateway_message_id": result.message_id},
+                    commit=True,
+                )
+                flash("SMSGate a accepté le SMS. Vérifiez son état de livraison dans l'application du téléphone.", "success")
+            return redirect(url_for("operations.family_sms_center"))
+
         if action == "cancel_message":
             outbox_id = request.form.get("outbox_id", type=int)
             item = db.get_or_404(FamilySmsOutbox, outbox_id)
@@ -325,7 +529,15 @@ def family_sms_center():
     if allowed is not None:
         outbox_query = outbox_query.filter(FamilySmsOutbox.establishment_id.in_(allowed))
     outbox = outbox_query.order_by(FamilySmsOutbox.created_at.desc(), FamilySmsOutbox.id.desc()).limit(250).all()
-    return render_template("operations/family_sms_center.html", parent_links=links, outbox=outbox)
+    establishment_id = get_current_establishment_id(current_user)
+    gateway_config = FamilySmsGatewayConfig.query.filter_by(establishment_id=establishment_id).first()
+    return render_template(
+        "operations/family_sms_center.html",
+        parent_links=links,
+        outbox=outbox,
+        gateway_config=gateway_config,
+        gateway_configured=bool(gateway_config),
+    )
 
 
 @operations_bp.route("/suivi-absences", methods=["GET", "POST"])

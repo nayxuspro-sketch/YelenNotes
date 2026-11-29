@@ -1,4 +1,4 @@
-"""Préparation et file locale de SMS familiaux courts, sans transport matériel actif."""
+"""Préparation hors ligne et suivi des SMS familiaux courts."""
 
 from __future__ import annotations
 
@@ -15,6 +15,10 @@ SMS_ABSENCE = "ABSENCE"
 SMS_SOURCE_PARENT = "PARENT_PORTAL"
 SMS_SOURCE_SCHOOL = "SCHOOL_RECORDED"
 SMS_PENDING_REVIEW = "PENDING_REVIEW"
+SMS_SENDING = "SENDING"
+SMS_SUBMITTED = "SUBMITTED"
+SMS_FAILED = "FAILED"
+SMS_UNKNOWN = "UNKNOWN"
 SMS_CANCELLED = "CANCELLED"
 
 
@@ -38,7 +42,7 @@ def build_family_sms(category: str, first_names: str, *, event_date: date | None
     if category == SMS_ABSENCE:
         if event_date is None:
             raise FamilySmsError("La date est obligatoire pour un avis d'absence.")
-        message = f"Ecole : absence de {first_name} le {event_date:%d/%m}. Contactez le secretariat."
+        message = f"Absence de {first_name} le {event_date:%d/%m}."
     elif category == SMS_RESULTS:
         message = f"Ecole : bulletin de {first_name} disponible au secretariat."
     else:

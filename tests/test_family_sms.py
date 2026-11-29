@@ -8,6 +8,7 @@ from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     ClassEnrollment,
+    FamilySmsGatewayConfig,
     FamilySmsOutbox,
     FamilySmsPreference,
     ParentStudentLink,
@@ -17,6 +18,11 @@ from yelen_notes.models import (
     User,
 )
 from yelen_notes.security import ensure_user_role_synced
+from yelen_notes.services.smsgate_local_service import (
+    SmsGateOutcomeUnknown,
+    SmsGateSendResult,
+    encrypt_smsgate_password,
+)
 from yelen_notes.services.family_sms_service import (
     FamilySmsError,
     SMS_ABSENCE,
@@ -74,7 +80,7 @@ def test_family_sms_messages_are_short_and_avoid_sensitive_results():
     absence = build_family_sms(SMS_ABSENCE, "Awa Mariam", event_date=date(2026, 11, 25))
     result = build_family_sms(SMS_RESULTS, "Awa Mariam")
 
-    assert absence == "Ecole : absence de Awa le 25/11. Contactez le secretariat."
+    assert absence == "Absence de Awa le 25/11."
     assert result == "Ecole : bulletin de Awa disponible au secretariat."
     assert len(absence) <= 160 and len(result) <= 160
     assert "note" not in result.lower()
@@ -129,7 +135,7 @@ def test_offline_outbox_requires_explicit_consent_and_deduplicates(app, configur
         assert len(rows) == 1
         assert rows[0].status == "PENDING_REVIEW"
         assert rows[0].destination_phone == "+22670123456"
-        assert rows[0].message_text == "Ecole : absence de Awa le 25/11. Contactez le secretariat."
+        assert rows[0].message_text == "Absence de Awa le 25/11."
         assert rows[0].parent_student_link_id == link.id
 
 
@@ -277,12 +283,172 @@ def test_absence_record_prepares_sms_only_for_consented_families(app, configured
     center = client.get("/communication-familles")
     assert center.status_code == 200
     center_text = center.get_data(as_text=True)
-    assert "Envoi matériel non configuré" in center_text
-    assert "absence de Awa le 25/11" in center_text
+    assert "SMSGate Local Server" in center_text
+    assert "Absence de Awa le 25/11." in center_text
     with app.app_context():
         queued = FamilySmsOutbox.query.one()
         assert queued.student_id == student_id
         assert queued.category == SMS_ABSENCE
-        assert "25/11" in queued.message_text
+        assert queued.message_text == "Absence de Awa le 25/11."
         assert queued.status == "PENDING_REVIEW"
         assert "note" not in queued.message_text.lower()
+
+
+def test_smsgate_config_and_confirmed_send_are_local_and_single_use(app, configured_school, monkeypatch):
+    from yelen_notes.blueprints import operations as operations_module
+
+    with app.app_context():
+        _parent, student, link = _parent_and_child(configured_school)
+        db.session.add(
+            FamilySmsPreference(
+                parent_student_link_id=link.id,
+                phone_number="+22670123456",
+                allow_absences=True,
+                allow_results=False,
+            )
+        )
+        db.session.flush()
+        enqueue_for_student(
+            student_id=student.id,
+            establishment_id=1,
+            category=SMS_ABSENCE,
+            source_key="absence:99",
+            event_date=date(2026, 11, 25),
+        )
+        admin = User.query.filter_by(username="admin").one()
+        ensure_user_role_synced(admin)
+        db.session.commit()
+        outbox_id = FamilySmsOutbox.query.one().id
+
+    client = _login(app.test_client(), "admin", "AdminPass2026!")
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    saved = client.post(
+        "/communication-familles",
+        data={
+            "csrf_token": csrf,
+            "action": "save_gateway",
+            "base_url": "http://192.168.42.129:8080",
+            "gateway_username": "school-local",
+            "gateway_password": "super-secret-gateway-password",
+        },
+        follow_redirects=True,
+    )
+    assert saved.status_code == 200
+    with app.app_context():
+        gateway = FamilySmsGatewayConfig.query.one()
+        assert gateway.base_url == "http://192.168.42.129:8080"
+        assert "super-secret-gateway-password" not in gateway.password_ciphertext
+
+    tested = {"value": False}
+
+    def health(endpoint):
+        tested["value"] = endpoint.username == "school-local" and endpoint.password == "super-secret-gateway-password"
+
+    monkeypatch.setattr(operations_module, "check_smsgate_health", health)
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    test_response = client.post(
+        "/communication-familles",
+        data={"csrf_token": csrf, "action": "test_gateway"},
+        follow_redirects=True,
+    )
+    assert test_response.status_code == 200
+    assert tested["value"] is True
+
+    sent = {"count": 0}
+
+    def fake_send(endpoint, *, phone_number, message):
+        sent["count"] += 1
+        assert endpoint.base_url == "http://192.168.42.129:8080"
+        assert phone_number == "+22670123456"
+        assert message == "Absence de Awa le 25/11."
+        return SmsGateSendResult(http_status=200, message_id="smsgate-001")
+
+    monkeypatch.setattr(operations_module, "send_smsgate_sms", fake_send)
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    send_response = client.post(
+        "/communication-familles",
+        data={"csrf_token": csrf, "action": "send_message", "outbox_id": str(outbox_id)},
+        follow_redirects=True,
+    )
+    assert send_response.status_code == 200
+    assert "accepté le SMS" in send_response.get_data(as_text=True)
+    with app.app_context():
+        queued = db.session.get(FamilySmsOutbox, outbox_id)
+        assert queued.status == "SUBMITTED"
+        assert queued.gateway_message_id == "smsgate-001"
+        assert queued.destination_phone == ""
+        assert queued.message_text == ""
+
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    client.post(
+        "/communication-familles",
+        data={"csrf_token": csrf, "action": "send_message", "outbox_id": str(outbox_id)},
+        follow_redirects=True,
+    )
+    assert sent["count"] == 1
+
+
+def test_ambiguous_smsgate_result_cannot_be_retried_automatically(app, configured_school, monkeypatch):
+    from yelen_notes.blueprints import operations as operations_module
+
+    with app.app_context():
+        _parent, student, link = _parent_and_child(configured_school)
+        db.session.add(
+            FamilySmsPreference(
+                parent_student_link_id=link.id,
+                phone_number="+22670123456",
+                allow_absences=True,
+            )
+        )
+        admin = User.query.filter_by(username="admin").one()
+        ensure_user_role_synced(admin)
+        db.session.flush()
+        enqueue_for_student(
+            student_id=student.id,
+            establishment_id=1,
+            category=SMS_ABSENCE,
+            source_key="absence:100",
+            event_date=date(2026, 11, 25),
+        )
+        db.session.add(
+            FamilySmsGatewayConfig(
+                establishment_id=1,
+                base_url="http://192.168.42.129:8080",
+                username="school-local",
+                password_ciphertext=encrypt_smsgate_password("pw", app.config["SECRET_KEY"]),
+            )
+        )
+        db.session.commit()
+        outbox_id = FamilySmsOutbox.query.one().id
+
+    client = _login(app.test_client(), "admin", "AdminPass2026!")
+    calls = {"count": 0}
+
+    def ambiguous(*_args, **_kwargs):
+        calls["count"] += 1
+        raise SmsGateOutcomeUnknown("Connexion interrompue : SMSGate a peut-être reçu le SMS.")
+
+    monkeypatch.setattr(operations_module, "send_smsgate_sms", ambiguous)
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    first = client.post(
+        "/communication-familles",
+        data={"csrf_token": csrf, "action": "send_message", "outbox_id": str(outbox_id)},
+        follow_redirects=True,
+    )
+    assert first.status_code == 200
+    with app.app_context():
+        assert db.session.get(FamilySmsOutbox, outbox_id).status == "UNKNOWN"
+
+    page = client.get("/communication-familles")
+    csrf = extract_csrf_token(page.data)
+    client.post(
+        "/communication-familles",
+        data={"csrf_token": csrf, "action": "send_message", "outbox_id": str(outbox_id)},
+        follow_redirects=True,
+    )
+    assert calls["count"] == 1

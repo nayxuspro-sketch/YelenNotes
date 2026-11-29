@@ -381,7 +381,10 @@ class FamilySmsOutbox(db.Model):
     __tablename__ = "family_sms_outbox"
     __table_args__ = (
         UniqueConstraint("dedupe_key", name="uq_family_sms_outbox_dedupe"),
-        CheckConstraint("status IN ('PENDING_REVIEW', 'CANCELLED')", name="ck_family_sms_outbox_status"),
+        CheckConstraint(
+            "status IN ('PENDING_REVIEW', 'CANCELLED', 'SENDING', 'SUBMITTED', 'FAILED', 'UNKNOWN')",
+            name="ck_family_sms_outbox_status",
+        ),
     )
 
     id = db.Column(Integer, primary_key=True)
@@ -402,11 +405,31 @@ class FamilySmsOutbox(db.Model):
     created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive, index=True)
     cancelled_at = db.Column(DateTime, nullable=True)
+    submitted_at = db.Column(DateTime, nullable=True)
+    gateway_message_id = db.Column(String(120), nullable=True)
+    last_error = db.Column(String(400), nullable=True)
 
     parent_link = db.relationship("ParentStudentLink")
     student = db.relationship("Student")
     establishment = db.relationship("Establishment")
     created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+
+class FamilySmsGatewayConfig(db.Model):
+    """Configuration locale du serveur SMSGate pour un établissement; le secret est chiffré."""
+
+    __tablename__ = "family_sms_gateway_configs"
+    __table_args__ = (UniqueConstraint("establishment_id", name="uq_family_sms_gateway_establishment"),)
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    base_url = db.Column(String(255), nullable=False)
+    username = db.Column(String(128), nullable=False)
+    password_ciphertext = db.Column(Text, nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
 
 
 class User(UserMixin, db.Model):
