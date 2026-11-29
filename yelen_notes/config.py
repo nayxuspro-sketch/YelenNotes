@@ -45,7 +45,8 @@ def build_flask_config(
         },
         "WTF_CSRF_ENABLED": True,
         "WTF_CSRF_TIME_LIMIT": 14400,  # 4h pour éviter l'expiration brutale en cours de saisie
-        "MAX_CONTENT_LENGTH": 66 * 1024 * 1024,  # marge multipart pour les archives de mise à jour limitées à 64 Mo
+        "MAX_CONTENT_LENGTH": 66 * 1024 * 1024,  # limites habituelles des formulaires fichier
+        "MAX_OFFLINE_UPDATE_REQUEST_LENGTH": 258 * 1024 * 1024,  # asset ONEDIR signé 257 Mio + multipart
         "SESSION_COOKIE_NAME": "yelen_notes_session",
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",

@@ -65,7 +65,7 @@
         <section class="card h-100">
             <div class="card-header d-flex align-items-center gap-2">{{ icon('file-up', 16) }} Installer un paquet hors ligne</div>
             <div class="card-body">
-                <p class="small text-muted">Téléchargez l'asset signé <code>ovicloud-update-&lt;tag&gt;.zip</code> de la release officielle, transférez-le ici (clé USB), puis importez-le. Limite : 65 Mo.</p>
+                <p class="small text-muted">Téléchargez l'asset signé <code>ovicloud-update-&lt;tag&gt;.zip</code> de la release officielle, transférez-le ici (clé USB), puis importez-le. C'est exactement le même paquet que celui proposé par la mise à jour en ligne; taille maximale : 257 Mio.</p>
                 <form method="post" action="{{ url_for('admin.apply_offline_update_route') }}" enctype="multipart/form-data" onsubmit="return confirm('Importer et appliquer cette mise à jour ? Une sauvegarde vérifiée sera créée avant toute modification.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
@@ -79,7 +79,11 @@
                     </div>
                     <button type="submit" class="btn btn-primary">{{ icon('upload', 14) }} Vérifier et installer le ZIP</button>
                     {% else %}
-                    <div class="text-muted small">L'import automatique est désactivé pour l'édition compilée. Suivez la procédure du kit.</div>
+                        {% if can_apply_frozen_updates %}
+                        <button type="submit" class="btn btn-primary">{{ icon('upload', 14) }} Vérifier et préparer le paquet signé</button>
+                        {% else %}
+                        <div class="text-muted small">Cette ancienne édition compilée ne contient pas l'assistant de remplacement. Passez d'abord à une version Windows qui l'intègre, en conservant le dossier <code>config</code>.</div>
+                        {% endif %}
                     {% endif %}
                 </form>
             </div>

@@ -4,7 +4,7 @@ Cette procédure est destinée au **Super Admin**, responsable de la publication
 
 ## État de compatibilité
 
-Dans une installation Python source, les routes **Mises à jour en ligne** et **Importer une mise à jour** n’acceptent que l’enveloppe Ed25519 signée; un ZIP historique sans signature est refusé. Dans le code courant, l’édition Windows compilée peut préparer une distribution ONEDIR signée puis lancer un helper PowerShell externe pour la bascule, le redémarrage, le contrôle de santé et le rollback. **Recette Windows partielle :** une bascule simulée sur une copie ONEDIR a réussi, avec redémarrage et réponse de santé 200; le dossier précédent a été conservé. Une première tentative avait été refusée lorsqu’une autre instance utilisait l’exécutable. Le rollback après échec contrôlé et l’application d’un véritable paquet signé via la route en ligne restent à tester; ne publiez pas de release pilote avant ces contrôles. L’installation v1.5.0 ne contient pas ce helper : son passage à une build ultérieure doit se faire par la procédure manuelle. Tant que chaque installation n’a pas reçu, par un canal de confiance, `config/ovicloud_update_pub.pem`, les mises à jour signées par l’interface restent refusées. Le démarrage, les données scolaires et les licences ne sont pas modifiés par cette exigence. Pour une installation Python source, `cryptography` doit être installé dans le même environnement Python que l’application (par exemple `python -m pip install cryptography==50.0.2`); une édition compilée doit inclure cette dépendance dans son build Windows.
+Les installations source acceptent uniquement une enveloppe signée Ed25519. Les builds Windows ONEDIR récents préparent le même paquet signé, en ligne ou depuis un import manuel, puis lancent un helper PowerShell pour la bascule, le redémarrage et le contrôle de santé. La création automatisée du payload ONEDIR et de l'asset commun est décrite dans [Publication et déploiement](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md). La v1.5.0 ne contient pas le helper : un remplacement manuel initial du dossier programme est requis, en conservant `config/` et le dossier de données. Une mise à jour logicielle normale ne demande aucune réémission de licence; la configuration locale est préservée par le helper. Une recette Windows réelle doit néanmoins vérifier import manuel et en ligne, conservation de licence et rollback avant diffusion générale. La clé publique `config/ovicloud_update_pub.pem` doit être provisionnée à l'avance par un canal de confiance.
 
 Ne créez pas une paire différente pour chaque école. Le Super Admin responsable de la publication crée une seule clé dédiée, enregistre et vérifie son empreinte, protège la clé privée hors ligne et distribue uniquement la clé publique à l’avance, par un canal indépendant de GitHub. La clé publique locale n’est pas téléchargée depuis la release au moment de la mise à jour : cela annulerait le bénéfice de l’authentification.
 
@@ -31,25 +31,24 @@ Remplace `C:\YELEN-NOTES` par le dossier réel de l’application (celui qui con
 
 Pour une installation déjà en service, copiez la clé publique authentifiée dans son dossier `config` avant d’utiliser l’interface. N’écrasez jamais une clé publique différente sans procédure de rotation validée. Les permissions Windows du fichier et du dossier doivent empêcher les comptes non administrateurs de le remplacer.
 
-## 2. Signer un paquet de release
+## 2. Créer et diffuser l'asset commun
 
-Préparez le ZIP officiel complet, contrôlez son contenu et sa version `VERSION.txt`, puis exécutez :
+Utilisez le script de publication, qui compile le build Windows ONEDIR, passe les tests, exclut `config/`, vérifie la structure, puis signe le payload. Il produit un seul asset signé destiné aux deux canaux. La procédure détaillée est dans [Publication et déploiement des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md).
 
 ```powershell
-python tools/sign_update_bundle.py `
-  "D:\Builds\ovicloud-notes-source.zip" `
-  "D:\Builds\ovicloud-update-v1.5.1.zip" `
-  --private-key "D:\CoffreHorsLigne\ovicloud-update-ed25519.pem"
+.\tools\publish_update_windows.ps1 `
+  -Tag "v<VERSION>" `
+  -PrivateKey "D:\CoffreHorsLigne\ovicloud-update-ed25519.pem" `
+  -ReleaseNotesFile "D:\OviCloudNotes-Releases\notes.txt"
 ```
 
-Saisissez la phrase secrète quand elle est demandée. L’outil valide d’abord la structure du ZIP et lie sa version, sa taille et son empreinte SHA-256 dans un manifeste canonique signé Ed25519. La charge signée est plafonnée à 256 Mio (enveloppe téléchargée : 257 Mio); l’import de ZIP hors ligne depuis l’interface Web reste plafonné à 65 Mio. La taille réelle de la distribution ONEDIR doit être mesurée sur le build Windows pilote avant publication. Il refuse d’écraser un paquet signé déjà présent; choisissez un nouveau chemin pour chaque tentative ou passez `--force` uniquement après vérification et sauvegarde du livrable existant (remplacement atomique). Joignez à la release GitHub l’asset signé dont le nom correspond exactement au tag, par exemple `ovicloud-update-v1.5.1.zip` pour le tag `v1.5.1`. **Ne publiez pas encore une distribution ONEDIR signée en la présentant comme installable par mise à jour en ligne : le code de bascule n’a pas été validé sur Windows.** La v1.5.0 installée ne contient pas l’assistant et ne peut pas bénéficier de cette fonction. Ne remplacez pas l’archive source historique par l’enveloppe; ne joignez jamais de clé privée.
+Ajoutez `-PublishOnline` seulement après la recette de prépublication. Sans ce paramètre, le fichier signé est produit pour remise manuelle hors ligne. Avec ce paramètre, GitHub Release reçoit le même asset `ovicloud-update-v<VERSION>.zip`, qui peut aussi être copié sur USB et importé dans une version compilée récente. La taille maximale de l'enveloppe en ligne et hors ligne est 257 Mio. Le système refuse une archive source non signée, une clé inconnue, un paquet altéré ou une version incohérente.
 
 ## 3. Contrôles avant publication
 
-- Vérifiez que la version de `VERSION.txt` correspond au tag et à celle affichée par l’outil.
-- Vérifiez l’identifiant de clé affiché et que la clé publique correspond à celle déjà provisionnée chez les clients.
-- Essayez l’installation en ligne et l’import hors ligne sur une copie de test, avec une copie de base et de licence fictives; contrôlez la sauvegarde `PRE_UPDATE`, le redémarrage et la conservation des données.
-- Confirmez le rejet d’un ZIP source non signé et d’un asset altéré; conservez le journal de validation.
-- Faites la recette sur Windows (installations Super Admin et Kit Client École séparément) avant d’annoncer la release.
+- Vérifiez l'identifiant Ed25519 affiché et sa correspondance avec la clé publique déjà provisionnée chez les clients.
+- Sur copie Windows avec données et licence de test, vérifiez import manuel et canal en ligne, sauvegarde `PRE_UPDATE`, démarrage, conservation de licence/configuration et retour arrière après échec provoqué.
+- Confirmez qu'aucune clé privée ou configuration machine n'est incluse dans le ZIP; gardez les journaux de validation.
+- Ne diffusez pas largement tant que la recette réelle Windows n'est pas réussie.
 
-La rotation ou révocation de clé exige une mise à jour de confiance préalable et une procédure pilote. Ne retirez pas l’ancienne clé ni ne modifiez les clés historiques de licence dans le cadre d’une simple publication.
+La rotation ou révocation de la clé de publication exige une mise à jour de confiance préalable. Ne retirez pas la clé de vérification de licence et ne réémettez pas les licences dans le cadre d'une mise à jour logicielle normale.

@@ -39,7 +39,7 @@ from yelen_notes.services.license_service import (
 
 DEFAULT_GITHUB_REPO = "nayxuspro-sketch/YelenNotes"
 MAX_UPDATE_ARCHIVE_BYTES = 257 * 1024 * 1024  # Distribution signée (256 Mio) et enveloppe
-MAX_OFFLINE_UPDATE_BYTES = 65 * 1024 * 1024  # Limite d’import multipart de l’interface Web
+MAX_OFFLINE_UPDATE_BYTES = MAX_UPDATE_ARCHIVE_BYTES  # Même enveloppe signée en ligne et hors ligne
 UPDATE_HISTORY_FILENAME = "update_history.json"
 
 

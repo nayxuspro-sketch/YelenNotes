@@ -190,6 +190,9 @@ def create_app(
     @app.before_request
     def _before_every_request():
         ep = request.endpoint or ""
+        if ep == "admin.apply_offline_update_route":
+            # Flask 3.1 request-scoped cap: big ONEDIR assets are accepted only on this route.
+            request.max_content_length = app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"]
         if not ep.startswith("static") and ep not in (
             "health_check",
             "licensing.activation_screen",
@@ -392,7 +395,11 @@ def create_app(
                 "errors/error.html",
                 code=413,
                 title="Fichier trop volumineux",
-                message="Le fichier envoyé dépasse la taille maximale autorisée (16 Mo).",
+                message=(
+                    "Le paquet signé dépasse la limite autorisée (257 Mio)."
+                    if request.endpoint == "admin.apply_offline_update_route"
+                    else "Le fichier envoyé dépasse la taille maximale autorisée (16 Mo)."
+                ),
             ),
             413,
         )

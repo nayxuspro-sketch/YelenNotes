@@ -527,9 +527,7 @@ def apply_online_update_route():
 @admin_bp.route("/mises-a-jour/importer", methods=["POST"])
 @super_admin_only
 def apply_offline_update_route():
-    if getattr(sys, "frozen", False):
-        flash("L'édition compilée doit être mise à jour avec le paquet de déploiement officiel.", "warning")
-        return redirect(url_for("admin.updates_manage"))
+    is_frozen = bool(getattr(sys, "frozen", False))
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     current_version = str(current_app.config["APP_VERSION"])
     uploaded = request.files.get("update_zip")
@@ -539,7 +537,40 @@ def apply_offline_update_route():
     try:
         archive = uploaded.stream.read(MAX_OFFLINE_UPDATE_BYTES + 1)
         if len(archive) > MAX_OFFLINE_UPDATE_BYTES:
-            raise UpdateError("Enveloppe signée trop volumineuse (limite : 65 Mo).")
+            raise UpdateError("Enveloppe signée trop volumineuse (limite : 257 Mio).")
+        if is_frozen:
+            prepared = prepare_frozen_update(
+                paths,
+                archive,
+                current_version=current_version,
+                actor_username=current_user.username,
+            )
+            source_label = f"Import hors ligne : {Path(uploaded.filename).name}"
+            record_audit_log(
+                "PROGRAM_UPDATE_STAGED",
+                f"Mise à jour compilée préparée hors ligne : v{prepared.previous_version} vers v{prepared.new_version}",
+                module="updates",
+                details={
+                    "source": source_label,
+                    "stage_directory": str(prepared.stage_directory),
+                    "backup_filename": prepared.backup_filename,
+                },
+                commit=True,
+            )
+            schedule_frozen_update_swap(
+                paths,
+                prepared,
+                server_mode=str(current_app.config.get("SERVER_MODE", "monoposte")),
+                is_demo=bool(current_app.config.get("IS_DEMO_MODE", False)),
+                port=int(request.environ.get("SERVER_PORT", 5000)),
+            )
+            flash(
+                f"Le paquet signé v{prepared.new_version} est vérifié et préparé. "
+                "Le serveur va s’arrêter puis redémarrer sur la nouvelle version. "
+                f"Sauvegarde vérifiée : {prepared.backup_filename}. La licence et les données restent conservées.",
+                "success",
+            )
+            return redirect(url_for("admin.updates_manage"))
         info = apply_program_update(
             paths,
             archive,

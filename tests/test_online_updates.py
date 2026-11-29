@@ -13,6 +13,8 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import run as yelen_entrypoint
+from yelen_notes.blueprints import admin as admin_blueprint
+from tools.build_frozen_update_zip import build_payload
 import yelen_notes.services.update_service as update_service
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
@@ -42,6 +44,8 @@ from yelen_notes.services.update_service import (
     inspect_signable_update_zip,
     prepare_frozen_update,
     schedule_frozen_update_swap,
+    MAX_OFFLINE_UPDATE_BYTES,
+    MAX_UPDATE_ARCHIVE_BYTES,
     is_newer_version,
     parse_semver,
 )
@@ -279,6 +283,7 @@ def test_prepare_frozen_update_stages_signed_distribution_and_preserves_local_co
     (paths.program_root / "_internal").mkdir()
     local_ini = (paths.config_dir / "yelen_notes.ini").read_bytes()
     deployment_key = (paths.config_dir / "yelen_deployment_edition.json").read_bytes()
+    client_license = (paths.config_dir / CLIENT_LICENSE_FILENAME).read_bytes()
     public_path = paths.config_dir / "ovicloud_update_pub.pem"
     private_key = Ed25519PrivateKey.generate()
     public_path.write_bytes(public_key_pem(private_key.public_key()))
@@ -303,6 +308,7 @@ def test_prepare_frozen_update_stages_signed_distribution_and_preserves_local_co
     assert (prepared.stage_directory / "YelenNotes.exe").read_bytes() == b"Windows executable placeholder"
     assert (prepared.stage_directory / "config" / "yelen_notes.ini").read_bytes() == local_ini
     assert (prepared.stage_directory / "config" / "yelen_deployment_edition.json").read_bytes() == deployment_key
+    assert (prepared.stage_directory / "config" / CLIENT_LICENSE_FILENAME).read_bytes() == client_license
     assert (paths.program_root / "YelenNotes.exe").read_bytes() == b"old executable"
 
 
@@ -628,3 +634,95 @@ def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_
         paths.db_path.read_bytes(),
         sorted(item.name for item in paths.backups_dir.glob("*")),
     ) == before_state
+
+
+def test_signed_frozen_bundle_is_available_for_manual_import_without_relicensing(
+    app, configured_school, monkeypatch
+):
+    assert MAX_OFFLINE_UPDATE_BYTES == MAX_UPDATE_ARCHIVE_BYTES
+    assert app.config["MAX_CONTENT_LENGTH"] < MAX_OFFLINE_UPDATE_BYTES
+    assert app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"] > MAX_OFFLINE_UPDATE_BYTES
+    with app.app_context():
+        super_admin = User(
+            username="manual_update_super",
+            full_name="Super Administrateur de test",
+            role=ROLE_SUPER_ADMIN,
+            is_active=True,
+        )
+        super_admin.set_password("ManualUpdatePass2026!")
+        db.session.add(super_admin)
+        db.session.flush()
+        ensure_user_role_synced(super_admin)
+        db.session.commit()
+
+    client = app.test_client()
+    login_page = client.get("/connexion")
+    csrf = extract_csrf_token(login_page.data)
+    assert client.post(
+        "/connexion",
+        data={
+            "csrf_token": csrf,
+            "username": "manual_update_super",
+            "password": "ManualUpdatePass2026!",
+        },
+        follow_redirects=True,
+    ).status_code == 200
+
+    uploaded_bundle = b"same-signed-package-used-by-online-release"
+    prepared = PreparedFrozenUpdate(Path("stage"), "1.5.1", "1.5.2", "pre-update.ovb")
+    calls = {}
+
+    def fake_prepare(paths, bundle, **kwargs):
+        calls["prepare"] = (paths, bundle, kwargs)
+        calls["request_limit"] = admin_blueprint.request.max_content_length
+        return prepared
+
+    def fake_schedule(paths, staged, **kwargs):
+        calls["schedule"] = (paths, staged, kwargs)
+        return True
+
+    monkeypatch.setattr(admin_blueprint.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(admin_blueprint, "prepare_frozen_update", fake_prepare)
+    monkeypatch.setattr(admin_blueprint, "schedule_frozen_update_swap", fake_schedule)
+    page = client.get("/administration/mises-a-jour")
+    csrf = extract_csrf_token(page.data)
+    response = client.post(
+        "/administration/mises-a-jour/importer",
+        data={
+            "csrf_token": csrf,
+            "update_zip": (io.BytesIO(uploaded_bundle), "ovicloud-update-v1.5.2.zip"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert calls["prepare"][1] == uploaded_bundle
+    assert calls["request_limit"] == app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"]
+    assert calls["prepare"][2]["current_version"] == "1.5.1"
+    assert calls["schedule"][1] == prepared
+    assert calls["schedule"][2]["server_mode"] in {"monoposte", "multiposte"}
+    assert calls["schedule"][2]["port"] > 0
+
+
+def test_frozen_release_builder_excludes_machine_config_and_validates_atomically(tmp_path):
+    onedir = tmp_path / "dist" / "YELEN-NOTES"
+    (onedir / "_internal" / "resources" / "templates").mkdir(parents=True)
+    (onedir / "config").mkdir()
+    (onedir / "YelenNotes.exe").write_bytes(b"exe")
+    (onedir / "_internal" / "VERSION.txt").write_text("1.5.2\n", encoding="utf-8")
+    (onedir / "_internal" / "resources" / "templates" / "base.html").write_text("ok", encoding="utf-8")
+    (onedir / "config" / "yelen_license.ylic").write_text("machine-specific", encoding="utf-8")
+    (onedir / "config" / "yelen_notes.ini").write_text("local-config", encoding="utf-8")
+    output = tmp_path / "release" / "payload.zip"
+
+    version, size = build_payload(onedir, output)
+
+    assert (version, size) == ("1.5.2", output.stat().st_size)
+    assert inspect_frozen_update_zip(output.read_bytes()) == ("1.5.2", "YELEN-NOTES/")
+    with zipfile.ZipFile(output) as archive:
+        names = archive.namelist()
+    assert "YELEN-NOTES/YelenNotes.exe" in names
+    assert not any("/config/" in name for name in names)
+    with pytest.raises(ValueError, match="existe déjà"):
+        build_payload(onedir, output)
