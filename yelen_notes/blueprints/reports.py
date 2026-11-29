@@ -65,6 +65,11 @@ from yelen_notes.services.pdf_service import (
     generate_periodic_bulletins_pdf,
     generate_synoptic_period_pdf,
 )
+from yelen_notes.services.speech_service import (
+    MAX_BULLETIN_AUDIO_CHARS,
+    SpeechSynthesisError,
+    synthesize_french_bulletin_audio,
+)
 
 reports_bp = Blueprint("reports", __name__)
 
@@ -282,6 +287,43 @@ def merit_ranking_excel():
     )
 
 
+def _build_bulletin_audio_summary(
+    student_row,
+    academic_class,
+    scope: str,
+    period=None,
+    general_scale=None,
+) -> str:
+    """Résumé vocal concis dérivé du bulletin, sans inclure les observations privées par défaut."""
+    student = student_row.enrollment.student
+    year_label = academic_class.school_year.label
+    if scope == "ANNUEL":
+        average = student_row.display_annual_average
+        heading = (
+            f"Bulletin annuel de {student.full_name}, classe {academic_class.name}, "
+            f"année scolaire {year_label}."
+        )
+        appreciation = student_row.appreciation
+        rank_label = student_row.rank_label
+    else:
+        average = student_row.display_average
+        heading = (
+            f"Bulletin de {period.name} de {student.full_name}, classe {academic_class.name}, "
+            f"année scolaire {year_label}."
+        )
+        appreciation = student_row.appreciation
+        rank_label = student_row.rank_label
+
+    parts = [heading]
+    if average and average != "—" and general_scale is not None:
+        parts.append(f"Moyenne générale : {average} sur {format_compact_decimal_fr(general_scale)}.")
+    if rank_label and rank_label not in ("Non classé", "Inactif"):
+        parts.append(f"Rang : {rank_label}.")
+    if appreciation:
+        parts.append(f"Appréciation : {appreciation}.")
+    return " ".join(parts)[:MAX_BULLETIN_AUDIO_CHARS]
+
+
 @reports_bp.route("/resultats/bulletins")
 @permission_required("bulletins.view", module="bulletins")
 def bulletins_center():
@@ -303,6 +345,21 @@ def bulletins_center():
         elif selected_period:
             period_results = compute_period_class_results(selected_class, selected_period)
 
+    bulletin_results = annual_results if scope == "ANNUEL" else period_results
+    audio_summary = ""
+    if bulletin_results and bulletin_results.active_rows:
+        audio_row = next(
+            (row for row in bulletin_results.active_rows if row.enrollment.id == preview_enrollment_id),
+            bulletin_results.active_rows[0],
+        )
+        audio_summary = _build_bulletin_audio_summary(
+            audio_row,
+            selected_class,
+            scope,
+            period=selected_period,
+            general_scale=bulletin_results.general_scale,
+        )
+
     return render_template(
         "reports/bulletins.html",
         settings=settings,
@@ -315,7 +372,69 @@ def bulletins_center():
         period_results=period_results,
         annual_results=annual_results,
         preview_enrollment_id=preview_enrollment_id,
+        audio_summary=audio_summary,
+        can_generate_bulletin_audio=has_permission(current_user, "bulletins.print"),
     )
+
+
+@reports_bp.route("/resultats/bulletins/audio", methods=["POST"])
+@permission_required("bulletins.print", module="bulletins")
+def bulletin_audio():
+    """Génère à la demande un WAV local à partir du texte relu par l'enseignant."""
+    if is_strictly_scoped_parent(current_user):
+        return redirect(url_for("operations.parent_portal"))
+
+    class_id = request.form.get("class_id", type=int)
+    enrollment_id = request.form.get("enrollment_id", type=int)
+    scope = request.form.get("scope", "PERIODE")
+    if not class_id or not enrollment_id or scope not in ("PERIODE", "ANNUEL"):
+        abort(400)
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    if not user_can_view_class(current_user, academic_class.id):
+        abort(403)
+
+    period = None
+    if scope == "ANNUEL":
+        results = compute_annual_class_results(academic_class)
+    else:
+        period_id = request.form.get("period_id", type=int)
+        if not period_id:
+            abort(400)
+        period = db.get_or_404(EvaluationPeriod, period_id)
+        if period.school_year_id != academic_class.school_year_id:
+            abort(403)
+        results = compute_period_class_results(academic_class, period)
+
+    student_row = results.all_rows_by_enrollment.get(enrollment_id)
+    if student_row is None or not student_row.enrollment.is_active:
+        abort(404)
+
+    summary = (request.form.get("summary") or "").strip()
+    try:
+        audio_bytes = synthesize_french_bulletin_audio(summary)
+    except (SpeechSynthesisError, ValueError) as exc:
+        flash(str(exc), "warning")
+        return redirect(
+            url_for(
+                "reports.bulletins_center",
+                class_id=academic_class.id,
+                period_id=period.id if period else None,
+                scope=scope,
+                preview_id=enrollment_id,
+            )
+        )
+
+    response = send_file(
+        io.BytesIO(audio_bytes),
+        mimetype="audio/wav",
+        as_attachment=True,
+        download_name=f"ovicloud_bulletin_vocal_{scope.lower()}.wav",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @reports_bp.route("/resultats/bulletins/pdf", methods=["GET", "POST"])
