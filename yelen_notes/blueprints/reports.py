@@ -77,6 +77,7 @@ from yelen_notes.services.speech_service import (
     SpeechSynthesisError,
     synthesize_french_bulletin_audio,
 )
+from yelen_notes.services.family_sms_service import SMS_RESULTS, enqueue_for_student
 
 reports_bp = Blueprint("reports", __name__)
 
@@ -506,6 +507,19 @@ def bulletins_pdf():
     actual_bulletin_count = sum(
         1 for row in issued_rows if selected_set is None or row.enrollment.id in selected_set
     )
+    result_period_key = "annuel" if scope == "ANNUEL" else f"periode-{period_id}"
+    prepared_sms_count = 0
+    for row in issued_rows:
+        enrollment = row.enrollment
+        if selected_set is not None and enrollment.id not in selected_set:
+            continue
+        prepared_sms_count += enqueue_for_student(
+            student_id=enrollment.student_id,
+            establishment_id=ac.establishment_id or 1,
+            category=SMS_RESULTS,
+            source_key=f"bulletin:{ac.school_year_id}:{result_period_key}:{enrollment.id}",
+            created_by_id=current_user.id,
+        )
     _public_key_pem, signing_key_id = export_bulletin_public_key(paths)
     record_audit_log(
         "OFFICIAL_BULLETIN_SIGNED",
@@ -516,6 +530,7 @@ def bulletins_pdf():
             "scope": scope,
             "bulletin_count": actual_bulletin_count,
             "signing_key_id": signing_key_id,
+            "family_sms_prepared": prepared_sms_count,
             "filename": fname,
         },
         commit=True,

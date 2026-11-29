@@ -28,8 +28,12 @@ from yelen_notes.models import (
     ClassEnrollment,
     EstablishmentSettings,
     EvaluationPeriod,
+    FamilySmsOutbox,
+    FamilySmsPreference,
     ParentStudentLink,
     StudentAbsenceRecord,
+    User,
+    utcnow_naive,
 )
 from yelen_notes.paths import RuntimePaths
 from yelen_notes.security import (
@@ -37,6 +41,7 @@ from yelen_notes.security import (
     get_accessible_classes_query,
     get_current_establishment_id,
     get_parent_linked_student_ids,
+    get_user_accessible_establishment_ids,
     has_permission,
     permission_required,
     record_audit_log,
@@ -52,6 +57,18 @@ from yelen_notes.services.pdf_service import (
     generate_annual_bulletins_pdf,
     generate_periodic_bulletins_pdf,
 )
+from yelen_notes.services.family_sms_service import (
+    FamilySmsError,
+    SMS_ABSENCE,
+    SMS_CANCELLED,
+    SMS_PENDING_REVIEW,
+    SMS_RESULTS,
+    SMS_SOURCE_PARENT,
+    SMS_SOURCE_SCHOOL,
+    cancel_pending_for_link,
+    enqueue_for_student,
+    normalize_phone_number,
+)
 
 operations_bp = Blueprint("operations", __name__)
 
@@ -61,6 +78,10 @@ operations_bp = Blueprint("operations", __name__)
 def parent_portal():
     """Portail dédié Parent / Tuteur : affiche exclusivement les enfants rattachés au compte (§3.8, §7.C)."""
     linked_ids = get_parent_linked_student_ids(current_user)
+    parent_links = {
+        link.student_id: link
+        for link in ParentStudentLink.query.filter_by(user_id=current_user.id).all()
+    }
     enrollments = (
         ClassEnrollment.query.filter(ClassEnrollment.student_id.in_(linked_ids))
         .order_by(ClassEnrollment.id.desc())
@@ -102,6 +123,7 @@ def parent_portal():
                 "student": enr.student,
                 "academic_class": ac,
                 "enrollment": enr,
+                "sms_parent_link": parent_links.get(enr.student_id),
                 "periods": periods,
                 "period_summaries": period_summaries,
                 "annual_row": ann_row,
@@ -115,6 +137,54 @@ def parent_portal():
         can_print_bulletin=has_permission(current_user, "bulletins.print"),
         can_view_absences=has_permission(current_user, "absences.view"),
     )
+
+
+@operations_bp.route("/espace-parent/communication/<int:student_id>", methods=["POST"])
+@any_permission_required("students.view", "bulletins.view", module="students")
+def parent_sms_preferences(student_id: int):
+    """Le parent règle lui-même les catégories de SMS autorisées pour son enfant."""
+    link = ParentStudentLink.query.filter_by(user_id=current_user.id, student_id=student_id).first_or_404()
+    allow_results = request.form.get("allow_results") == "1"
+    allow_absences = request.form.get("allow_absences") == "1"
+    raw_phone = (request.form.get("phone_number") or "").strip()
+    try:
+        phone = normalize_phone_number(raw_phone) if raw_phone else None
+        if (allow_results or allow_absences) and not phone:
+            raise FamilySmsError("Renseignez un numéro international avant de consentir aux SMS.")
+    except FamilySmsError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("operations.parent_portal"))
+
+    preference = FamilySmsPreference.query.filter_by(parent_student_link_id=link.id).first()
+    if preference is None:
+        preference = FamilySmsPreference(parent_student_link_id=link.id)
+        db.session.add(preference)
+    phone_changed = preference.phone_number != phone
+    old_results = preference.allow_results
+    old_absences = preference.allow_absences
+    preference.phone_number = phone
+    preference.allow_results = allow_results
+    preference.allow_absences = allow_absences
+    preference.consent_source = SMS_SOURCE_PARENT
+    preference.consent_updated_at = utcnow_naive()
+    if phone_changed:
+        cancel_pending_for_link(link.id)
+    else:
+        if old_results and not allow_results:
+            cancel_pending_for_link(link.id, category=SMS_RESULTS)
+        if old_absences and not allow_absences:
+            cancel_pending_for_link(link.id, category=SMS_ABSENCE)
+    record_audit_log(
+        "FAMILY_SMS_PREFERENCE_PARENT",
+        f"Préférences SMS mises à jour par le parent pour l'élève #{student_id}",
+        module="communication_familles",
+        target_type="ParentStudentLink",
+        target_id=link.id,
+        details={"results_opt_in": allow_results, "absence_opt_in": allow_absences},
+        commit=True,
+    )
+    flash("Vos choix de messages ont été enregistrés. Aucun SMS n'est envoyé tant qu'un téléphone compatible n'est pas configuré.", "success")
+    return redirect(url_for("operations.parent_portal"))
 
 
 @operations_bp.route("/espace-parent/bulletin/<int:enrollment_id>")
@@ -163,6 +233,101 @@ def parent_child_bulletin_pdf(enrollment_id: int):
     return send_file(io.BytesIO(pdf_bytes), mimetype="application/pdf", as_attachment=True, download_name=fname)
 
 
+@operations_bp.route("/communication-familles", methods=["GET", "POST"])
+@any_permission_required("users.update", "users.manage", module="users")
+def family_sms_center():
+    """Saisit les choix familiaux recueillis sur papier et prévisualise la file SMS locale."""
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        if action == "save_preference":
+            link_id = request.form.get("parent_student_link_id", type=int)
+            link = db.get_or_404(ParentStudentLink, link_id)
+            if not user_can_access_establishment(current_user, link.student.establishment_id) or not user_can_access_establishment(
+                current_user, link.user.establishment_id
+            ):
+                abort(403)
+            allow_results = request.form.get("allow_results") == "1"
+            allow_absences = request.form.get("allow_absences") == "1"
+            raw_phone = (request.form.get("phone_number") or "").strip()
+            try:
+                phone = normalize_phone_number(raw_phone) if raw_phone else None
+                if (allow_results or allow_absences) and not phone:
+                    raise FamilySmsError("Renseignez un numéro international avant d'enregistrer le consentement.")
+            except FamilySmsError as exc:
+                flash(str(exc), "danger")
+                return redirect(url_for("operations.family_sms_center"))
+
+            preference = FamilySmsPreference.query.filter_by(parent_student_link_id=link.id).first()
+            if preference is None:
+                preference = FamilySmsPreference(parent_student_link_id=link.id)
+                db.session.add(preference)
+            old_number = preference.phone_number
+            old_results = preference.allow_results
+            old_absences = preference.allow_absences
+            preference.phone_number = phone
+            preference.allow_results = allow_results
+            preference.allow_absences = allow_absences
+            preference.consent_source = SMS_SOURCE_SCHOOL
+            preference.consent_updated_at = utcnow_naive()
+            if old_number != phone:
+                cancel_pending_for_link(link.id)
+            else:
+                if old_results and not allow_results:
+                    cancel_pending_for_link(link.id, category=SMS_RESULTS)
+                if old_absences and not allow_absences:
+                    cancel_pending_for_link(link.id, category=SMS_ABSENCE)
+            record_audit_log(
+                "FAMILY_SMS_PREFERENCE_SCHOOL",
+                f"Préférences SMS consignées par l'école pour le rattachement parent #{link.id}",
+                module="communication_familles",
+                target_type="ParentStudentLink",
+                target_id=link.id,
+                details={"results_opt_in": allow_results, "absence_opt_in": allow_absences},
+                commit=True,
+            )
+            flash("Choix de la famille enregistrés. Conservez le consentement recueilli par l'école.", "success")
+            return redirect(url_for("operations.family_sms_center"))
+
+        if action == "cancel_message":
+            outbox_id = request.form.get("outbox_id", type=int)
+            item = db.get_or_404(FamilySmsOutbox, outbox_id)
+            if not user_can_access_establishment(current_user, item.establishment_id):
+                abort(403)
+            if item.status == SMS_PENDING_REVIEW:
+                item.status = SMS_CANCELLED
+                item.cancelled_at = utcnow_naive()
+                item.destination_phone = ""
+                item.message_text = ""
+                record_audit_log(
+                    "FAMILY_SMS_CANCEL",
+                    f"Message familial préparé annulé (référence #{item.id})",
+                    module="communication_familles",
+                    target_type="FamilySmsOutbox",
+                    target_id=item.id,
+                    commit=True,
+                )
+                flash("Message annulé; aucun SMS n'a été envoyé.", "info")
+            return redirect(url_for("operations.family_sms_center"))
+
+        abort(400)
+
+    allowed = get_user_accessible_establishment_ids(current_user)
+    links_query = ParentStudentLink.query.join(ParentStudentLink.user).filter(User.is_active.is_(True))
+    if allowed is not None:
+        links_query = links_query.filter(User.establishment_id.in_(allowed))
+    links = [
+        link
+        for link in links_query.order_by(User.full_name, ParentStudentLink.student_id).limit(1000).all()
+        if user_can_access_establishment(current_user, link.student.establishment_id)
+    ]
+
+    outbox_query = FamilySmsOutbox.query
+    if allowed is not None:
+        outbox_query = outbox_query.filter(FamilySmsOutbox.establishment_id.in_(allowed))
+    outbox = outbox_query.order_by(FamilySmsOutbox.created_at.desc(), FamilySmsOutbox.id.desc()).limit(250).all()
+    return render_template("operations/family_sms_center.html", parent_links=links, outbox=outbox)
+
+
 @operations_bp.route("/suivi-absences", methods=["GET", "POST"])
 @permission_required("absences.view", module="absences")
 def absences_manage():
@@ -206,12 +371,27 @@ def absences_manage():
                 recorded_by_id=current_user.id,
             )
             db.session.add(rec)
+            db.session.flush()
+            prepared_sms_count = (
+                enqueue_for_student(
+                    student_id=enr.student_id,
+                    establishment_id=rec.establishment_id,
+                    category=SMS_ABSENCE,
+                    source_key=f"absence:{rec.id}",
+                    event_date=ev_date,
+                    created_by_id=current_user.id,
+                )
+                if ev_type == "ABSENCE"
+                else 0
+            )
             record_audit_log(
                 "ABSENCE_CREATE",
                 f"Enregistrement {ev_type} pour {enr.student.full_name} ({selected_class.name})",
                 module="absences",
                 establishment_id=rec.establishment_id,
                 target_type="StudentAbsenceRecord",
+                target_id=rec.id,
+                details={"family_sms_prepared": prepared_sms_count},
                 commit=True,
             )
             flash("Événement d'assiduité enregistré.", "success")

@@ -343,6 +343,70 @@ class ParentStudentLink(db.Model):
 
     user = db.relationship("User", back_populates="parent_links")
     student = db.relationship("Student")
+    sms_preference = db.relationship(
+        "FamilySmsPreference",
+        back_populates="parent_link",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class FamilySmsPreference(db.Model):
+    """Coordonnées et choix explicite de SMS pour un parent et un enfant."""
+
+    __tablename__ = "family_sms_preferences"
+    __table_args__ = (
+        UniqueConstraint("parent_student_link_id", name="uq_family_sms_parent_student"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    parent_student_link_id = db.Column(
+        Integer,
+        ForeignKey("parent_student_links.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    phone_number = db.Column(String(24), nullable=True)
+    allow_results = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    allow_absences = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    consent_source = db.Column(String(24), nullable=False, default="PARENT_PORTAL", server_default="PARENT_PORTAL")
+    consent_updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    parent_link = db.relationship("ParentStudentLink", back_populates="sms_preference")
+
+
+class FamilySmsOutbox(db.Model):
+    """SMS minimal préparé hors ligne; aucun transport n'est actif tant qu'un téléphone n'est pas configuré."""
+
+    __tablename__ = "family_sms_outbox"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_family_sms_outbox_dedupe"),
+        CheckConstraint("status IN ('PENDING_REVIEW', 'CANCELLED')", name="ck_family_sms_outbox_status"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_student_link_id = db.Column(
+        Integer,
+        ForeignKey("parent_student_links.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student_id = db.Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = db.Column(String(20), nullable=False, index=True)
+    source_key = db.Column(String(120), nullable=False)
+    dedupe_key = db.Column(String(64), nullable=False)
+    destination_phone = db.Column(String(24), nullable=False)
+    message_text = db.Column(String(160), nullable=False)
+    status = db.Column(String(24), nullable=False, default="PENDING_REVIEW", server_default="PENDING_REVIEW", index=True)
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    cancelled_at = db.Column(DateTime, nullable=True)
+
+    parent_link = db.relationship("ParentStudentLink")
+    student = db.relationship("Student")
+    establishment = db.relationship("Establishment")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
 
 
 class User(UserMixin, db.Model):

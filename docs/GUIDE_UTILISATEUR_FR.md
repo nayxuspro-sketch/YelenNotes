@@ -82,7 +82,13 @@ La **Proposition de fin d'année** récapitule les résultats annuels et peut af
 
 ![Proposition annuelle — classe et élèves fictifs](images/06-proposition-fin-annee.png)
 
-## 7. Sauvegarder et protéger les données
+## 7. Communication familiale par SMS — préparation locale
+
+La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner le choix de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
+
+Dans cette première étape, l'application prépare un aperçu local quand une absence est enregistrée ou qu'un bulletin est généré. Les messages n'incluent ni note, ni moyenne, ni appréciation, ni motif d'absence. **Aucun SMS n'est envoyé** : l'interface du téléphone connecté n'est pas encore identifiée ou validée. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les limites, le consentement et la protection des numéros.
+
+## 8. Sauvegarder et protéger les données
 
 Ouvrez **Administration & Sécurité → Sauvegardes SQLite**. L'écran affiche l'intégrité de la base, la politique automatique et l'historique. Une sauvegarde manuelle peut être créée avec un libellé et téléchargée pour être copiée sur un support externe sécurisé.
 
@@ -96,7 +102,7 @@ Bonnes pratiques :
 - Ne partagez jamais la base SQLite sur un dossier réseau. Les postes clients accèdent à l'application par le navigateur et le serveur local.
 - Protégez les données personnelles des élèves conformément aux règles de l'établissement; ne transmettez pas les exports à des personnes non autorisées.
 
-## 8. Mise à jour et dépannage
+## 9. Mise à jour et dépannage
 
 La page **Administration & Sécurité → Mises à jour en ligne** permet de vérifier ou d'importer un paquet officiel hors ligne. Faites une sauvegarde vérifiée avant l'opération, ne forcez pas un retour vers une version antérieure et ne fermez pas le serveur avant la fin de l'installation.
 

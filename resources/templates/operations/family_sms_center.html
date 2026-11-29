@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Communication familles{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Communication familiale</h1>
+        <p class="text-muted small mb-0">Consignez le choix recueilli auprès de la famille et vérifiez les SMS préparés localement.</p>
+    </div>
+</div>
+<div class="alert alert-warning" role="status">
+    {{ icon('triangle-alert', 16) }} <strong>Envoi matériel non configuré.</strong>
+    Les messages ci-dessous sont uniquement des aperçus en attente. Aucun SMS ne sera transmis avant l'identification et la recette du téléphone connecté.
+</div>
+
+<section class="card mb-4">
+    <div class="card-header fw-semibold">Téléphones et consentements</div>
+    <div class="card-body">
+        <p class="small text-muted">À utiliser uniquement lorsque la famille a choisi explicitement les alertes. Saisir le numéro international complet (ex. +22670123456). Les notes, moyennes et motifs d'absence ne sont jamais inclus.</p>
+        {% if parent_links %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Parent / tuteur</th><th>Élève</th><th>Téléphone</th><th>Alertes choisies</th><th>Source</th><th></th></tr></thead>
+                <tbody>
+                {% for link in parent_links %}
+                {% set pref = link.sms_preference %}
+                <tr>
+                    <td>{{ link.user.full_name }}<div class="small text-muted">{{ link.user.username }}</div></td>
+                    <td>{{ link.student.full_name }}</td>
+                    <td colspan="4">
+                        <form method="post" action="{{ url_for('operations.family_sms_center') }}" class="row g-2 align-items-center">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="save_preference">
+                            <input type="hidden" name="parent_student_link_id" value="{{ link.id }}">
+                            <div class="col-12 col-lg-4">
+                                <input class="form-control form-control-sm" type="tel" name="phone_number" maxlength="24" placeholder="+22670123456" value="{{ pref.phone_number if pref and pref.phone_number else '' }}" aria-label="Téléphone de {{ link.user.full_name }}" autocomplete="off">
+                            </div>
+                            <div class="col-12 col-lg-5">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="result-{{ link.id }}" name="allow_results" value="1" {% if pref and pref.allow_results %}checked{% endif %}>
+                                    <label class="form-check-label small" for="result-{{ link.id }}">Bulletin disponible</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="absence-{{ link.id }}" name="allow_absences" value="1" {% if pref and pref.allow_absences %}checked{% endif %}>
+                                    <label class="form-check-label small" for="absence-{{ link.id }}">Absence (prénom + date)</label>
+                                </div>
+                                <div class="small text-muted">{{ 'Choix enregistré par le parent' if pref and pref.consent_source == 'PARENT_PORTAL' else ('Choix consigné par l’école' if pref else 'Aucun choix enregistré') }}</div>
+                            </div>
+                            <div class="col-12 col-lg-3"><button class="btn btn-sm btn-outline-primary" type="submit">Enregistrer le choix</button></div>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucun compte parent actif avec un élève rattaché dans votre périmètre.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Aperçus en attente ({{ outbox | selectattr('status', 'equalto', 'PENDING_REVIEW') | list | length }})</span>
+        {{ icon('message-square-text', 16) }}
+    </div>
+    <div class="card-body">
+        {% set pending = outbox | selectattr('status', 'equalto', 'PENDING_REVIEW') | list %}
+        {% if pending %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Créé le</th><th>Famille / élève</th><th>Type</th><th>Destinataire</th><th>Aperçu du SMS</th><th></th></tr></thead>
+                <tbody>
+                {% for item in pending %}
+                <tr>
+                    <td class="small">{{ item.created_at | datetime_fr }}</td>
+                    <td>{{ item.parent_link.user.full_name }}<div class="small text-muted">{{ item.student.full_name }}</div></td>
+                    <td>{{ 'Résultat' if item.category == 'RESULTS' else 'Absence' }}</td>
+                    <td class="text-nowrap">{{ item.destination_phone }}</td>
+                    <td class="small">{{ item.message_text }}</td>
+                    <td>
+                        <form method="post" action="{{ url_for('operations.family_sms_center') }}" onsubmit="return confirm('Annuler cet aperçu ? Aucun SMS ne sera envoyé.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="cancel_message">
+                            <input type="hidden" name="outbox_id" value="{{ item.id }}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Annuler</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucun SMS à prévisualiser. Les messages ne sont préparés que pour les catégories acceptées par la famille.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

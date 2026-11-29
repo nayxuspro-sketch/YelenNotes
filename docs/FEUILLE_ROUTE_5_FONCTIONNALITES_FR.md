@@ -30,7 +30,7 @@ Chaque bulletin reçoit une signature numérique et un QR code. Un vérificateur
 
 Prépare des messages SMS courts sur les résultats ou absences, les garde en file d’attente hors ligne et les envoie quand un téléphone ou un modem est disponible. La famille doit choisir les messages reçus; les SMS évitent les détails sensibles.
 
-**État :** non développé.
+**État :** développement en cours. Les parents peuvent choisir dans leur espace les alertes de bulletin disponible et/ou d’absence; le personnel peut consigner le choix recueilli hors ligne. Les absences et émissions de bulletins préparent des SMS très courts, affichés dans une file locale avec aperçu et annulation; aucune note, moyenne, appréciation ni motif n'est envoyé. L’envoi matériel est volontairement désactivé jusqu’à ce que le modèle de téléphone et son interface Windows soient identifiés et testés. L’envoi est prévu après prévisualisation et confirmation de l’opérateur, pas automatiquement.
 
 ## Éléments restant à développer
 

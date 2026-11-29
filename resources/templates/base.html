@@ -216,8 +216,8 @@
                 {% endif %}
 
                 <!-- 9. Administration et sécurité -->
-                {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'settings.update', 'settings.manage', 'audit.view') %}
-                {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') %}
+                {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'users.update', 'users.manage', 'settings.update', 'settings.manage', 'audit.view') %}
+                {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') or ep == 'operations.family_sms_center' %}
                 <div class="yn-nav-category">Gouvernance & Système</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_sec_open %}is-open has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Administration et sécurité">
@@ -235,6 +235,9 @@
                         {% endif %}
                         {% if can_perm('users.view') %}
                         <a href="{{ url_for('admin.users_manage') }}" class="yn-nav-sublink {% if ep == 'admin.users_manage' %}active{% endif %}">Comptes utilisateurs</a>
+                        {% endif %}
+                        {% if has_any_perm('users.update', 'users.manage') %}
+                        <a href="{{ url_for('operations.family_sms_center') }}" class="yn-nav-sublink {% if ep == 'operations.family_sms_center' %}active{% endif %}">Communication familles</a>
                         {% endif %}
                         {% if has_any_perm('settings.update', 'settings.manage') %}
                         <a href="{{ url_for('admin.backups_manage') }}" class="yn-nav-sublink {% if ep == 'admin.backups_manage' %}active{% endif %}">Sauvegardes SQLite</a>
