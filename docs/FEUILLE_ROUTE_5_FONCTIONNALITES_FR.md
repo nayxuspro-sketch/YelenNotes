@@ -6,13 +6,13 @@ Cette liste est la référence fournie par l’utilisateur pour les prochaines f
 
 Montre l’évolution de chaque élève par compétence — lecture, calcul, dictée — et signale les décrochages à partir de règles compréhensibles, pas d’un score opaque. Le suivi compare d’abord l’élève à sa propre progression, plutôt que de le classer publiquement.
 
-**État :** non développé. La proposition récente de tableau de suivi des élèves à accompagner se rattache à cette fonctionnalité, mais doit suivre la définition ci-dessus : suivi explicable par compétence et comparaison à la progression individuelle.
+**État :** déjà développé, selon la correction de l’utilisateur. La proposition récente de tableau de suivi des élèves à accompagner décrit cette fonctionnalité et ne constitue pas un sixième élément de la feuille de route.
 
 ## 2. Plans de remédiation prêts à imprimer
 
 À partir des difficultés observées, suggère des exercices courts liés au programme et répartis sur la semaine. L’enseignant choisit ou modifie le plan; tout fonctionne sans connexion ni génération automatique non contrôlée.
 
-**État :** non développé.
+**État :** déjà développé, selon la correction de l’utilisateur.
 
 ## 3. Bulletin vocal accessible aux familles
 
@@ -32,6 +32,6 @@ Prépare des messages SMS courts sur les résultats ou absences, les garde en fi
 
 **État :** non développé.
 
-## Ordre de travail
+## Éléments restant à développer
 
-La fonctionnalité discutée comme prochaine étape est le **Radar de progression explicable (#1)**. Avant implémentation, préciser avec l’utilisateur les compétences suivies, les règles de détection transparentes et la façon de choisir les évaluations comparables. Les seuils et signaux doivent être paramétrables ou validés par l’équipe pédagogique; aucun classement public ni score opaque ne doit être introduit.
+Selon la correction de l’utilisateur, seuls les éléments **4. Bulletin vérifiable hors ligne par QR code** et **5. Communication familiale adaptée au faible réseau** restent à développer. Les éléments 1 et 2 sont considérés comme déjà réalisés; le bulletin vocal (#3) est développé et sa génération audio a été confirmée fonctionnelle sur Windows par l’utilisateur. Aucune autre fonctionnalité ne doit être ajoutée à cette feuille de route sans accord.
