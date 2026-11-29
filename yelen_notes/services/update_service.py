@@ -38,7 +38,8 @@ from yelen_notes.services.license_service import (
 )
 
 DEFAULT_GITHUB_REPO = "nayxuspro-sketch/YelenNotes"
-MAX_UPDATE_ARCHIVE_BYTES = 64 * 1024 * 1024  # 64 Mo max
+MAX_UPDATE_ARCHIVE_BYTES = 257 * 1024 * 1024  # Distribution signée (256 Mio) et enveloppe
+MAX_OFFLINE_UPDATE_BYTES = 65 * 1024 * 1024  # Limite d’import multipart de l’interface Web
 UPDATE_HISTORY_FILENAME = "update_history.json"
 
 
@@ -59,6 +60,14 @@ class UpdateCheckResult:
     repository: str
     checked_at: str
     error_message: str | None = None
+
+
+@dataclass(frozen=True)
+class PreparedFrozenUpdate:
+    stage_directory: Path
+    previous_version: str
+    new_version: str
+    backup_filename: str
 
 
 @dataclass(frozen=True)
@@ -225,6 +234,94 @@ def download_online_release_zip(
     raise UpdateError(f"Échec du téléchargement de la version {clean_tag} : {last_exc}")
 
 
+def download_signed_online_release_bundle(
+    paths: RuntimePaths,
+    tag_name: str,
+    *,
+    repo_override: str | None = None,
+    fetcher: Callable[..., bytes] | None = None,
+) -> bytes:
+    """Télécharge uniquement l'asset ZIP signé attendu dans une release GitHub."""
+    clean_tag = (tag_name or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", clean_tag):
+        raise UpdateError("Identifiant de version distant invalide.")
+    repo = get_configured_update_repo(paths, repo_override)
+    http_get = fetcher or _default_http_get
+    try:
+        release_raw = http_get(
+            f"https://api.github.com/repos/{repo}/releases/tags/{clean_tag}",
+            accept="application/vnd.github+json",
+            timeout=10.0,
+        )
+        release = json.loads(release_raw.decode("utf-8"))
+    except Exception as exc:
+        raise UpdateError("Impossible de lire les assets de la release GitHub.") from exc
+
+    if not isinstance(release, dict) or release.get("tag_name") != clean_tag:
+        raise UpdateError("La réponse de release ne correspond pas au tag demandé.")
+    expected_name = f"ovicloud-update-{clean_tag}.zip"
+    assets = release.get("assets")
+    if not isinstance(assets, list):
+        raise UpdateError("La liste des assets de la release est invalide.")
+    matches = [asset for asset in assets if isinstance(asset, dict) and asset.get("name") == expected_name]
+    if len(matches) != 1:
+        raise UpdateError(f"La release ne contient pas l'asset signé attendu {expected_name}.")
+    asset_url = str(matches[0].get("browser_download_url") or "")
+    expected_url = f"https://github.com/{repo}/releases/download/{clean_tag}/{expected_name}"
+    if asset_url != expected_url:
+        raise UpdateError("URL d'asset de release invalide.")
+    try:
+        bundle = http_get(asset_url, accept="application/octet-stream", timeout=45.0)
+    except Exception as exc:
+        raise UpdateError("Échec du téléchargement de l'asset signé.") from exc
+    if not bundle or len(bundle) > MAX_UPDATE_ARCHIVE_BYTES:
+        raise UpdateError("Asset signé vide ou dépassant la limite de 257 Mio.")
+    return bundle
+
+
+def _verify_update_bundle(
+    paths: RuntimePaths,
+    bundle: bytes,
+    expected_version: str | None = None,
+    *,
+    frozen_package: bool = False,
+) -> bytes:
+    """Authentifie l'enveloppe via la clé publique provisionnée localement, avant toute écriture."""
+    key_candidates = (
+        paths.config_dir / "ovicloud_update_pub.pem",
+        paths.program_root / "_internal" / "config" / "ovicloud_update_pub.pem",
+    )
+    key_path = next((candidate for candidate in key_candidates if candidate.is_file()), None)
+    if key_path is None:
+        raise UpdateError(
+            "Mise à jour signée refusée : clé publique de confiance absente. "
+            "Provisionnez config/ovicloud_update_pub.pem avant la mise à jour."
+        )
+    try:
+        from yelen_notes.services.update_signature import (
+            UpdateSignatureError,
+            load_public_key,
+            verify_signed_update_bundle,
+        )
+    except ImportError as exc:
+        raise UpdateError(
+            "Mise à jour signée indisponible : installez les dépendances cryptographiques requises "
+            "avec le paquet officiel avant de réessayer."
+        ) from exc
+    try:
+        public_key = load_public_key(key_path.read_bytes())
+        payload, signed_version = verify_signed_update_bundle(bundle, public_key=public_key)
+    except (OSError, UpdateSignatureError) as exc:
+        raise UpdateError(f"Mise à jour signée refusée : {exc}") from exc
+    validator = inspect_frozen_update_zip if frozen_package else inspect_and_validate_update_zip
+    payload_version, _ = validator(payload)
+    if payload_version != signed_version:
+        raise UpdateError("Version du manifeste signée différente de VERSION.txt dans le paquet.")
+    if expected_version is not None and payload_version != normalize_version_string(expected_version):
+        raise UpdateError("La version du paquet signé ne correspond pas à la release demandée.")
+    return payload
+
+
 def inspect_and_validate_update_zip(zip_bytes: bytes) -> tuple[str, str]:
     """Vérifie la structure, les contrôles CRC et le contenu requis d'une archive ZIP de mise à jour.
 
@@ -295,6 +392,173 @@ def inspect_and_validate_update_zip(zip_bytes: bytes) -> tuple[str, str]:
         return new_ver, prefix
 
 
+def inspect_frozen_update_zip(zip_bytes: bytes) -> tuple[str, str]:
+    """Valide le contenu d'une distribution Windows PyInstaller ONEDIR complète.
+
+    Retourne `(version, archive_root_prefix)`. Cette validation distincte évite de traiter
+    une archive source comme si elle pouvait remplacer l'exécutable compilé.
+    """
+    if not zip_bytes:
+        raise UpdateError("Paquet Windows vide.")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(zip_bytes))
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise UpdateError("Le paquet Windows n'est pas une archive ZIP valide.") from exc
+
+    with archive:
+        if archive.testzip() is not None:
+            raise UpdateError("Paquet Windows corrompu.")
+        infos = archive.infolist()
+        if len(infos) > 12000 or sum(item.file_size for item in infos) > 512 * 1024 * 1024:
+            raise UpdateError("Paquet Windows dépassant les limites de sécurité.")
+
+        names: set[str] = set()
+        for item in infos:
+            normalized = item.filename.replace("\\", "/")
+            parts = normalized.rstrip("/").split("/")
+            if (
+                normalized.startswith("/")
+                or chr(0) in normalized
+                or ":" in normalized
+                or any(part in (".", "..") or part.rstrip(" .") in (".", "..") for part in parts)
+            ):
+                raise UpdateError("Paquet Windows rejeté : chemin relatif illégal.")
+            clean_name = normalized.rstrip("/")
+            if clean_name in names:
+                raise UpdateError("Paquet Windows rejeté : membre ZIP dupliqué.")
+            names.add(clean_name)
+
+        version_candidates = [
+            name for name in names
+            if name.endswith("/_internal/VERSION.txt") or name == "_internal/VERSION.txt"
+        ]
+        if len(version_candidates) != 1:
+            raise UpdateError("Paquet Windows invalide : VERSION.txt interne absent ou ambigu.")
+        version_path = version_candidates[0]
+        prefix = version_path[: -len("_internal/VERSION.txt")]
+        root = f"{prefix}_internal/" if prefix else "_internal/"
+        required = {
+            f"{prefix}YelenNotes.exe",
+            f"{root}VERSION.txt",
+            f"{root}resources/templates/base.html",
+        }
+        if not required.issubset(names):
+            missing = sorted(required - names)[0]
+            raise UpdateError(f"Paquet Windows incomplet : élément requis absent ({missing}).")
+
+        if any(name.startswith(f"{prefix}config/") for name in names):
+            raise UpdateError("Paquet Windows rejeté : il contient une configuration locale inattendue.")
+
+        forbidden_config = {
+            f"{root}config/yelen_notes.ini",
+            f"{root}config/yelen_deployment_edition.json",
+            f"{root}config/yelen_license.ylic",
+            f"{root}config/ovicloud_update_private.pem",
+        }
+        if names & forbidden_config:
+            raise UpdateError("Paquet Windows rejeté : il contient une configuration ou un secret local.")
+
+        version = normalize_version_string(archive.read(version_path).decode("utf-8", errors="replace"))
+        if parse_semver(version) == (0, 0, 0):
+            raise UpdateError("Version illisible dans le paquet Windows.")
+        return version, prefix
+
+
+def inspect_signable_update_zip(zip_bytes: bytes) -> tuple[str, str]:
+    """Identifie un payload publiable : source complet ou distribution Windows ONEDIR."""
+    try:
+        return inspect_and_validate_update_zip(zip_bytes)
+    except UpdateError:
+        try:
+            return inspect_frozen_update_zip(zip_bytes)
+        except UpdateError as frozen_error:
+            raise UpdateError(
+                "Le payload doit être un ZIP source complet ou une distribution Windows ONEDIR complète."
+            ) from frozen_error
+
+
+def prepare_frozen_update(
+    paths: RuntimePaths,
+    bundle: bytes,
+    *,
+    current_version: str,
+    actor_username: str,
+    expected_signed_version: str | None = None,
+) -> PreparedFrozenUpdate:
+    """Vérifie et prépare une distribution ONEDIR signée sans toucher à l'installation active.
+
+    Le remplacement/redémarrage est volontairement séparé : il nécessite un processus externe
+    après fermeture de l'exécutable Windows.
+    """
+    if paths.is_demo_mode:
+        raise UpdateError("Les mises à jour sont désactivées en mode démonstration.")
+    program_root = paths.program_root.resolve()
+    if not (program_root / "YelenNotes.exe").is_file() or not (program_root / "_internal").is_dir():
+        raise UpdateError("Cette installation ne correspond pas à une distribution Windows ONEDIR.")
+
+    payload = _verify_update_bundle(
+        paths,
+        bundle,
+        expected_signed_version,
+        frozen_package=True,
+    )
+    new_version, prefix = inspect_frozen_update_zip(payload)
+    previous_version = normalize_version_string(current_version)
+    if not is_newer_version(new_version, previous_version):
+        raise UpdateError("Le paquet Windows doit être d'une version plus récente que celle installée.")
+
+    stage_parent = program_root.parent
+    stage_directory: Path | None = None
+    try:
+        stage_directory = Path(tempfile.mkdtemp(prefix=".yelen-update-stage-", dir=stage_parent))
+        with zipfile.ZipFile(io.BytesIO(payload), "r") as archive:
+            for member in archive.infolist():
+                if member.is_dir():
+                    continue
+                normalized = member.filename.replace("\\", "/")
+                if not normalized.startswith(prefix):
+                    continue
+                relative = normalized[len(prefix):]
+                if not relative:
+                    continue
+                target = stage_directory.joinpath(*relative.split("/"))
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(member))
+
+        # La configuration locale (INI, clés, licences) est toujours conservée depuis l'installation.
+        staged_config = stage_directory / "config"
+        if staged_config.exists():
+            shutil.rmtree(staged_config)
+        if paths.config_dir.is_dir():
+            for item in paths.config_dir.rglob("*"):
+                if item.is_symlink():
+                    raise UpdateError("Configuration locale invalide : lien symbolique refusé.")
+            shutil.copytree(paths.config_dir, staged_config)
+
+        if not (stage_directory / "YelenNotes.exe").is_file():
+            raise UpdateError("Paquet Windows incomplet après extraction : YelenNotes.exe absent.")
+        if not (stage_directory / "_internal" / "resources" / "templates" / "base.html").is_file():
+            raise UpdateError("Paquet Windows incomplet après extraction : ressources applicatives absentes.")
+
+        backup = create_safe_backup(
+            paths,
+            app_version=previous_version,
+            trigger_type="PRE_UPDATE",
+            created_by=actor_username,
+            notes=f"Sauvegarde avant mise à jour compilée v{previous_version} -> v{new_version}",
+        )
+        return PreparedFrozenUpdate(
+            stage_directory=stage_directory,
+            previous_version=previous_version,
+            new_version=new_version,
+            backup_filename=backup.name,
+        )
+    except Exception:
+        if stage_directory is not None:
+            shutil.rmtree(stage_directory, ignore_errors=True)
+        raise
+
+
 def load_update_history(paths: RuntimePaths) -> list[dict[str, Any]]:
     hist_file = paths.data_dir / UPDATE_HISTORY_FILENAME
     if not hist_file.is_file():
@@ -325,9 +589,13 @@ def apply_program_update(
     source_label: str,
     allow_same_or_older: bool = False,
     force_client_edition: bool = False,
+    require_signature: bool = True,
+    expected_signed_version: str | None = None,
 ) -> AppliedUpdateInfo:
     """Valide l'archive, sauvegarde la base SQLite à chaud, et applique la mise à jour atomiquement
     en préservant strictement le type d'édition (Déploiement Super Admin vs Client École) et la licence."""
+    if require_signature:
+        zip_bytes = _verify_update_bundle(paths, zip_bytes, expected_signed_version)
     new_ver, prefix = inspect_and_validate_update_zip(zip_bytes)
     curr_norm = normalize_version_string(current_version)
 
@@ -381,6 +649,7 @@ def apply_program_update(
         CLIENT_LICENSE_FILENAME,
         DEPLOYMENT_KEY_FILENAME,
         PUBLISHER_PUB_FILENAME,
+        "ovicloud_update_pub.pem",
         "yelen_notes.ini",
         "secret_key.txt",
     }
@@ -509,6 +778,72 @@ def apply_program_update(
         },
     )
     return info
+
+
+def schedule_frozen_update_swap(
+    paths: RuntimePaths,
+    prepared: PreparedFrozenUpdate,
+    *,
+    server_mode: str,
+    is_demo: bool,
+    port: int,
+) -> bool:
+    """Lance l’assistant PowerShell externe qui bascule une distribution ONEDIR après arrêt du serveur."""
+    if sys.platform != "win32":
+        raise UpdateError("Le remplacement d’une distribution compilée est réservé à Windows.")
+    if is_demo or paths.is_demo_mode:
+        raise UpdateError("Les mises à jour sont désactivées en mode démonstration.")
+    if server_mode not in {"monoposte", "multiposte"} or not 1 <= int(port) <= 65535:
+        raise UpdateError("Configuration du serveur invalide pour le redémarrage après mise à jour.")
+
+    helper_source = paths.program_root / "_internal" / "packaging" / "apply_frozen_update.ps1"
+    if not helper_source.is_file():
+        shutil.rmtree(prepared.stage_directory, ignore_errors=True)
+        raise UpdateError("Assistant de remplacement absent : cette build Windows ne prend pas en charge l’auto-mise-à-jour.")
+
+    helper_path: Path | None = None
+    try:
+        descriptor, helper_name = tempfile.mkstemp(
+            prefix="yelen-update-", suffix=".ps1", dir=paths.data_dir
+        )
+        os.close(descriptor)
+        helper_path = Path(helper_name)
+        shutil.copyfile(helper_source, helper_path)
+        command = [
+            "powershell.exe",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(helper_path),
+            "-ProgramRoot",
+            str(paths.program_root),
+            "-StageDirectory",
+            str(prepared.stage_directory),
+            "-DataDirectory",
+            str(paths.data_dir),
+            "-ServerPid",
+            str(os.getpid()),
+            "-Mode",
+            server_mode,
+            "-Port",
+            str(int(port)),
+        ]
+        subprocess.Popen(
+            command,
+            cwd=str(paths.data_dir),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            close_fds=True,
+        )
+        return True
+    except OSError as exc:
+        if helper_path is not None:
+            helper_path.unlink(missing_ok=True)
+        shutil.rmtree(prepared.stage_directory, ignore_errors=True)
+        raise UpdateError(f"Impossible de lancer l’assistant de remplacement Windows : {exc}") from exc
 
 
 def schedule_graceful_server_restart(paths: RuntimePaths, server_mode: str, is_demo: bool, port: int) -> bool:

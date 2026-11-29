@@ -19,9 +19,15 @@ added_files = [
     (str(ROOT_DIR / "migrations"), "migrations"),
     (str(ROOT_DIR / "config" / "yelen_notes.example.ini"), "config"),
     (str(ROOT_DIR / "config" / "yelen_publisher_pub.json"), "config"),
+    (str(ROOT_DIR / "packaging" / "apply_frozen_update.ps1"), "packaging"),
     (str(ROOT_DIR / "VERSION.txt"), "."),
     (str(ROOT_DIR / "README.txt"), "."),
 ]
+# Clé publique de confiance facultative : elle ne doit être provisionnée qu'après validation
+# indépendante de son empreinte; aucune clé privée n'est incluse dans le build.
+update_public_key = ROOT_DIR / "config" / "ovicloud_update_pub.pem"
+if update_public_key.is_file():
+    added_files.append((str(update_public_key), "config"))
 
 hidden_imports = [
     "waitress",
@@ -37,6 +43,10 @@ hidden_imports = [
     "reportlab",
     "reportlab.pdfbase.ttfonts",
     "PIL",
+    "cryptography",
+    "cryptography.hazmat.backends.openssl",
+    "cryptography.hazmat.primitives.asymmetric.ed25519",
+    "cryptography.hazmat.primitives.serialization",
 ]
 
 a = Analysis(

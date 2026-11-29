@@ -495,13 +495,19 @@ def year_transition():
         for c in AcademicClass.query.join(SchoolYear)
         .order_by(SchoolYear.label.desc(), AcademicClass.display_order, AcademicClass.name)
         .all()
-        if user_can_access_establishment(current_user, c.establishment_id)
+        if user_can_view_class(current_user, c.id)
     ]
     source_class_id = request.args.get("source_class_id", type=int) or request.form.get("source_class_id", type=int)
     target_class_id = request.args.get("target_class_id", type=int) or request.form.get("target_class_id", type=int)
 
     source_class = db.session.get(AcademicClass, source_class_id) if source_class_id else None
     target_class = db.session.get(AcademicClass, target_class_id) if target_class_id else None
+
+    # La liste filtrée côté interface n'est pas un contrôle d'autorisation pour des IDs forgés.
+    if source_class is not None and not user_can_view_class(current_user, source_class.id):
+        abort(403)
+    if target_class is not None and not user_can_view_class(current_user, target_class.id):
+        abort(403)
 
     if request.method == "POST" and source_class and target_class:
         if target_class.school_year.is_closed:

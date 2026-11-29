@@ -86,4 +86,6 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Procédure de sauvegarde, restauration, récupération admin et mise à jour](docs/PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md)
+- [Plan d’implémentation priorisé du renforcement de la sécurité](docs/PLAN_SECURITE_IMPLEMENTATION_FR.md)
+- [Procédure de signature des mises à jour (responsables de publication)](docs/PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md)
 - [Dossier de conception et règles de calcul validées](docs/conception/01_modele_donnees_calculs_securite_maquettes.md)

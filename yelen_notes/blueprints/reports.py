@@ -268,6 +268,8 @@ def merit_ranking_excel():
         fname = f"classement_annuel_{ac.name.replace(' ', '_')}_{ac.school_year.label}.xlsx"
     else:
         period = db.get_or_404(EvaluationPeriod, period_id)
+        if period.school_year_id != ac.school_year_id:
+            abort(403)
         p_res = compute_period_class_results(ac, period)
         xlsx_bytes = export_period_ranking_to_excel(settings, p_res)
         fname = f"classement_{ac.name.replace(' ', '_')}_{period.short_code}_{ac.school_year.label}.xlsx"

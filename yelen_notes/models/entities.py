@@ -373,6 +373,7 @@ class User(UserMixin, db.Model):
     suspended_until = db.Column(DateTime, nullable=True)
     suspension_reason = db.Column(String(255), nullable=True)
     must_change_password = db.Column(Boolean, nullable=False, default=False)
+    auth_version = db.Column(Integer, nullable=False, default=1, server_default="1")
     failed_login_count = db.Column(Integer, nullable=False, default=0)
     locked_until = db.Column(DateTime, nullable=True)
     last_login_at = db.Column(DateTime, nullable=True)
@@ -422,6 +423,7 @@ class User(UserMixin, db.Model):
 
     def set_password(self, raw_password: str) -> None:
         self.password_hash = generate_password_hash(raw_password, method="scrypt")
+        self.auth_version = (self.auth_version or 0) + 1
 
     def check_password(self, raw_password: str) -> bool:
         return check_password_hash(self.password_hash, raw_password)

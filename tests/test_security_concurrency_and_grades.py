@@ -218,7 +218,7 @@ def test_concurrent_grade_editing_conflict_detection_and_history(app, client, co
 
 
 def test_bruteforce_lockout_and_admin_cli_recovery(app, client, configured_school):
-    """Vérifie le verrouillage après 5 échecs et la procédure de récupération administrateur."""
+    """Vérifie la limitation temporaire par IP/compte après 5 échecs et la récupération CLI."""
     page = client.get("/connexion")
     token = extract_csrf_token(page.data)
 

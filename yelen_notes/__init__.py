@@ -47,6 +47,29 @@ from yelen_notes.services.calculation_service import format_compact_decimal_fr, 
 from yelen_notes.services.license_service import evaluate_runtime_license, is_deployment_edition
 
 
+class _SecureSessionCookieMiddleware:
+    """Ajoute Secure au cookie de session uniquement après négociation HTTPS fiable."""
+
+    def __init__(self, app, cookie_name: str):
+        self.app = app
+        self.cookie_name = f"{cookie_name}="
+
+    def __call__(self, environ, start_response):
+        def secure_cookies(status, headers, exc_info=None):
+            if environ.get("wsgi.url_scheme", "http").lower() == "https":
+                updated = []
+                for name, value in headers:
+                    if name.lower() == "set-cookie" and value.startswith(self.cookie_name):
+                        attributes = {item.strip().lower() for item in value.split(";")[1:]}
+                        if "secure" not in attributes:
+                            value = f"{value}; Secure"
+                    updated.append((name, value))
+                headers = updated
+            return start_response(status, headers, exc_info)
+
+        return self.app(environ, secure_cookies)
+
+
 def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
     log_file = paths.logs_dir / "application.log"
     if not any(isinstance(h, RotatingFileHandler) for h in app.logger.handlers):
@@ -116,7 +139,19 @@ def create_app(
         static_url_path="/static",
     )
     app.config.update(cfg)
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)  # type: ignore[method-assign]
+    trusted_proxy_hops = max(0, min(3, int(app.config.get("TRUSTED_PROXY_HOPS", 0) or 0)))
+    if trusted_proxy_hops:
+        # N'activer que lorsque le proxy est explicitement configuré et remplace
+        # les en-têtes Forwarded; sinon un client LAN pourrait usurper son IP/le schéma.
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app,
+            x_for=trusted_proxy_hops,
+            x_proto=trusted_proxy_hops,
+            x_host=trusted_proxy_hops,
+        )
+    app.wsgi_app = _SecureSessionCookieMiddleware(
+        app.wsgi_app, app.config.get("SESSION_COOKIE_NAME", "session")
+    )  # type: ignore[method-assign]
 
     _configure_logging(app, paths)
     if paths.is_unc_path:
@@ -142,15 +177,9 @@ def create_app(
 
     @app.route("/etat-sante")
     def health_check():
-        return jsonify(
-            {
-                "ok": True,
-                "app": app.config["APP_NAME"],
-                "version": app.config["APP_VERSION"],
-                "mode": app.config["SERVER_MODE"],
-                "demo": bool(app.config["IS_DEMO_MODE"]),
-            }
-        )
+        # Point de sonde consommé localement par run.py : ne pas exposer la version,
+        # le mode/licence ou l'état de démonstration aux clients du LAN.
+        return jsonify({"ok": True})
 
     @app.before_request
     def _before_every_request():
@@ -197,15 +226,19 @@ def create_app(
     def _security_headers_and_cookies(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
-        # Compatibilité transparente : SameSite=Lax sur HTTP local, SameSite=None; Secure derrière proxy HTTPS
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        # Démarrage en observation : inventaire des ressources avant de bloquer
+        # les scripts/styles intégrés encore utilisés par certaines vues.
+        response.headers.setdefault(
+            "Content-Security-Policy-Report-Only",
+            "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        )
         if request.is_secure:
-            cookies = response.headers.getlist("Set-Cookie")
-            if cookies:
-                del response.headers["Set-Cookie"]
-                for ck in cookies:
-                    if "SameSite=Lax" in ck and "Secure" not in ck:
-                        ck = ck.replace("SameSite=Lax", "SameSite=None; Secure")
-                    response.headers.add("Set-Cookie", ck)
+            response.headers.setdefault("Strict-Transport-Security", "max-age=15552000")
         return response
 
     # Filtres Jinja2 français

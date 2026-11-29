@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from flask_migrate import upgrade as alembic_upgrade
 import sqlalchemy as sa
@@ -22,14 +23,19 @@ from yelen_notes.models import (
     ROLE_SURVEILLANT,
     STATUS_OUVERTE,
     AcademicClass,
+    AccountingEntry,
     AuditLog,
     ClassEnrollment,
     Establishment,
+    EvaluationPeriod,
     ParentStudentLink,
     Permission,
     Role,
+    RolePermission,
     SchoolYear,
     Student,
+    StudentAbsenceRecord,
+    Subject,
     User,
     UserRole,
     utcnow_naive,
@@ -114,12 +120,31 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
         invalidate_rbac_cache()
         stagiaire_id = stagiaire.id
 
-    # Vérifier le REFUS PAR DÉFAUT (Default Deny) sur toutes les routes pour ce rôle vide
+    # Vérifier le refus par défaut sur les pages, exports et actions sensibles pour ce rôle vide.
     stag_client = app.test_client()
     _login(stag_client, "stagiaire1", "Stagiaire2026!")
-    for url in ["/", "/eleves", "/notes", "/comptabilite", "/administration/roles-et-permissions"]:
+    class_id = configured_school["cm2_id"]
+    period_id = configured_school["t1_id"]
+    protected_gets = [
+        "/",
+        "/eleves",
+        "/notes",
+        "/comptabilite",
+        "/espace-parent",
+        "/administration/sauvegardes",
+        "/administration/journaux/exporter",
+        "/administration/journaux/exporter-integrite",
+        "/administration/roles-et-permissions",
+        f"/eleves/exporter-excel/{class_id}",
+        f"/resultats/releve/pdf?class_id={class_id}&period_id={period_id}",
+        f"/resultats/releve/excel?class_id={class_id}&period_id={period_id}",
+        f"/resultats/classement/pdf?class_id={class_id}&period_id={period_id}",
+        f"/resultats/classement/excel?class_id={class_id}&period_id={period_id}",
+        f"/resultats/tableau-synoptique/pdf?class_id={class_id}&period_id={period_id}",
+        f"/resultats/tableau-synoptique/excel?class_id={class_id}&period_id={period_id}",
+    ]
+    for url in protected_gets:
         assert stag_client.get(url).status_code == 403, f"Default deny violé sur {url}"
-
     # Accorder uniquement 'dashboard.view' via la matrice HTTP -> effet immédiat !
     with app.app_context():
         dash_perm = Permission.query.filter_by(code="dashboard.view").first()
@@ -135,6 +160,10 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
         follow_redirects=True,
     )
     assert r_mat.status_code == 200
+    stale_role_session = stag_client.get("/")
+    assert stale_role_session.status_code == 302
+    assert "/connexion" in stale_role_session.headers["Location"]
+    assert _login(stag_client, "stagiaire1", "Stagiaire2026!").status_code == 200
     assert stag_client.get("/").status_code == 200
     assert stag_client.get("/eleves").status_code == 403
 
@@ -151,10 +180,13 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
             "action": "VIEW",
             "description": "Consulter le catalogue de la bibliothèque",
         },
-        follow_redirects=True,
+        follow_redirects=False,
     )
-    assert r_perm.status_code == 200
-    assert "bibliotheque.view" in r_perm.data.decode("utf-8")
+    assert r_perm.status_code == 302
+    assert admin_client.get("/administration/roles-et-permissions").status_code == 302
+    assert _login(admin_client, "admin", "AdminPass2026!").status_code == 200
+    with app.app_context():
+        assert Permission.query.filter_by(code="bibliotheque.view").first() is not None
 
     # Suppression d'un rôle attribué : refusée sans réaffectation, autorisée avec réaffectation (§3)
     tok = extract_csrf_token(admin_client.get("/administration/roles-et-permissions?tab=roles").data)
@@ -179,6 +211,7 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
         assert db.session.get(Role, custom_role_id) is None
         reassigned_user = db.session.get(User, stagiaire_id)
         assert ROLE_CONSULTATION in reassigned_user.active_role_codes
+    assert stag_client.get("/").status_code == 302
 
 
 def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_escalation(
@@ -192,6 +225,16 @@ def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_es
         r_sec = Role.query.filter_by(code=ROLE_SECRETAIRE).first()
         r_par = Role.query.filter_by(code=ROLE_PARENT).first()
         r_adm_etab = Role.query.filter_by(code=ROLE_ADMIN_ETAB).first()
+        # Accorder temporairement la suppression pour couvrir aussi la garde de cette action sensible.
+        teacher_role = Role.query.filter_by(code=ROLE_ENSEIGNANT).one()
+        delete_absence_permission = Permission.query.filter_by(code="absences.delete").one()
+        if not RolePermission.query.filter_by(
+            role_id=teacher_role.id, permission_id=delete_absence_permission.id
+        ).first():
+            db.session.add(
+                RolePermission(role_id=teacher_role.id, permission_id=delete_absence_permission.id)
+            )
+            db.session.flush()
 
         comptable = User(username="comptable1", full_name="Comptable Test", role=ROLE_COMPTABLE, establishment_id=1, is_active=True)
         comptable.set_password("Comptable2026!")
@@ -242,14 +285,53 @@ def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_es
     assert t_client.get(f"/administration/roles-et-permissions/utilisateur/{titulaire_id}").status_code == 403
     assert t_client.get("/comptabilite").status_code == 403
     assert t_client.get(f"/notes?class_id={ce1_id}&period_id={t1_id}")  # filtre automatiquement sur ses seules classes
+
     # Tentative directe sur API de notes d'une classe non assignée (CE1)
     with app.app_context():
         ce1 = db.session.get(AcademicClass, ce1_id)
         enr_ce1 = create_and_enroll_student(
             academic_class=ce1, last_name="OUATTARA", first_names="Ali", sex="M", birth_date=date(2016, 1, 5)
         )
+        db.session.flush()
+        out_of_scope_absence = StudentAbsenceRecord(
+            establishment_id=1,
+            enrollment_id=enr_ce1.id,
+            event_date=date(2026, 11, 25),
+            event_type="ABSENCE",
+            justified=False,
+            notes="Enregistrement hors classe assignée",
+        )
+        db.session.add(out_of_scope_absence)
         db.session.commit()
         enr_ce1_id = enr_ce1.id
+        out_of_scope_absence_id = out_of_scope_absence.id
+
+    absences_page = t_client.get(f"/suivi-absences?class_id={cm2_id}")
+    assert absences_page.status_code == 200
+    denied_absence_update = t_client.post(
+        "/suivi-absences",
+        data={
+            "csrf_token": extract_csrf_token(absences_page.data),
+            "class_id": str(cm2_id),
+            "action": "toggle_justified",
+            "record_id": str(out_of_scope_absence_id),
+        },
+    )
+    assert denied_absence_update.status_code == 403
+    denied_absence_delete = t_client.post(
+        "/suivi-absences",
+        data={
+            "csrf_token": extract_csrf_token(absences_page.data),
+            "class_id": str(cm2_id),
+            "action": "delete",
+            "record_id": str(out_of_scope_absence_id),
+        },
+    )
+    assert denied_absence_delete.status_code == 403
+    with app.app_context():
+        protected_absence = db.session.get(StudentAbsenceRecord, out_of_scope_absence_id)
+        assert protected_absence is not None
+        assert protected_absence.justified is False
 
     tok_t = extract_csrf_token(t_client.get(f"/notes?class_id={cm2_id}&period_id={t1_id}").data)
     r_unassigned_grade = t_client.post(
@@ -307,7 +389,11 @@ def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_es
         data={"csrf_token": tok_adm, "permission_ids[]": remaining_perm_ids},
         follow_redirects=True,
     )
-    # Sans reconnexion, la requête suivante du comptable sur /comptabilite/exporter est bloquée immédiatement !
+    # Le changement de matrice révoque la session; après reconnexion, l'export retiré reste interdit.
+    stale_accounting_session = c_client.get("/comptabilite/exporter")
+    assert stale_accounting_session.status_code == 302
+    assert "/connexion" in stale_accounting_session.headers["Location"]
+    assert _login(c_client, "comptable1", "Comptable2026!").status_code == 200
     assert c_client.get("/comptabilite/exporter").status_code == 403
     assert c_client.get("/comptabilite").status_code == 200
 
@@ -386,7 +472,11 @@ def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_es
         },
         follow_redirects=True,
     )
-    # Effet immédiat : DENY écrase la permission du rôle SECRETAIRE !
+        # Le changement de surcharge révoque la session; après reconnexion le DENY est effectif.
+    stale_poly_session = poly_client.get(f"/eleves/exporter-excel/{cm2_id}")
+    assert stale_poly_session.status_code == 302
+    assert "/connexion" in stale_poly_session.headers["Location"]
+    assert _login(poly_client, "agent_poly", "Polyvalent2026!").status_code == 200
     assert poly_client.get(f"/eleves/exporter-excel/{cm2_id}").status_code == 403
 
     # --- Isolation stricte du Parent / Tuteur sur ses seuls enfants rattachés (§3.8 & §7.3) ---
@@ -450,6 +540,19 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
         db.session.add(yr_b)
         db.session.flush()
 
+        period_b = EvaluationPeriod(
+            school_year_id=yr_b.id,
+            name="Trimestre 1",
+            short_code="T1",
+            display_order=1,
+            annual_weight=1,
+            start_date=date(2026, 10, 1),
+            end_date=date(2026, 12, 20),
+            status=STATUS_OUVERTE,
+        )
+        db.session.add(period_b)
+        db.session.flush()
+
         cls_b = AcademicClass(
             establishment_id=est_b.id,
             school_year_id=yr_b.id,
@@ -463,6 +566,19 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
         )
         db.session.add(cls_b)
         db.session.flush()
+        subject_b = Subject(
+            class_id=cls_b.id,
+            name="Lecture B",
+            short_label="Lect. B",
+            coefficient=1,
+            min_score=0,
+            max_score=10,
+            reference_scale=10,
+            allow_exemption=False,
+            display_order=1,
+        )
+        db.session.add(subject_b)
+        db.session.flush()
 
         enr_b = create_and_enroll_student(
             academic_class=cls_b,
@@ -471,6 +587,17 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
             sex="M",
             birth_date=date(2017, 2, 14),
         )
+        accounting_b = AccountingEntry(
+            establishment_id=est_b.id,
+            entry_date=date(2026, 11, 25),
+            entry_type="PAIEMENT",
+            reference="B-SECURE-001",
+            label="Écriture privée établissement B",
+            amount=Decimal("1250.00"),
+            is_validated=False,
+        )
+        db.session.add(accounting_b)
+        db.session.flush()
 
         r_adm_etab = Role.query.filter_by(code=ROLE_ADMIN_ETAB).first()
         admin_a = User(
@@ -501,8 +628,13 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
         invalidate_rbac_cache()
 
         cls_b_id = cls_b.id
+        year_b_id = yr_b.id
+        period_b_id = period_b.id
+        subject_b_id = subject_b.id
         enr_b_id = enr_b.id
+        student_b_id = enr_b.student_id
         user_b_id = user_b.id
+        accounting_b_id = accounting_b.id
 
     # --- SCÉNARIO §12.5 : Admin de l'Établissement A ne peut accéder à AUCUNE donnée de l'Établissement B ---
     client_a = app.test_client()
@@ -517,9 +649,132 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
     # Accès direct par ID aux ressources de l'établissement B -> 403 strict !
     assert client_a.get(f"/classes/{cls_b_id}/matieres").status_code == 403
     assert client_a.get(f"/eleves/{enr_b_id}").status_code == 403
+    assert client_a.get(f"/eleves/exporter-excel/{cls_b_id}").status_code == 403
+    assert client_a.get(
+        f"/resultats/releve/pdf?class_id={cls_b_id}&period_id={period_b_id}"
+    ).status_code == 403
+    assert client_a.get(
+        f"/resultats/releve/excel?class_id={cls_b_id}&period_id={period_b_id}"
+    ).status_code == 403
+    assert client_a.get(
+        f"/resultats/bulletins/pdf?class_id={cls_b_id}&period_id={period_b_id}"
+    ).status_code == 403
+    # Les autres exports de résultats appliquent le même périmètre serveur, y compris PDF/Excel.
+    for report_path in (
+        f"/resultats/classement/pdf?class_id={cls_b_id}&period_id={period_b_id}",
+        f"/resultats/classement/excel?class_id={cls_b_id}&period_id={period_b_id}",
+        f"/resultats/tableau-synoptique/pdf?class_id={cls_b_id}&period_id={period_b_id}",
+        f"/resultats/tableau-synoptique/excel?class_id={cls_b_id}&period_id={period_b_id}",
+    ):
+        denied_report = client_a.get(report_path)
+        assert denied_report.status_code == 403, report_path
+        assert "SANFO" not in denied_report.data.decode("utf-8", errors="ignore")
     assert client_a.get(f"/administration/roles-et-permissions/utilisateur/{user_b_id}").status_code == 403
 
     tok_a = extract_csrf_token(client_a.get("/").data)
+    # Une classe source non autorisée ne doit ni être affichée ni servir à un transfert d'année.
+    transition_url = (
+        f"/eleves/passage-annee?source_class_id={cls_b_id}"
+        f"&target_class_id={configured_school['cm2_id']}"
+    )
+    assert client_a.get(transition_url).status_code == 403
+    reverse_transition_url = (
+        f"/eleves/passage-annee?source_class_id={configured_school['cm2_id']}"
+        f"&target_class_id={cls_b_id}"
+    )
+    assert client_a.get(reverse_transition_url).status_code == 403
+    transition = client_a.post(
+        "/eleves/passage-annee",
+        data={
+            "csrf_token": tok_a,
+            "source_class_id": str(cls_b_id),
+            "target_class_id": str(configured_school["cm2_id"]),
+            f"decision_{enr_b_id}": "ADMIS",
+            "renumber_target": "1",
+        },
+    )
+    assert transition.status_code == 403
+    reverse_transition = client_a.post(
+        "/eleves/passage-annee",
+        data={
+            "csrf_token": tok_a,
+            "source_class_id": str(configured_school["cm2_id"]),
+            "target_class_id": str(cls_b_id),
+        },
+    )
+    assert reverse_transition.status_code == 403
+    assert admin_client.get(reverse_transition_url).status_code == 200
+    with app.app_context():
+        assert (
+            ClassEnrollment.query.filter_by(
+                student_id=student_b_id, class_id=configured_school["cm2_id"]
+            ).first()
+            is None
+        )
+        assert db.session.get(ClassEnrollment, enr_b_id).annual_decision is None
+
+    # Les protections inter-établissements s'appliquent aussi aux mutations POST, pas seulement aux lectures/exports.
+    assert client_a.post(
+        f"/classes/{cls_b_id}/matieres",
+        data={"csrf_token": tok_a, "subject_name": "Matière injectée"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/eleves/importer-excel/{cls_b_id}",
+        data={"csrf_token": tok_a},
+    ).status_code == 403
+    assert client_a.post(
+        f"/annees-scolaires/{year_b_id}/modifier",
+        data={"csrf_token": tok_a, "action": "update"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/periodes/{period_b_id}/modifier",
+        data={"csrf_token": tok_a, "name": "Période altérée"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/classes/{cls_b_id}/modifier",
+        data={
+            "csrf_token": tok_a,
+            "name": "Classe B altérée",
+            "director_name": "Test",
+            "titulaire_name": "Test",
+        },
+    ).status_code == 403
+    assert client_a.post(
+        f"/eleves/{enr_b_id}/statut",
+        data={"csrf_token": tok_a, "is_active": "0"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/eleves/{enr_b_id}",
+        data={"csrf_token": tok_a, "first_names": "Compte altéré"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/eleves/renumeroter/{cls_b_id}",
+        data={"csrf_token": tok_a},
+    ).status_code == 403
+    assert client_a.post(
+        f"/periodes/{period_b_id}/statut",
+        data={"csrf_token": tok_a, "status": STATUS_OUVERTE},
+    ).status_code == 403
+    with app.app_context():
+        assert db.session.get(AcademicClass, cls_b_id).name == "CE2-Baskuy"
+        assert db.session.get(ClassEnrollment, enr_b_id).is_active is True
+        assert db.session.get(EvaluationPeriod, period_b_id).status == STATUS_OUVERTE
+
+    for accounting_action in ("validate", "delete"):
+        denied_accounting = client_a.post(
+            "/comptabilite",
+            data={
+                "csrf_token": tok_a,
+                "action": accounting_action,
+                "entry_id": str(accounting_b_id),
+            },
+        )
+        assert denied_accounting.status_code == 403, accounting_action
+    with app.app_context():
+        protected_entry = db.session.get(AccountingEntry, accounting_b_id)
+        assert protected_entry is not None
+        assert protected_entry.is_validated is False
+
     assert (
         client_a.post(
             "/administration/etablissements/basculer",
@@ -527,6 +782,73 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
         ).status_code
         == 403
     )
+    assert client_a.post(
+        f"/administration/utilisateurs/{user_b_id}/modifier",
+        data={"csrf_token": tok_a, "full_name": "Compte altéré", "is_active": "0"},
+    ).status_code == 403
+    assert client_a.post(
+        f"/administration/utilisateurs/{user_b_id}/reinitialiser-mdp",
+        data={"csrf_token": tok_a, "new_password": "NouveauSecret2026!"},
+    ).status_code == 403
+
+    # Un enseignant autorisé aux notes de sa classe A ne peut pas écrire dans une classe B via l'API JSON.
+    teacher_client = app.test_client()
+    assert _login(teacher_client, "titulaire_cm2", "Titulaire2026!").status_code == 200
+    own_notes_page = teacher_client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    assert own_notes_page.status_code == 200
+    grade_write = teacher_client.post(
+        "/notes/api/cellule",
+        json={
+            "enrollment_id": enr_b_id,
+            "period_id": period_b_id,
+            "subject_id": subject_b_id,
+            "value": "9",
+        },
+        headers={"X-CSRFToken": extract_csrf_token(own_notes_page.data)},
+    )
+    assert grade_write.status_code == 403
+    assert grade_write.is_json and grade_write.json["ok"] is False
+
+    # L'ajout d'un périmètre d'établissement invalide également la session de l'enseignant concerné.
+    with app.app_context():
+        teacher = User.query.filter_by(username="titulaire_cm2").one()
+        teacher_role_id = Role.query.filter_by(code=ROLE_ENSEIGNANT).one().id
+        teacher_id = teacher.id
+        teacher_auth_version = teacher.auth_version
+    teacher_admin_page = admin_client.get(
+        f"/administration/roles-et-permissions/utilisateur/{teacher_id}"
+    )
+    scope_change = admin_client.post(
+        f"/administration/roles-et-permissions/utilisateur/{teacher_id}/roles",
+        data={
+            "csrf_token": extract_csrf_token(teacher_admin_page.data),
+            "role_ids[]": [str(teacher_role_id)],
+            "extra_establishment_ids[]": [str(est_b_id)],
+        },
+        follow_redirects=False,
+    )
+    assert scope_change.status_code == 302
+    with app.app_context():
+        teacher = db.session.get(User, teacher_id)
+        assert teacher.auth_version == teacher_auth_version + 1
+    stale_teacher_session = teacher_client.get("/", follow_redirects=False)
+    assert stale_teacher_session.status_code == 302
+    assert "/connexion" in stale_teacher_session.headers["Location"]
+
+    # Une classe ne peut être combinée à une période d'une autre année, même par un Super Admin.
+    mismatched_period_reports = (
+        f"/resultats/releve/pdf?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/releve/excel?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/classement/pdf?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/classement/excel?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/bulletins/pdf?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/tableau-synoptique/pdf?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+        f"/resultats/tableau-synoptique/excel?class_id={configured_school['cm2_id']}&period_id={period_b_id}",
+    )
+    for report_path in mismatched_period_reports:
+        assert admin_client.get(report_path).status_code == 403, report_path
 
     # En revanche, le Super Administrateur peut basculer vers l'établissement B et voir ses données (§8)
     tok_sa = extract_csrf_token(admin_client.get("/").data)
@@ -553,9 +875,9 @@ def test_multi_establishment_isolation_and_immediate_deactivation_or_suspension(
 
     r_after_suspend = client_b.get("/", follow_redirects=False)
     assert r_after_suspend.status_code in (302, 401, 403)
-    # Nouvelle tentative de connexion pendant la suspension -> 403 !
+    # Réponse publique uniforme (401) pour limiter l'énumération des comptes suspendus.
     r_relogin_susp = _login(client_b, "sec_etab_b", "SecB2026!", follow_redirects=False)
-    assert r_relogin_susp.status_code == 403
+    assert r_relogin_susp.status_code == 401
 
     # 2) Levée de suspension puis désactivation complète en pleine session
     with app.app_context():

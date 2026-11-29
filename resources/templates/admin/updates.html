@@ -11,10 +11,15 @@
     <span class="badge text-bg-primary px-3 py-2">Version installée : v{{ current_version }}</span>
 </div>
 
-{% if is_frozen %}
+{% if is_frozen and can_apply_frozen_updates %}
+<div class="alert alert-info" role="status">
+    <strong>Installation Windows compilée détectée.</strong> Les mises à jour signées peuvent être préparées et appliquées avec l’assistant de remplacement intégré.
+    Une sauvegarde vérifiée précède la bascule; l’application conserve le dossier de la version précédente pour reprise.
+</div>
+{% elif is_frozen %}
 <div class="alert alert-warning" role="alert">
-    <strong>Installation compilée détectée.</strong> Cette édition ne peut pas remplacer son exécutable depuis l'interface.
-    Utilisez le kit Client École ou le paquet de déploiement correspondant à la nouvelle version, puis suivez sa procédure d'installation.
+    <strong>Installation compilée v{{ current_version }} détectée.</strong> Cette version ne contient pas encore l’assistant de remplacement sécurisé.
+    Pour passer à une version qui le contient, utilisez le paquet de déploiement officiel et sa procédure d’installation.
 </div>
 {% endif %}
 
@@ -38,7 +43,7 @@
                                 <summary>Notes de version</summary>
                                 <pre class="mt-2 mb-0 text-wrap">{{ update_result.release_notes }}</pre>
                             </details>
-                            {% if not is_frozen %}
+                            {% if not is_frozen or can_apply_frozen_updates %}
                             <form method="post" action="{{ url_for('admin.apply_online_update_route') }}" onsubmit="return confirm('Installer v{{ update_result.latest_version }} maintenant ? Le serveur redémarrera après la sauvegarde.');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-success">{{ icon('download', 14) }} Télécharger et installer v{{ update_result.latest_version }}</button>
@@ -60,7 +65,7 @@
         <section class="card h-100">
             <div class="card-header d-flex align-items-center gap-2">{{ icon('file-up', 16) }} Installer un paquet hors ligne</div>
             <div class="card-body">
-                <p class="small text-muted">Téléchargez l'archive ZIP officielle sur un poste connecté, transférez-la ici (clé USB), puis importez-la. Limite : 64 Mo.</p>
+                <p class="small text-muted">Téléchargez l'asset signé <code>ovicloud-update-&lt;tag&gt;.zip</code> de la release officielle, transférez-le ici (clé USB), puis importez-le. Limite : 65 Mo.</p>
                 <form method="post" action="{{ url_for('admin.apply_offline_update_route') }}" enctype="multipart/form-data" onsubmit="return confirm('Importer et appliquer cette mise à jour ? Une sauvegarde vérifiée sera créée avant toute modification.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
@@ -86,8 +91,8 @@
     <strong>Protection des données :</strong> avant l'installation, {{ app_name }} crée une sauvegarde SQLite à chaud et vérifie son intégrité.
     La base scolaire, les documents, les paramètres locaux et la licence sont conservés. Le module refuse les archives incomplètes,
     corrompues, trop volumineuses, les chemins dangereux et tout retour à une version antérieure.
-    Une archive hors ligne doit contenir <code>VERSION.txt</code>, <code>run.py</code> et les composants officiels requis.
-    Son origine n'étant pas authentifiée par une signature, n'importez qu'un ZIP téléchargé depuis le dépôt GitHub officiel.
+    Les paquets en ligne et hors ligne sont authentifiés par signature Ed25519 avant toute sauvegarde ou écriture; une archive source non signée est refusée.
+    La clé publique de confiance doit avoir été provisionnée dans <code>config/ovicloud_update_pub.pem</code> par l'administrateur avant la première mise à jour.
 </div>
 
 <section class="card">

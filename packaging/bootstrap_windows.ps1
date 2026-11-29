@@ -233,6 +233,7 @@ try {
             "openpyxl>=3.1.5,<4.0",
             "reportlab>=4.2,<6.0",
             "pillow>=11.0,<14.0",
+            "cryptography==50.0.2",
             "pytest>=8.0,<10.0"
         )
         if ($Action -eq "build") {

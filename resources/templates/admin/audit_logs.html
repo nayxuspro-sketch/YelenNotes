@@ -6,12 +6,17 @@
 <div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
     <div>
         <h1 class="yn-page-title mb-1">Journaux d'audit et diagnostic technique</h1>
-        <p class="text-muted small mb-0">Traçabilité immuable des opérations sensibles, accès refusés, changements RBAC et état du moteur SQLite.</p>
+        <p class="text-muted small mb-0">Traçabilité des opérations sensibles, accès refusés, changements RBAC et état du moteur SQLite.</p>
     </div>
     {% if can_export_audit %}
-    <a href="{{ url_for('rbac_admin.export_audit_logs_csv') }}" class="btn btn-sm btn-outline-secondary">
-        {{ icon('download', 15) }} Exporter le journal (.csv)
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('rbac_admin.export_audit_logs_csv') }}" class="btn btn-sm btn-outline-secondary">
+            {{ icon('download', 15) }} Exporter le journal (.csv)
+        </a>
+        <a href="{{ url_for('rbac_admin.export_audit_logs_integrity') }}" class="btn btn-sm btn-outline-primary">
+            {{ icon('shield-check', 15) }} Export intègre (.jsonl)
+        </a>
+    </div>
     {% endif %}
 </div>
 

@@ -222,7 +222,7 @@ def absences_manage():
                 abort(403)
             rec_id = request.form.get("record_id", type=int)
             rec = db.get_or_404(StudentAbsenceRecord, rec_id)
-            if not user_can_access_establishment(current_user, rec.establishment_id):
+            if not user_can_view_class(current_user, rec.enrollment.class_id):
                 abort(403)
             rec.justified = not rec.justified
             record_audit_log(
@@ -240,7 +240,7 @@ def absences_manage():
                 abort(403)
             rec_id = request.form.get("record_id", type=int)
             rec = db.get_or_404(StudentAbsenceRecord, rec_id)
-            if not user_can_access_establishment(current_user, rec.establishment_id):
+            if not user_can_view_class(current_user, rec.enrollment.class_id):
                 abort(403)
             db.session.delete(rec)
             record_audit_log(

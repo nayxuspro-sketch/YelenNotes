@@ -19,6 +19,10 @@ def build_flask_config(
     paths = runtime_paths or build_runtime_paths()
     ini_cfg = load_ini_config(paths.program_root)
     secret_key = get_or_create_secret_key(paths, ini_cfg)
+    try:
+        trusted_proxy_hops = max(0, min(3, ini_cfg.getint("security", "trusted_proxy_hops", fallback=0)))
+    except (ValueError, TypeError):
+        trusted_proxy_hops = 0
 
     sqlite_uri = f"sqlite:///{Path(paths.db_path).as_posix()}"
 
@@ -47,6 +51,12 @@ def build_flask_config(
         "SESSION_COOKIE_SAMESITE": "Lax",
         "SESSION_COOKIE_SECURE": False,
         "PERMANENT_SESSION_LIFETIME": timedelta(hours=12),
+        # Waitress est en HTTP par défaut. 1 uniquement derrière un reverse proxy TLS approuvé.
+        "TRUSTED_PROXY_HOPS": trusted_proxy_hops,
+        "LOGIN_IP_MAX_FAILURES": 20,
+        "LOGIN_ACCOUNT_IP_MAX_FAILURES": 5,
+        "LOGIN_IP_WINDOW_SECONDS": 600,
+        "LOGIN_IP_BLOCK_SECONDS": 300,
         "JSON_AS_ASCII": False,
     }
     if overrides:

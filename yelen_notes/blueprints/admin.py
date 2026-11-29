@@ -21,6 +21,7 @@ from flask import (
 )
 from flask_login import current_user
 from sqlalchemy import or_
+from werkzeug.utils import secure_filename
 
 from yelen_notes.extensions import db
 from yelen_notes.models import (
@@ -42,6 +43,7 @@ from yelen_notes.models import (
 from yelen_notes.paths import RuntimePaths
 from yelen_notes.security import (
     RBACSecurityError,
+    clear_login_attempts_for_username,
     any_permission_required,
     assign_roles_to_user,
     ensure_rbac_initialized,
@@ -55,6 +57,7 @@ from yelen_notes.security import (
     record_audit_log,
     user_can_access_establishment,
 )
+from yelen_notes.security.password_policy import password_policy_error
 from yelen_notes.security.rbac_service import count_other_active_super_admins
 from yelen_notes.services.backup_service import (
     BackupError,
@@ -65,12 +68,14 @@ from yelen_notes.services.backup_service import (
 )
 from yelen_notes.blueprints.licensing import super_admin_only
 from yelen_notes.services.update_service import (
-    MAX_UPDATE_ARCHIVE_BYTES,
+    MAX_OFFLINE_UPDATE_BYTES,
     UpdateError,
     apply_program_update,
     check_online_update,
-    download_online_release_zip,
+    download_signed_online_release_bundle,
     load_update_history,
+    prepare_frozen_update,
+    schedule_frozen_update_swap,
     schedule_graceful_server_restart,
 )
 
@@ -141,8 +146,9 @@ def users_manage():
             errors.append("Le nom complet est obligatoire.")
         if not selected_roles:
             errors.append("Veuillez sélectionner au moins un rôle actif.")
-        if len(password) < 8:
-            errors.append("Le mot de passe initial doit contenir au moins 8 caractères.")
+        password_error = password_policy_error(password)
+        if password_error:
+            errors.append(f"Mot de passe initial : {password_error}")
         if not is_super_admin(current_user) and any(r.code == ROLE_SUPER_ADMIN for r in selected_roles):
             errors.append("Seul un Super administrateur peut créer un compte Super administrateur.")
 
@@ -253,6 +259,16 @@ def update_user(user_id: int):
         abort(403)
     if is_super_admin(user) and not is_super_admin(current_user):
         abort(403)
+    auth_version_before = user.auth_version
+    previous_access_state = (user.is_active, user.suspended_until)
+    previous_establishment_id = user.establishment_id
+    previous_class_scopes = {
+        (assignment.class_id, assignment.can_edit_grades)
+        for assignment in TeacherClassAssignment.query.filter_by(user_id=user.id).all()
+    }
+    previous_student_scopes = {
+        link.student_id for link in ParentStudentLink.query.filter_by(user_id=user.id).all()
+    }
 
     full_name = (request.form.get("full_name") or "").strip()
     is_active = request.form.get("is_active") == "1"
@@ -341,6 +357,22 @@ def update_user(user_id: int):
             if st_obj and user_can_access_establishment(current_user, st_obj.establishment_id):
                 db.session.add(ParentStudentLink(user_id=user.id, student_id=sid))
 
+    current_class_scopes = {
+        (assignment.class_id, assignment.can_edit_grades)
+        for assignment in TeacherClassAssignment.query.filter_by(user_id=user.id).all()
+    }
+    current_student_scopes = {
+        link.student_id for link in ParentStudentLink.query.filter_by(user_id=user.id).all()
+    }
+    access_scope_changed = (
+        previous_access_state != (user.is_active, user.suspended_until)
+        or previous_establishment_id != user.establishment_id
+        or previous_class_scopes != current_class_scopes
+        or previous_student_scopes != current_student_scopes
+    )
+    if access_scope_changed and user.auth_version == auth_version_before:
+        user.auth_version = max(1, user.auth_version or 0) + 1
+
     invalidate_rbac_cache()
     record_audit_log(
         "USER_UPDATE",
@@ -365,11 +397,13 @@ def reset_user_password(user_id: int):
         abort(403)
 
     new_pw = request.form.get("new_password") or ""
-    if len(new_pw) < 8:
-        flash("Le mot de passe temporaire doit contenir au moins 8 caractères.", "danger")
+    password_error = password_policy_error(new_pw)
+    if password_error:
+        flash(f"Mot de passe temporaire : {password_error}", "danger")
         return redirect(url_for("admin.users_manage"))
 
     user.set_password(new_pw)
+    clear_login_attempts_for_username(user.username)
     user.must_change_password = user.id != current_user.id
     user.failed_login_count = 0
     user.locked_until = None
@@ -400,30 +434,70 @@ def updates_manage():
         update_result=result,
         update_history=load_update_history(paths),
         is_frozen=bool(getattr(sys, "frozen", False)),
+        can_apply_frozen_updates=(paths.program_root / "_internal" / "packaging" / "apply_frozen_update.ps1").is_file(),
     )
 
 
 @admin_bp.route("/mises-a-jour/appliquer-en-ligne", methods=["POST"])
 @super_admin_only
 def apply_online_update_route():
-    if getattr(sys, "frozen", False):
-        flash("L'édition compilée doit être mise à jour avec le paquet de déploiement officiel.", "warning")
-        return redirect(url_for("admin.updates_manage"))
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     current_version = str(current_app.config["APP_VERSION"])
+    is_frozen = bool(getattr(sys, "frozen", False))
     try:
         check = check_online_update(paths, current_version)
         if not check.reachable:
             raise UpdateError(check.error_message or "Serveur de mise à jour injoignable.")
         if not check.update_available or not check.download_tag:
             raise UpdateError("Aucune version plus récente n'est actuellement disponible.")
-        archive = download_online_release_zip(paths, check.download_tag)
+        archive = download_signed_online_release_bundle(paths, check.download_tag)
+        source_label = f"GitHub Release {check.download_tag}"
+        mode = str(current_app.config.get("SERVER_MODE", "monoposte"))
+        is_demo = bool(current_app.config.get("IS_DEMO_MODE", False))
+        port = int(request.environ.get("SERVER_PORT", 5000))
+
+        if is_frozen:
+            prepared = prepare_frozen_update(
+                paths,
+                archive,
+                current_version=current_version,
+                actor_username=current_user.username,
+                expected_signed_version=check.download_tag,
+            )
+            record_audit_log(
+                "PROGRAM_UPDATE_STAGED",
+                f"Mise à jour compilée préparée : v{prepared.previous_version} vers v{prepared.new_version}",
+                module="updates",
+                details={
+                    "source": source_label,
+                    "stage_directory": str(prepared.stage_directory),
+                    "backup_filename": prepared.backup_filename,
+                },
+                commit=True,
+            )
+            schedule_frozen_update_swap(
+                paths,
+                prepared,
+                server_mode=mode,
+                is_demo=is_demo,
+                port=port,
+            )
+            flash(
+                f"Le paquet signé v{prepared.new_version} est vérifié et préparé. "
+                "Le serveur va s’arrêter, remplacer l’application et redémarrer. "
+                f"Sauvegarde vérifiée : {prepared.backup_filename}.",
+                "success",
+            )
+            return redirect(url_for("admin.updates_manage"))
+
         info = apply_program_update(
             paths,
             archive,
             current_version=current_version,
             actor_username=current_user.username,
-            source_label=f"GitHub Release {check.download_tag}",
+            source_label=source_label,
+            require_signature=True,
+            expected_signed_version=check.download_tag,
         )
         record_audit_log(
             "PROGRAM_UPDATE",
@@ -432,12 +506,7 @@ def apply_online_update_route():
             details={"source": info.source_label, "files_updated": info.files_updated},
             commit=True,
         )
-        restart_scheduled = schedule_graceful_server_restart(
-            paths,
-            str(current_app.config.get("SERVER_MODE", "monoposte")),
-            bool(current_app.config.get("IS_DEMO_MODE", False)),
-            request.environ.get("SERVER_PORT", 5000),
-        )
+        restart_scheduled = schedule_graceful_server_restart(paths, mode, is_demo, port)
         if restart_scheduled:
             flash(
                 f"Mise à jour v{info.new_version} appliquée. Le serveur va redémarrer dans quelques secondes; "
@@ -468,9 +537,9 @@ def apply_offline_update_route():
         flash("Veuillez sélectionner une archive de mise à jour .zip.", "danger")
         return redirect(url_for("admin.updates_manage"))
     try:
-        archive = uploaded.stream.read(MAX_UPDATE_ARCHIVE_BYTES + 1)
-        if len(archive) > MAX_UPDATE_ARCHIVE_BYTES:
-            raise UpdateError("Archive trop volumineuse (limite : 64 Mo).")
+        archive = uploaded.stream.read(MAX_OFFLINE_UPDATE_BYTES + 1)
+        if len(archive) > MAX_OFFLINE_UPDATE_BYTES:
+            raise UpdateError("Enveloppe signée trop volumineuse (limite : 65 Mo).")
         info = apply_program_update(
             paths,
             archive,
@@ -478,6 +547,7 @@ def apply_offline_update_route():
             actor_username=current_user.username,
             source_label=f"Import hors ligne : {Path(uploaded.filename).name}",
             allow_same_or_older=request.form.get("force_reinstall") == "1",
+            require_signature=True,
         )
         record_audit_log(
             "PROGRAM_UPDATE",
@@ -561,15 +631,66 @@ def trigger_manual_backup():
     return redirect(url_for("admin.backups_manage"))
 
 
-@admin_bp.route("/sauvegardes/<int:record_id>/telecharger")
+@admin_bp.route("/sauvegardes/<int:record_id>/telecharger", methods=["GET", "POST"])
 @permission_required("settings.update", module="settings")
 def download_backup(record_id: int):
     rec = db.get_or_404(BackupRecord, record_id)
+    if request.method == "GET":
+        flash(
+            "Le téléchargement ZIP brut est désactivé. Utilisez « Export chiffré (USB) » pour créer un fichier .ovb.",
+            "warning",
+        )
+        return redirect(url_for("admin.backups_manage"))
     file_path = Path(rec.file_path)
     if not file_path.is_file():
-        flash("Le fichier d'archive correspondant n'est plus présent à l'emplacement enregistré.", "danger")
+        flash("Le fichier de sauvegarde n'est plus présent à l'emplacement enregistré.", "danger")
         return redirect(url_for("admin.backups_manage"))
-    return send_file(file_path, as_attachment=True, download_name=rec.filename)
+
+    passphrase = request.form.get("backup_encryption_passphrase", "")
+    confirmation = request.form.get("backup_encryption_confirmation", "")
+    if passphrase != confirmation:
+        flash("Les deux phrases secrètes ne correspondent pas; aucun fichier n'a été téléchargé.", "danger")
+        return redirect(url_for("admin.backups_manage"))
+
+    verification = verify_backup_archive(file_path)
+    if not verification.is_valid:
+        flash(f"Export annulé : la sauvegarde n'est pas valide ({verification.message}).", "danger")
+        return redirect(url_for("admin.backups_manage"))
+
+    try:
+        from yelen_notes.services.backup_encryption import (
+            BackupEncryptionError,
+            encrypt_backup_stream,
+        )
+    except ImportError:
+        flash("Export chiffré indisponible : installez les dépendances cryptographiques du paquet officiel.", "danger")
+        return redirect(url_for("admin.backups_manage"))
+
+    encrypted_file = tempfile.TemporaryFile(mode="w+b")
+    try:
+        with file_path.open("rb") as source:
+            encrypt_backup_stream(source, encrypted_file, passphrase)
+        encrypted_file.seek(0)
+    except (BackupEncryptionError, OSError) as exc:
+        encrypted_file.close()
+        flash(f"Export chiffré annulé : {exc}", "danger")
+        return redirect(url_for("admin.backups_manage"))
+
+    record_audit_log(
+        "BACKUP_EXPORT_ENCRYPTED",
+        f"Copie chiffrée de la sauvegarde exportée : {rec.filename}",
+        module="settings",
+        details={"filename": rec.filename},
+        commit=True,
+    )
+    download_name = (secure_filename(Path(rec.filename).stem) or "sauvegarde") + ".ovb"
+    return send_file(
+        encrypted_file,
+        mimetype="application/octet-stream",
+        as_attachment=True,
+        download_name=download_name,
+        max_age=0,
+    )
 
 
 @admin_bp.route("/sauvegardes/<int:record_id>/verifier", methods=["POST"])
@@ -631,18 +752,37 @@ def restore_backup():
 
     try:
         if uploaded_zip and uploaded_zip.filename:
-            with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-                uploaded_zip.save(tmp.name)
-                tmp_path = Path(tmp.name)
-            try:
+            upload_suffix = Path(uploaded_zip.filename).suffix.lower()
+            if upload_suffix not in {".zip", ".ovb"}:
+                raise BackupError("Format de sauvegarde refusé : choisissez un fichier .zip ou .ovb.")
+            with tempfile.TemporaryDirectory(prefix="yelen_restore_upload_") as temp_dir:
+                uploaded_path = Path(temp_dir) / ("upload" + upload_suffix)
+                uploaded_zip.save(uploaded_path)
+                restore_path = uploaded_path
+                if upload_suffix == ".ovb":
+                    passphrase = request.form.get("backup_decryption_passphrase", "")
+                    try:
+                        from yelen_notes.services.backup_encryption import (
+                            BackupEncryptionError,
+                            decrypt_backup_stream,
+                        )
+                    except ImportError as exc:
+                        raise BackupError(
+                            "Restauration chiffrée indisponible : dépendance cryptographique manquante."
+                        ) from exc
+                    restore_path = Path(temp_dir) / "decrypted_backup.zip"
+                    try:
+                        with uploaded_path.open("rb") as source, restore_path.open("wb") as target:
+                            decrypt_backup_stream(source, target, passphrase)
+                    except (BackupEncryptionError, OSError) as exc:
+                        restore_path.unlink(missing_ok=True)
+                        raise BackupError(f"Déchiffrement refusé : {exc}") from exc
                 restore_from_backup_archive(
-                    tmp_path,
+                    restore_path,
                     paths,
                     app_version=current_app.config["APP_VERSION"],
                     restored_by=current_user.username,
                 )
-            finally:
-                tmp_path.unlink(missing_ok=True)
         elif record_id:
             rec = db.get_or_404(BackupRecord, record_id)
             restore_from_backup_archive(

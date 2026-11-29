@@ -305,6 +305,19 @@ def invalidate_rbac_cache() -> None:
         g._rbac_req_cache.clear()
 
 
+def _invalidate_user_auth_version(user: User) -> None:
+    """Force une nouvelle authentification après un changement de privilèges effectif."""
+    user.auth_version = max(1, user.auth_version or 0) + 1
+
+
+def _invalidate_role_members_auth_versions(role_id: int) -> None:
+    """Révoque les sessions des membres d'un rôle dont les privilèges changent."""
+    for user in User.query.join(UserRole, UserRole.user_id == User.id).filter(
+        UserRole.role_id == role_id
+    ):
+        _invalidate_user_auth_version(user)
+
+
 def normalize_legacy_role_to_rbac_code(raw_code: str | None) -> str:
     code = (raw_code or ROLE_ENSEIGNANT).strip().upper()
     if code == ROLE_ADMIN:
@@ -648,10 +661,13 @@ def update_role(
     if role.code == ROLE_SUPER_ADMIN and not is_active:
         raise RBACSecurityError("Le rôle Super administrateur ne peut pas être désactivé.")
 
+    access_changed = role.is_active != is_active
     role.name = clean_name[:120]
     role.description = (description or "").strip() or None
     role.is_active = is_active
     role.updated_at = utcnow_naive()
+    if access_changed:
+        _invalidate_role_members_auth_versions(role.id)
     invalidate_rbac_cache()
     return role
 
@@ -684,8 +700,10 @@ def delete_role(role: Role, reassign_to_role_id: int | None = None) -> int:
                     )
                 )
             user_obj = db.session.get(User, ur.user_id)
-            if user_obj and user_obj.primary_role_code == role.code:
-                user_obj.role = target_role.code
+            if user_obj:
+                _invalidate_user_auth_version(user_obj)
+                if user_obj.primary_role_code == role.code:
+                    user_obj.role = target_role.code
             db.session.delete(ur)
             reassigned_count += 1
         db.session.flush()
@@ -724,6 +742,14 @@ def update_role_permissions(role: Role, permission_ids: list[int], actor: User) 
             raise RBACSecurityError(
                 "Séparation des responsabilités : vous ne pouvez pas attribuer à un rôle des permissions que vous ne détenez pas."
             )
+
+    current_permission_ids = {
+        link.permission_id for link in RolePermission.query.filter_by(role_id=role.id).all()
+    }
+    selected_permission_ids = {permission.id for permission in valid_perms}
+    access_changed = current_permission_ids != selected_permission_ids
+    if access_changed:
+        _invalidate_role_members_auth_versions(role.id)
 
     RolePermission.query.filter_by(role_id=role.id).delete()
     for p in valid_perms:
@@ -770,6 +796,7 @@ def create_custom_permission(
     sa_role = Role.query.filter_by(code=ROLE_SUPER_ADMIN).first()
     if sa_role is not None:
         db.session.add(RolePermission(role_id=sa_role.id, permission_id=perm.id))
+        _invalidate_role_members_auth_versions(sa_role.id)
     db.session.flush()
     invalidate_rbac_cache()
     return perm
@@ -837,6 +864,9 @@ def assign_roles_to_user(
             raise RBACSecurityError(
                 "Opération refusée : le système doit conserver au moins un Super administrateur actif."
             )
+
+    if old_codes != new_codes:
+        _invalidate_user_auth_version(target_user)
 
     UserRole.query.filter_by(user_id=target_user.id).delete()
     for r in roles:
@@ -918,6 +948,7 @@ def set_user_permission_override(
         ov.updated_at = utcnow_naive()
 
     db.session.flush()
+    _invalidate_user_auth_version(target_user)
     invalidate_rbac_cache()
     return ov
 
@@ -932,6 +963,7 @@ def remove_user_permission_override(override_id: int, actor: User) -> UserPermis
         )
     if not is_super_admin(actor) and not user_can_access_establishment(actor, ov.user.establishment_id):
         raise RBACSecurityError("Isolation multi-établissements : opération non autorisée.")
+    _invalidate_user_auth_version(ov.user)
     db.session.delete(ov)
     db.session.flush()
     invalidate_rbac_cache()

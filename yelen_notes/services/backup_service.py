@@ -6,8 +6,10 @@ import hashlib
 import json
 import shutil
 import sqlite3
+import stat
 import tempfile
 import zipfile
+import zlib
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -28,6 +30,98 @@ class BackupVerification:
     is_valid: bool
     message: str
     manifest: dict
+
+
+MAX_BACKUP_ARCHIVE_MEMBERS = 2048
+MAX_BACKUP_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
+MAX_BACKUP_LOGO_BYTES = 16 * 1024 * 1024
+
+
+def _validated_backup_members(
+    zf: zipfile.ZipFile,
+) -> tuple[zipfile.ZipInfo, zipfile.ZipInfo, list[zipfile.ZipInfo]]:
+    """Accepte la structure de sauvegarde connue et rejette les chemins ZIP dangereux."""
+    infos = zf.infolist()
+    if not infos or len(infos) > MAX_BACKUP_ARCHIVE_MEMBERS:
+        raise BackupError("Archive de sauvegarde vide ou contenant trop d'éléments.")
+
+    seen: set[str] = set()
+    total_size = 0
+    database_info = None
+    manifest_info = None
+    logo_infos: list[zipfile.ZipInfo] = []
+
+    for info in infos:
+        raw_name = info.filename
+        name = raw_name
+        if (
+            not name
+            or chr(92) in name
+            or name.startswith("/")
+            or ":" in name
+            or any(ord(char) < 32 for char in name)
+        ):
+            raise BackupError("Archive rejetée : chemin ou nom de fichier illégal.")
+
+        if info.is_dir() and (
+            name not in {"database/", "logos/"}
+            or info.file_size != 0
+            or info.compress_size != 0
+        ):
+            raise BackupError("Archive rejetée : dossier ZIP inattendu ou contenant des données.")
+        normalized_name = name.casefold()
+        if normalized_name in seen:
+            raise BackupError("Archive rejetée : membre ZIP dupliqué.")
+        seen.add(normalized_name)
+
+        if info.is_dir():
+            continue
+        if stat.S_ISLNK(info.external_attr >> 16):
+            raise BackupError("Archive rejetée : les liens symboliques sont interdits.")
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise BackupError("Archive rejetée : méthode de compression non prise en charge.")
+        total_size += info.file_size
+        if total_size > MAX_BACKUP_UNCOMPRESSED_BYTES:
+            raise BackupError("Archive rejetée : taille décompressée supérieure à 512 Mo.")
+
+        if name == "database/ecole.db":
+            database_info = info
+        elif name == "manifest.json":
+            manifest_info = info
+        elif name.startswith("logos/"):
+            logo_name = name.removeprefix("logos/")
+            reserved_names = {
+                "con", "prn", "aux", "nul",
+                *(f"com{i}" for i in range(1, 10)),
+                *(f"lpt{i}" for i in range(1, 10)),
+            }
+            stem = logo_name.split(".", 1)[0].casefold()
+            if (
+                not logo_name
+                or "/" in logo_name
+                or chr(92) in logo_name
+                or logo_name in {".", ".."}
+                or logo_name.endswith((" ", "."))
+                or any(char in '<>:"|?*' for char in logo_name)
+                or stem in reserved_names
+                or info.file_size > MAX_BACKUP_LOGO_BYTES
+            ):
+                raise BackupError("Archive rejetée : nom ou taille de logo invalide.")
+            logo_infos.append(info)
+        else:
+            raise BackupError(f"Archive rejetée : membre inattendu ({name}).")
+
+    if database_info is None or manifest_info is None:
+        raise BackupError("Archive non reconnue : base ou manifeste manquant.")
+    if manifest_info.file_size > 64 * 1024:
+        raise BackupError("Archive rejetée : manifeste de sauvegarde trop volumineux.")
+    return database_info, manifest_info, logo_infos
+
+
+def _copy_zip_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with zf.open(info, "r") as source, destination.open("wb") as target:
+        shutil.copyfileobj(source, target, length=64 * 1024)
 
 
 def _compute_sha256(file_path: Path) -> str:
@@ -130,8 +224,18 @@ def create_safe_backup(
             zf.write(manifest_path, arcname="manifest.json")
             if paths.logos_dir.is_dir():
                 for logo_file in paths.logos_dir.iterdir():
-                    if logo_file.is_file():
+                    if logo_file.is_file() and not logo_file.is_symlink():
                         zf.write(logo_file, arcname=f"logos/{logo_file.name}")
+
+    archive_verification = verify_backup_archive(archive_path)
+    if not archive_verification.is_valid:
+        try:
+            archive_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise BackupError(
+            f"La sauvegarde produite n'a pas passé la validation complète : {archive_verification.message}"
+        )
 
     archive_sha256 = _compute_sha256(archive_path)
     size_bytes = archive_path.stat().st_size
@@ -183,20 +287,22 @@ def verify_backup_archive(archive_path: Path) -> BackupVerification:
         with tempfile.TemporaryDirectory(prefix="yelen_verify_") as tmp_str:
             tmp_dir = Path(tmp_str)
             with zipfile.ZipFile(archive_path, "r") as zf:
-                names = set(zf.namelist())
-                if "database/ecole.db" not in names or "manifest.json" not in names:
-                    return BackupVerification(
-                        False,
-                        "Archive non reconnue : 'database/ecole.db' ou 'manifest.json' manquant.",
-                        {},
-                    )
-                zf.extract("database/ecole.db", path=tmp_dir)
-                zf.extract("manifest.json", path=tmp_dir)
+                database_info, manifest_info, _logo_infos = _validated_backup_members(zf)
+                damaged = zf.testzip()
+                if damaged:
+                    return BackupVerification(False, f"Archive ZIP corrompue ({damaged}).", {})
+                extracted_db = tmp_dir / "database" / "ecole.db"
+                extracted_manifest = tmp_dir / "manifest.json"
+                _copy_zip_member(zf, database_info, extracted_db)
+                _copy_zip_member(zf, manifest_info, extracted_manifest)
 
-            manifest = json.loads((tmp_dir / "manifest.json").read_text(encoding="utf-8"))
-            extracted_db = tmp_dir / "database" / "ecole.db"
+            manifest = json.loads(extracted_manifest.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                return BackupVerification(False, "Manifeste de sauvegarde invalide.", {})
             expected_hash = manifest.get("db_sha256")
             if expected_hash:
+                if not isinstance(expected_hash, str) or len(expected_hash) != 64:
+                    return BackupVerification(False, "Empreinte SHA-256 invalide dans le manifeste.", manifest)
                 actual_hash = _compute_sha256(extracted_db)
                 if actual_hash != expected_hash:
                     return BackupVerification(
@@ -209,7 +315,9 @@ def verify_backup_archive(archive_path: Path) -> BackupVerification:
             if not ok:
                 return BackupVerification(False, msg, manifest)
             return BackupVerification(True, "Intégrité vérifiée avec succès.", manifest)
-    except (zipfile.BadZipFile, json.JSONDecodeError, OSError) as exc:
+    except BackupError as exc:
+        return BackupVerification(False, str(exc), {})
+    except (zipfile.BadZipFile, OSError, RuntimeError, EOFError, ValueError, zlib.error) as exc:
         return BackupVerification(False, f"Archive de sauvegarde invalide : {exc}", {})
 
 
@@ -220,7 +328,33 @@ def restore_from_backup_archive(
     app_version: str = "1.0.0",
     restored_by: str = "admin",
 ) -> BackupVerification:
-    """Restaure une sauvegarde après vérification avant/après et sauvegarde pré-restauration (§14 CdC)."""
+    """Snapshotte l'archive avant vérification/restauration pour neutraliser les remplacements concurrents."""
+    if not archive_path.is_file():
+        raise BackupError("Restauration annulée — fichier de sauvegarde introuvable.")
+    with tempfile.TemporaryDirectory(prefix="yelen_restore_source_") as source_tmp:
+        snapshot_path = Path(source_tmp) / "source_backup.zip"
+        try:
+            shutil.copyfile(archive_path, snapshot_path)
+        except OSError as exc:
+            raise BackupError(f"Impossible de figer l'archive avant restauration : {exc}") from exc
+        return _restore_verified_backup_archive(
+            snapshot_path,
+            paths,
+            app_version=app_version,
+            restored_by=restored_by,
+            source_filename=archive_path.name,
+        )
+
+
+def _restore_verified_backup_archive(
+    archive_path: Path,
+    paths: RuntimePaths,
+    *,
+    app_version: str,
+    restored_by: str,
+    source_filename: str,
+) -> BackupVerification:
+    """Restaure un snapshot immuable après vérification et sauvegarde pré-restauration."""
     pre_check = verify_backup_archive(archive_path)
     if not pre_check.is_valid:
         raise BackupError(f"Restauration annulée — {pre_check.message}")
@@ -232,7 +366,7 @@ def restore_from_backup_archive(
             app_version=app_version,
             trigger_type="PRE_RESTORE",
             created_by=restored_by,
-            notes=f"Sauvegarde de sécurité avant restauration de {archive_path.name}",
+            notes=f"Sauvegarde de sécurité avant restauration de {source_filename}",
             record_in_db=False,
         )
 
@@ -243,9 +377,15 @@ def restore_from_backup_archive(
     with tempfile.TemporaryDirectory(prefix="yelen_restore_") as tmp_str:
         tmp_dir = Path(tmp_str)
         with zipfile.ZipFile(archive_path, "r") as zf:
-            zf.extractall(tmp_dir)
-
-        extracted_db = tmp_dir / "database" / "ecole.db"
+            database_info, _manifest_info, logo_infos = _validated_backup_members(zf)
+            damaged = zf.testzip()
+            if damaged:
+                raise BackupError(f"Restauration annulée : archive ZIP corrompue ({damaged}).")
+            extracted_db = tmp_dir / "database" / "ecole.db"
+            _copy_zip_member(zf, database_info, extracted_db)
+            extracted_logos = tmp_dir / "logos"
+            for logo_info in logo_infos:
+                _copy_zip_member(zf, logo_info, extracted_logos / Path(logo_info.filename).name)
 
         # 3. Restauration transactionnelle via l'API SQLite native vers la base active
         src_conn = sqlite3.connect(str(extracted_db), timeout=15)
@@ -272,8 +412,8 @@ def restore_from_backup_archive(
 
     record_audit_log(
         "BACKUP_RESTORE",
-        f"Restauration complète effectuée depuis l'archive {archive_path.name}",
-        details={"archive": archive_path.name, "manifest": pre_check.manifest},
+        f"Restauration complète effectuée depuis l'archive {source_filename}",
+        details={"archive": source_filename, "manifest": pre_check.manifest},
         commit=True,
     )
     return pre_check
