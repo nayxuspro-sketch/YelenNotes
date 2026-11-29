@@ -8,7 +8,7 @@ Aucun réseau n’est nécessaire à la génération ou à la vérification. Le 
 
 ## Clé propre à l’établissement
 
-Au premier bulletin signé, OviCloud Notes crée une clé Ed25519 propre à l’installation dans `<DOSSIER_DONNÉES>\keys\`. Sous Windows, la clé privée est protégée par DPAPI pour le compte Windows qui exécute OviCloud Notes, et le dossier reçoit des ACL restrictives. Sous Linux, le fichier est limité au compte local (mode `0600`). La clé privée n’est jamais incluse dans le PDF, dans un export public, ni dans le dépôt.
+Au premier bulletin signé, OviCloud Notes crée une clé Ed25519 propre à l’installation dans `<DOSSIER_DONNÉES>\keys\`. Sous Windows, la clé privée est protégée par DPAPI pour le compte Windows qui exécute OviCloud Notes, et le dossier reçoit des ACL restrictives lors du provisionnement de la clé. Ces ACL ne sont pas réécrites à chaque bulletin. Sous Linux, le fichier est limité au compte local (mode `0600`). La clé privée n’est jamais incluse dans le PDF, dans un export public, ni dans le dépôt.
 
 Depuis **Bulletins scolaires**, un Super Admin peut télécharger la clé publique avec **Exporter la clé publique pour la CEB**. Le fichier contient un identifiant d’empreinte `OVC-BUL-…`. Remettez la clé publique et son empreinte à la CEB par un canal authentifié distinct du bulletin (remise physique/USB contrôlée). La CEB doit enregistrer cette clé comme clé de confiance pour l’établissement. **Ne faites pas confiance à une clé découverte uniquement dans le QR** : une clé auto-déclarée ne prouve pas l’identité de l’école.
 

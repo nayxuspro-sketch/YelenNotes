@@ -55,6 +55,18 @@ def test_bulletin_signing_key_is_created_once_and_public_key_export_is_stable(ap
     assert (paths.data_dir / "keys" / "ovicloud_bulletin_signing_private.pem").is_file()
 
 
+def test_existing_signing_key_load_does_not_reapply_windows_acl(app, monkeypatch):
+    paths = app.config["RUNTIME_PATHS"]
+    original = load_or_create_bulletin_signing_key(paths)
+
+    def unexpected_acl_reset(_directory):
+        raise AssertionError("ACL ne doit pas être réappliquée à chaque lecture")
+
+    monkeypatch.setattr(bulletin_signature_service, "_lock_key_directory", unexpected_acl_reset)
+    loaded = load_or_create_bulletin_signing_key(paths)
+    assert loaded.public_key() == original.public_key()
+
+
 def test_unreadable_local_key_reports_recovery_guidance(tmp_path):
     key_path = tmp_path / "ovicloud_bulletin_signing_private.pem"
     key_path.write_bytes(b"not-a-private-key")

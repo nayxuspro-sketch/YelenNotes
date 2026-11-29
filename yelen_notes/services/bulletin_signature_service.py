@@ -87,7 +87,17 @@ def _lock_key_directory(directory: Path) -> None:
             check=False,
         )
         if secured.returncode != 0:
-            raise BulletinSignatureError("Windows n'a pas pu restreindre les droits du dossier de clé privée.")
+            diagnostic = (secured.stderr or secured.stdout or "").strip()
+            if diagnostic:
+                diagnostic = " ".join(diagnostic.split())[:500]
+                raise BulletinSignatureError(
+                    "Windows n'a pas pu restreindre les droits du dossier de clé privée "
+                    f"({directory}) : {diagnostic}"
+                )
+            raise BulletinSignatureError(
+                f"Windows n'a pas pu restreindre les droits du dossier de clé privée ({directory}, "
+                f"code icacls {secured.returncode})."
+            )
     else:
         directory.chmod(0o700)
 
@@ -202,6 +212,12 @@ def load_or_create_bulletin_signing_key(paths: RuntimePaths) -> Ed25519PrivateKe
     """Charge la clé propre à l'installation ou la crée une seule fois avec ACL locales restrictives."""
     with _KEY_CREATION_LOCK:
         key_path = _private_key_path(paths)
+        # La sécurisation Windows est nécessaire au provisionnement, pas à chaque lecture.
+        # Rejouer icacls sur une clé existante peut échouer après un changement de compte
+        # et bloquer inutilement l'émission alors que la clé est déjà correctement protégée.
+        if key_path.is_file():
+            return _load_private_key(key_path)
+
         _lock_key_directory(key_path.parent)
         if key_path.is_file():
             return _load_private_key(key_path)
