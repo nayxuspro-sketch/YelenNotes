@@ -4,7 +4,7 @@
 
 OviCloud Notes prépare les notifications dans une file locale hors ligne. Leur envoi est une action manuelle : après lecture de l'aperçu, un opérateur confirme l'envoi à SMSGate Local Server sur Android. Il n'y a ni envoi automatique quand un appareil réapparaît, ni recours au cloud SMSGate.
 
-L'intégration logicielle est couverte par des tests automatisés. **Elle n'a pas été validée avec un téléphone, une SIM ou un réseau réel et aucun SMS réel n'a été envoyé.** Le partage de connexion USB n'est pas vérifié; une liaison Bluetooth n'est pas établie. La compatibilité de l'adresse et de la version SMSGate avec le réseau de l'établissement doit donc être vérifiée sur le matériel choisi avant usage réel.
+L'intégration logicielle est couverte par des tests automatisés. **L'utilisateur confirme que sa configuration PC–téléphone avec SMSGate fonctionne et qu'un SMS réel a été envoyé puis reçu.** Cette confirmation valide le montage effectivement essayé par l'établissement; elle ne démontre pas la compatibilité d'autres modèles de téléphone, SIM, opérateurs ou modes de liaison. Le mode exact de connexion matériel n'étant pas documenté ici, ne pas généraliser la compatibilité USB ou Bluetooth.
 
 ## Consentement et contenu
 
