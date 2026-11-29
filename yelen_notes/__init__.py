@@ -28,7 +28,7 @@ from yelen_notes.models import (
     SchoolYear,
     User,
 )
-from yelen_notes.paths import RuntimePaths, build_runtime_paths
+from yelen_notes.paths import RuntimePaths, build_runtime_paths, get_migrations_dir
 from yelen_notes.security import (
     enforce_session_security,
     ensure_rbac_initialized,
@@ -90,11 +90,12 @@ def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
 def initialize_database(app: Flask, run_migrations: bool = True) -> None:
     """Initialise ou met à jour le schéma SQLite avec sauvegarde préalable si migration."""
     paths: RuntimePaths = app.config["RUNTIME_PATHS"]
-    migrations_dir = paths.program_root / "migrations"
+    migrations_dir = get_migrations_dir(paths.program_root)
 
     with app.app_context():
         db_existed = paths.db_path.is_file() and paths.db_path.stat().st_size > 0
-        if run_migrations and migrations_dir.is_dir() and (migrations_dir / "env.py").is_file():
+        has_migrations = migrations_dir.is_dir() and (migrations_dir / "env.py").is_file()
+        if run_migrations and has_migrations:
             if db_existed:
                 insp = inspect(db.engine)
                 has_alembic = insp.has_table("alembic_version")
@@ -111,6 +112,11 @@ def initialize_database(app: Flask, run_migrations: bool = True) -> None:
                     except Exception as exc:
                         app.logger.warning("Sauvegarde pré-migration ignorée : %s", exc)
             alembic_upgrade(directory=str(migrations_dir))
+        elif run_migrations and db_existed:
+            raise RuntimeError(
+                "Scripts de migration absents ou introuvables pour cette installation; "
+                f"impossible de vérifier le schéma existant (chemin recherché : {migrations_dir})."
+            )
         else:
             db.create_all()
 
