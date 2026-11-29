@@ -17,6 +17,10 @@ class SpeechSynthesisError(RuntimeError):
     """La synthèse vocale locale n'est pas disponible ou a échoué."""
 
 
+def _is_windows_runtime() -> bool:
+    return os.name == "nt"
+
+
 def synthesize_french_bulletin_audio(text: str) -> bytes:
     """Génère un WAV en mémoire avec une voix française locale Windows; ne conserve aucun audio.
 
@@ -29,7 +33,7 @@ def synthesize_french_bulletin_audio(text: str) -> bytes:
         raise ValueError("Le résumé audio ne peut pas être vide.")
     if len(clean_text) > MAX_BULLETIN_AUDIO_CHARS:
         raise ValueError(f"Le résumé audio est limité à {MAX_BULLETIN_AUDIO_CHARS} caractères.")
-    if os.name != "nt":
+    if not _is_windows_runtime():
         raise SpeechSynthesisError("La synthèse audio locale est disponible dans le build Windows.")
 
     powershell = shutil.which("powershell.exe") or shutil.which("powershell")
@@ -55,17 +59,39 @@ try {{
     $synth.SelectVoice($voice.VoiceInfo.Name)
     $synth.SetOutputToWaveFile($outputPath)
     $synth.Speak($text)
+}} catch {{
+    [Console]::Error.WriteLine('OVICLOUD_AUDIO_SYNTHESIS_FAILED')
+    exit 5
 }} finally {{
+    try {{ $synth.SetOutputToNull() }} catch {{ }}
     $synth.Dispose()
 }}
+if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) {{
+    [Console]::Error.WriteLine('OVICLOUD_AUDIO_FILE_MISSING')
+    exit 4
+}}
+if ((Get-Item -LiteralPath $outputPath).Length -lt 44) {{
+    [Console]::Error.WriteLine('OVICLOUD_AUDIO_FILE_INVALID')
+    exit 6
+}}
+[Console]::Out.WriteLine('OVICLOUD_AUDIO_CREATED')
 """
+        encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
         try:
             result = subprocess.run(
-                [powershell, "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", "-"],
-                input=script,
-                text=True,
-                encoding="ascii",
+                [
+                    powershell,
+                    "-NoLogo",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-STA",
+                    "-EncodedCommand",
+                    encoded_script,
+                ],
                 capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=45,
                 check=False,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -73,14 +99,17 @@ try {{
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise SpeechSynthesisError("La synthèse vocale locale n'a pas abouti.") from exc
 
+        diagnostic = f"{result.stdout or ''}\n{result.stderr or ''}"
+        if "OVICLOUD_FRENCH_VOICE_UNAVAILABLE" in diagnostic:
+            raise SpeechSynthesisError(
+                "Aucune voix française locale n'est installée. Ajoutez une voix française dans les paramètres vocaux de Windows."
+            )
         if result.returncode != 0:
-            if "OVICLOUD_FRENCH_VOICE_UNAVAILABLE" in result.stderr:
-                raise SpeechSynthesisError(
-                    "Aucune voix française locale n'est installée. Ajoutez une voix française dans les paramètres vocaux de Windows."
-                )
             raise SpeechSynthesisError("La synthèse vocale locale a échoué sur ce poste.")
-        if not output_path.is_file():
-            raise SpeechSynthesisError("Windows n'a pas généré le fichier audio attendu.")
+        if "OVICLOUD_AUDIO_CREATED" not in result.stdout or not output_path.is_file():
+            raise SpeechSynthesisError(
+                "Windows PowerShell a terminé sans confirmer la création du WAV. Vérifiez qu'une voix française Windows est installée."
+            )
         audio = output_path.read_bytes()
         if len(audio) < 44 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
             raise SpeechSynthesisError("Le fichier audio généré est illisible.")

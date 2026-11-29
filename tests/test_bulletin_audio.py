@@ -1,12 +1,17 @@
 """Tests ciblés du résumé vocal local des bulletins."""
 
 from datetime import date
+import base64
+from pathlib import Path
+import re
+from types import SimpleNamespace
 
 import pytest
 
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, EvaluationPeriod, Subject, User
+from yelen_notes.services import speech_service
 from yelen_notes.services.grade_service import upsert_single_grade
 from yelen_notes.services.student_service import create_and_enroll_student
 from yelen_notes.services.speech_service import (
@@ -124,3 +129,37 @@ def test_local_speech_rejects_empty_or_oversized_text():
 def test_local_speech_reports_unsupported_non_windows_runtime():
     with pytest.raises(SpeechSynthesisError, match="build Windows"):
         synthesize_french_bulletin_audio("Texte de bulletin.")
+
+
+def test_local_speech_uses_encoded_powershell_and_closes_wave_output(monkeypatch):
+    audio = b"RIFF\x00\x00\x00\x00WAVE" + (b"\x00" * 40)
+    calls = {}
+    monkeypatch.setattr(speech_service, "_is_windows_runtime", lambda: True)
+    monkeypatch.setattr(speech_service.shutil, "which", lambda _name: "powershell.exe")
+
+    def fake_run(command, **kwargs):
+        assert command[-2] == "-EncodedCommand"
+        script = base64.b64decode(command[-1]).decode("utf-16le")
+        assert "$synth.SetOutputToNull()" in script
+        encoded_values = re.findall(r"FromBase64String\('([^']+)'\)", script)
+        output_path = Path(base64.b64decode(encoded_values[1]).decode("utf-8"))
+        output_path.write_bytes(audio)
+        calls["script"] = script
+        return SimpleNamespace(returncode=0, stdout="OVICLOUD_AUDIO_CREATED\n", stderr="")
+
+    monkeypatch.setattr(speech_service.subprocess, "run", fake_run)
+    assert synthesize_french_bulletin_audio("Résumé français.") == audio
+    assert "OVICLOUD_AUDIO_CREATED" in calls["script"] or "SetOutputToNull" in calls["script"]
+
+
+def test_local_speech_fails_clearly_if_powershell_claims_success_without_wav(monkeypatch):
+    monkeypatch.setattr(speech_service, "_is_windows_runtime", lambda: True)
+    monkeypatch.setattr(speech_service.shutil, "which", lambda _name: "powershell.exe")
+    monkeypatch.setattr(
+        speech_service.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(returncode=0, stdout="", stderr=""),
+    )
+
+    with pytest.raises(SpeechSynthesisError, match="sans confirmer la création du WAV"):
+        synthesize_french_bulletin_audio("Résumé français.")
