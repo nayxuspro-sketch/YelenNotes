@@ -31,7 +31,7 @@ Si le système demande une réactivation après une mise à jour sur le même PC
 
 ## Publication d'une version (poste Windows du responsable)
 
-Prérequis : Windows 10/11 x64, checkout complet du dépôt sur `main`, checkout propre, Python/outils de build disponibles, clé publique `config/ovicloud_update_pub.pem` déjà provisionnée et vérifiée, clé privée de mise à jour chiffrée conservée hors du dépôt, ainsi que GitHub CLI authentifié si publication en ligne. Ne fournissez jamais la clé privée dans le dépôt ou le chat.
+Prérequis : Windows 10/11 x64, checkout complet du dépôt sur `main`, checkout propre, Python/outils de build disponibles, clé publique `config/ovicloud_update_pub.pem` déjà provisionnée et vérifiée, clé privée de mise à jour chiffrée conservée hors du dépôt, ainsi que GitHub CLI authentifié si publication en ligne. Fermez toutes les fenêtres et tous les processus `YelenNotes.exe` lancés depuis le dossier `dist\YELEN-NOTES` avant la compilation : PyInstaller doit remplacer ce dossier et Windows verrouille les bibliothèques chargées par une application ouverte. Ne fournissez jamais la clé privée dans le dépôt ou le chat.
 
 1. Faites relire les changements, mettez `VERSION.txt` à la version finale, validez la suite de tests et fusionnez les changements sur `main`.
 2. Préparez des notes de version en texte dans un fichier local. Gardez ce fichier et les livrables hors du dépôt.
