@@ -24,6 +24,7 @@ from yelen_notes.security import (
     any_permission_required,
     get_accessible_classes_query,
     has_any_permission,
+    is_strictly_scoped_parent,
     has_permission,
     is_strictly_scoped_teacher,
     permission_required,
@@ -42,6 +43,7 @@ from yelen_notes.services.grade_service import (
     save_student_observation,
     upsert_single_grade,
 )
+from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
 
 grades_bp = Blueprint("grades", __name__)
 
@@ -149,6 +151,44 @@ def grade_entry():
         grade_inputs=grade_inputs,
         can_edit=can_edit,
         edit_lock_reason=edit_lock_reason,
+    )
+
+
+@grades_bp.route("/notes/progression-remediation")
+@any_permission_required("grades.view", "bulletins.view", module="grades")
+def progress_remediation():
+    """Repères transparents de progression et pistes imprimables, sans diagnostic automatisé."""
+    if is_strictly_scoped_parent(current_user):
+        return redirect(url_for("operations.parent_portal"))
+
+    selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
+    previous_period = None
+    subject_progress = []
+    signals = []
+    if selected_class is not None and selected_period is not None:
+        ordered_periods = [p for p in periods if p.school_year_id == selected_period.school_year_id]
+        period_index = next((i for i, period in enumerate(ordered_periods) if period.id == selected_period.id), -1)
+        if period_index > 0:
+            previous_period = ordered_periods[period_index - 1]
+        current_results = compute_period_class_results(selected_class, selected_period)
+        previous_results = (
+            compute_period_class_results(selected_class, previous_period)
+            if previous_period is not None
+            else None
+        )
+        subject_progress = build_subject_progress(current_results, previous_results)
+        signals = build_remediation_signals(current_results, previous_results)
+
+    return render_template(
+        "grades/progress_remediation.html",
+        selected_year=selected_year,
+        classes=classes,
+        periods=periods,
+        selected_class=selected_class,
+        selected_period=selected_period,
+        previous_period=previous_period,
+        subject_progress=subject_progress,
+        signals=signals,
     )
 
 

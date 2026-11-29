@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Progression & remédiation{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Progression & remédiation</h1>
+        <p class="text-muted small mb-0">Repères par matière pour cibler un accompagnement pédagogique, à partir des notes saisies.</p>
+    </div>
+    {% if selected_class and selected_period %}
+    <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm no-print">
+        {{ icon('printer', 15) }} Imprimer les pistes
+    </button>
+    {% endif %}
+</div>
+
+<div class="card mb-4 no-print">
+    <div class="card-body py-3">
+        <form method="get" action="{{ url_for('grades.progress_remediation') }}" class="row g-2 align-items-end">
+            <div class="col-sm-6 col-lg-4">
+                <label for="progress-class" class="form-label small fw-semibold">Classe</label>
+                <select id="progress-class" name="class_id" class="form-select" onchange="this.form.submit()">
+                    {% for class_item in classes %}
+                    <option value="{{ class_item.id }}" {% if selected_class and class_item.id == selected_class.id %}selected{% endif %}>{{ class_item.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-4">
+                <label for="progress-period" class="form-label small fw-semibold">Période</label>
+                <select id="progress-period" name="period_id" class="form-select" onchange="this.form.submit()">
+                    {% for period in periods %}
+                    <option value="{{ period.id }}" {% if selected_period and period.id == selected_period.id %}selected{% endif %}>{{ period.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-4 small text-muted">
+                {% if selected_year %}Année scolaire : <strong>{{ selected_year.label }}</strong>{% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if not selected_class or not selected_period %}
+    {{ empty_state('Aucune classe ou période disponible', 'Configurez une année scolaire, une classe et ses périodes pour consulter ces repères.') }}
+{% else %}
+<div class="alert alert-light border small mb-4">
+    <strong>Comment lire ces repères :</strong>
+    {% if previous_period %}une note numérique inférieure à 50 % du barème ou une baisse d’au moins 15 points de pourcentage depuis {{ previous_period.short_code }} est signalée.{% else %}une note numérique inférieure à 50 % du barème est signalée; la comparaison apparaîtra lorsqu’une période précédente sera disponible.{% endif %}
+    Les notes absentes, dispensées ou non saisies sont exclues. Ces règles sont indicatives et ne constituent ni un diagnostic ni une décision automatisée.
+</div>
+
+<section class="mb-4" aria-labelledby="subject-progress-heading">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+        <h2 id="subject-progress-heading" class="h5 mb-0">Profil de progression par matière</h2>
+        <span class="small text-muted">Moyenne des notes numériques saisies, ramenée à 100 %</span>
+    </div>
+    <div class="row g-3">
+        {% for item in subject_progress %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between gap-2 mb-2">
+                        <strong>{{ item.subject_name }}</strong>
+                        {% if item.current_average_percent is not none %}
+                        <span class="yn-tabular fw-semibold">{{ item.current_average_percent | dec_fr(1) }} %</span>
+                        {% else %}<span class="small text-muted">Pas de note</span>{% endif %}
+                    </div>
+                    {% if item.current_average_percent is not none %}
+                    <div class="progress" role="img" aria-label="Moyenne de classe : {{ item.current_average_percent | dec_fr(1) }} pour cent">
+                        <div class="progress-bar bg-primary" style="width: {{ item.current_average_percent }}%"></div>
+                    </div>
+                    {% endif %}
+                    <div class="d-flex justify-content-between align-items-center mt-2 small text-muted">
+                        <span>{{ item.evaluated_count }} note(s) numérique(s)</span>
+                        {% if item.change_points is not none %}
+                            <span class="{% if item.change_points < 0 %}text-danger{% elif item.change_points > 0 %}text-success{% endif %}">
+                                {% if item.change_points > 0 %}+{% endif %}{{ item.change_points | dec_fr(1) }} pts vs {{ previous_period.short_code }}
+                            </span>
+                        {% elif previous_period %}<span>Comparaison indisponible</span>{% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h2 class="h5 mb-1">{{ selected_class.name }} · {{ selected_period.short_code }} — Pistes de remédiation</h2>
+        <div class="small text-muted">{{ signals | length }} repère(s) à examiner</div>
+    </div>
+    <span class="badge text-bg-primary">Pistes à valider par l’enseignant</span>
+</div>
+
+{% if signals %}
+<div class="table-responsive">
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th scope="col">N°</th>
+                <th scope="col">Élève</th>
+                <th scope="col">Matière</th>
+                <th scope="col">Note / barème</th>
+                <th scope="col">Évolution</th>
+                <th scope="col">Repère</th>
+                <th scope="col">Piste de travail à adapter</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for signal in signals %}
+            <tr>
+                <td class="yn-tabular">{{ signal.roll_number }}</td>
+                <td class="fw-semibold">{{ signal.student_name }}</td>
+                <td>{{ signal.subject_name }}</td>
+                <td class="yn-tabular">{{ signal.current_score | dec_fr(2) }} / {{ signal.reference_scale | dec_fr(2) }}<div class="small text-muted">{{ signal.score_percent | dec_fr(0) }} %</div></td>
+                <td>
+                    {% if signal.change_points is not none %}
+                        {% if signal.change_points < 0 %}<span class="text-danger">{{ signal.change_points | dec_fr(0) }} pts</span>
+                        {% elif signal.change_points > 0 %}<span class="text-success">+{{ signal.change_points | dec_fr(0) }} pts</span>
+                        {% else %}<span class="text-muted">Stable</span>{% endif %}
+                    {% else %}<span class="text-muted">Non disponible</span>{% endif %}
+                </td>
+                <td class="small">{{ signal.reason }}</td>
+                <td class="small">{{ signal.suggestion }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card border-success-subtle">
+    <div class="card-body py-4 text-center">
+        <div class="text-success mb-2">{{ icon('check-circle', 24) }}</div>
+        <h3 class="h6">Aucun repère prioritaire selon les règles affichées</h3>
+        <p class="small text-muted mb-0">Cela ne remplace pas l’appréciation de l’enseignant; les situations sans note numérique ne sont pas évaluées ici.</p>
+    </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

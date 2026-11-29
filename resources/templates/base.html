@@ -165,6 +165,7 @@
                     </button>
                     <div class="yn-nav-submenu">
                         <a href="{{ url_for('grades.grade_entry') }}" class="yn-nav-sublink {% if ep == 'grades.grade_entry' %}active{% endif %}">Saisie des notes</a>
+                        <a href="{{ url_for('grades.progress_remediation') }}" class="yn-nav-sublink {% if ep == 'grades.progress_remediation' %}active{% endif %}">Progression & remédiation</a>
                         <a href="{{ url_for('grades.period_observations') }}" class="yn-nav-sublink {% if ep == 'grades.period_observations' %}active{% endif %}">Observations bulletins</a>
                         <a href="{{ url_for('grades.grade_history_view') }}" class="yn-nav-sublink {% if ep == 'grades.grade_history_view' %}active{% endif %}">Historique des saisies</a>
                     </div>
