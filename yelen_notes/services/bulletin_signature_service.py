@@ -183,8 +183,10 @@ def _load_private_key(path: Path) -> Ed25519PrivateKey:
     try:
         stored_key = path.read_bytes()
     except OSError as exc:
+        system_detail = f"code Windows {exc.winerror}" if getattr(exc, "winerror", None) else (exc.strerror or str(exc))
         raise BulletinSignatureError(
-            "Le fichier de clé locale est inaccessible; vérifiez le compte Windows et les droits du dossier de données."
+            f"Le fichier de clé locale est inaccessible ({path}; {system_detail}). "
+            "Vérifiez le compte Windows et les droits du dossier de données; ne supprimez pas la clé."
         ) from exc
 
     try:

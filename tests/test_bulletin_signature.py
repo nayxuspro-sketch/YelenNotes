@@ -1,6 +1,7 @@
 """Tests des signatures QR hors ligne des bulletins scolaires."""
 
 from io import BytesIO
+from pathlib import Path
 
 import fitz
 import pytest
@@ -72,6 +73,17 @@ def test_unreadable_local_key_reports_recovery_guidance(tmp_path):
     key_path.write_bytes(b"not-a-private-key")
 
     with pytest.raises(BulletinSignatureError, match="endommagé|format est invalide"):
+        bulletin_signature_service._load_private_key(key_path)
+
+
+def test_key_access_error_includes_path_and_os_diagnostic(tmp_path, monkeypatch):
+    key_path = tmp_path / "ovicloud_bulletin_signing_private.pem"
+
+    def deny_read(_path):
+        raise PermissionError(13, "Permission denied", str(key_path))
+
+    monkeypatch.setattr(Path, "read_bytes", deny_read)
+    with pytest.raises(BulletinSignatureError, match="ovicloud_bulletin_signing_private.pem.*Permission denied"):
         bulletin_signature_service._load_private_key(key_path)
 
 
