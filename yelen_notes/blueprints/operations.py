@@ -78,6 +78,7 @@ from yelen_notes.services.calculation_service import (
 )
 from yelen_notes.services.pdf_service import (
     generate_annual_bulletins_pdf,
+    generate_debtor_register_pdf,
     generate_periodic_bulletins_pdf,
 )
 from yelen_notes.services.family_sms_service import (
@@ -1052,6 +1053,29 @@ def debtor_register():
             )
         if ordered_categories:
             class_sections.append({"academic_class": academic_class, "categories": ordered_categories})
+
+    if request.args.get("format") == "pdf":
+        pdf_bytes = generate_debtor_register_pdf(
+            EstablishmentSettings.get_singleton(),
+            current_app.config["RUNTIME_PATHS"],
+            selected_year.label,
+            class_sections,
+            len(debtor_student_ids),
+            outstanding_total,
+        )
+        record_audit_log(
+            "DEBTOR_REGISTER_PDF_EXPORT",
+            f"Export PDF de la fiche des redevables ({selected_year.label}, {len(debtor_student_ids)} élève(s))",
+            module="accounting",
+            establishment_id=est_id,
+            commit=True,
+        )
+        return send_file(
+            io.BytesIO(pdf_bytes),
+            mimetype="application/pdf",
+            as_attachment=True,
+            download_name="fiche_des_redevables.pdf",
+        )
 
     return render_template(
         "operations/debtor_register.html",

@@ -81,3 +81,20 @@ def test_debtor_register_groups_outstanding_balances_by_class_and_category(app, 
     assert "7500,00" in normalized_html
     assert "2000,00" in normalized_html
     assert "Fiche des redevables" in client.get("/comptabilite").get_data(as_text=True)
+
+    pdf_response = client.get(
+        f"/comptabilite/redevables?school_year_id={configured_school['year_id']}&format=pdf"
+    )
+    assert pdf_response.status_code == 200
+    assert pdf_response.mimetype == "application/pdf"
+    assert pdf_response.headers.get("Content-Disposition", "").startswith("attachment;")
+    import fitz
+
+    pdf = fitz.open(stream=pdf_response.data, filetype="pdf")
+    assert len(pdf) >= 1
+    extracted = "\\n".join(page.get_text() for page in pdf)
+    assert "FICHE DES REDEVABLES" in extracted
+    assert "KABORE Awa" in extracted
+    assert "Scolarité" in extracted
+    assert "Cotisation APE" in extracted
+    assert "7 500,00" in extracted or "7 500,00" in extracted

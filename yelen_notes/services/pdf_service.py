@@ -284,6 +284,168 @@ def _footer_canvas_callback(canvas, doc):
     canvas.restoreState()
 
 
+def generate_debtor_register_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    class_sections: Sequence[dict[str, Any]],
+    debtor_count: int,
+    outstanding_total,
+) -> bytes:
+    """Génère la fiche des redevables en PDF paysage, paginée et lisible."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    usable_width = landscape(A4)[0] - 20 * mm
+    margin = 10 * mm
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=10 * mm,
+        bottomMargin=15 * mm,
+        title=f"Fiche des redevables - {school_year_label}",
+        author=settings.school_name or APP_NAME,
+    )
+    story: list = _build_official_header(settings, paths, school_year_label, styles, usable_width)
+    title_style = ParagraphStyle(
+        "DebtorRegisterTitle", parent=styles["doc_title"], fontSize=17, leading=21,
+        textColor=colors.HexColor("#15283D"), spaceBefore=5 * mm, spaceAfter=2 * mm,
+    )
+    subtitle_style = ParagraphStyle(
+        "DebtorRegisterSubtitle", parent=styles["subtitle"], fontSize=9.5, leading=12,
+        textColor=colors.HexColor("#374151"), spaceAfter=5 * mm,
+    )
+    class_style = ParagraphStyle(
+        "DebtorRegisterClass", parent=styles["cell_bold"], fontSize=12, leading=15,
+        textColor=colors.white,
+    )
+    category_style = ParagraphStyle(
+        "DebtorRegisterCategory", parent=styles["cell_bold"], fontSize=10.5, leading=13,
+        textColor=colors.HexColor("#172B43"), spaceBefore=4 * mm, spaceAfter=2 * mm,
+        keepWithNext=True,
+    )
+    head_style = ParagraphStyle(
+        "DebtorRegisterTableHeader", parent=styles["cell_bold_center"], fontSize=8.5, leading=10,
+        textColor=colors.white,
+    )
+    right_style = ParagraphStyle(
+        "DebtorRegisterRight", parent=styles["cell"], fontSize=8.5, leading=11, alignment=2,
+    )
+    bold_right_style = ParagraphStyle(
+        "DebtorRegisterBoldRight", parent=right_style, fontName=font_bold,
+    )
+
+    def money(value) -> str:
+        return format(value, ",.2f").replace(",", "\u202f").replace(".", ",")
+
+    story.append(Paragraph("FICHE DES REDEVABLES", title_style))
+    story.append(Paragraph(
+        f"Année scolaire : <b>{_safe(school_year_label)}</b> &nbsp;·&nbsp; "
+        "Liste des élèves présentant un solde restant dû, regroupés par classe et catégorie.",
+        subtitle_style,
+    ))
+    summary = Table(
+        [[
+            Paragraph(f"<b>ÉLÈVES REDEVABLES</b><br/><font size=13>{debtor_count}</font>", styles["cell_center"]),
+            Paragraph(
+                f"<b>SOLDE TOTAL À RECOUVRER</b><br/><font size=13><b>{money(outstanding_total)} FCFA</b></font>",
+                styles["cell_center"],
+            ),
+        ]],
+        colWidths=[usable_width * 0.5, usable_width * 0.5],
+    )
+    summary.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EEF2F6")),
+        ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#9AA7B4")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#C5CDD5")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+    ]))
+    story.extend([summary, Spacer(1, 4 * mm)])
+
+    widths = [usable_width * ratio for ratio in (0.06, 0.23, 0.25, 0.15, 0.15, 0.16)]
+    for section in class_sections:
+        class_name = _safe(section["academic_class"].name)
+        level = _safe(section["academic_class"].level_label)
+        label = f"CLASSE : {class_name}" + (f" — {level}" if level else "")
+        class_bar = Table([[Paragraph(label, class_style)]], colWidths=[usable_width])
+        class_bar.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#263B53")),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.extend([Spacer(1, 3 * mm), class_bar])
+        for group in section["categories"]:
+            category_label = _safe(group["category"].name)
+            if group["category"].is_schooling:
+                category_label += " — Catégorie de scolarité"
+            story.append(Paragraph(
+                f"{category_label} &nbsp;·&nbsp; "
+                f"<font color='#475569'>Solde de la catégorie : <b>{money(group['remaining'])} FCFA</b></font>",
+                category_style,
+            ))
+            header = [
+                Paragraph("N°", head_style),
+                Paragraph("ÉLÈVE REDEVABLE", head_style),
+                Paragraph("RUBRIQUE(S)", head_style),
+                Paragraph("MONTANT DÛ<br/>(FCFA)", head_style),
+                Paragraph("DÉJÀ PAYÉ<br/>(FCFA)", head_style),
+                Paragraph("RESTE DÛ<br/>(FCFA)", head_style),
+            ]
+            data = [header]
+            for row in group["rows"]:
+                enrollment = row["enrollment"]
+                student = enrollment.student
+                student_label = (
+                    f"<b>{_safe(student.full_name)}</b><br/>"
+                    f"<font size=7 color='#526171'>Code : {_safe(student.unique_code)}</font>"
+                )
+                fee_names = ", ".join(row.get("fee_names", []))
+                data.append([
+                    Paragraph(str(enrollment.roll_number), styles["cell_center"]),
+                    Paragraph(student_label, styles["cell"]),
+                    Paragraph(_safe(fee_names), styles["cell"]),
+                    Paragraph(money(row["due"]), right_style),
+                    Paragraph(money(row["paid"]), right_style),
+                    Paragraph(money(row["remaining"]), bold_right_style),
+                ])
+            data.append([
+                Paragraph("TOTAL DE LA CATÉGORIE", styles["cell_bold"]), "", "",
+                Paragraph(money(group["due"]), bold_right_style),
+                Paragraph(money(group["paid"]), bold_right_style),
+                Paragraph(money(group["remaining"]), bold_right_style),
+            ])
+            table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334B65")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#AAB4BF")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("BACKGROUND", (0, 1), (-1, -2), colors.white),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F4F7FA")]),
+                ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#E6EBF0")),
+                ("SPAN", (0, -1), (2, -1)),
+                ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#536273")),
+            ]))
+            story.extend([table, Spacer(1, 2 * mm)])
+
+    if not class_sections:
+        story.append(Paragraph("Aucun solde impayé pour cette année scolaire.", styles["cell_center"]))
+
+    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    return buffer.getvalue()
+
+
 def generate_period_releve_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,
