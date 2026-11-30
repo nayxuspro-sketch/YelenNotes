@@ -470,3 +470,6 @@ def test_payment_report_filters_school_year_and_inclusive_date_range(app, client
     assert report_html.count("REC-2026-") == 2
     assert "2027-01-03" not in report_html
     assert "window.print()" in report_html
+    assert "ÉTAT DES PAIEMENTS" in report_html
+    assert "border:3px solid #000!important" in report_html
+    assert "font-size:25px!important" in report_html
