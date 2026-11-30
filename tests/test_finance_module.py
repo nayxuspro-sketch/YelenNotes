@@ -13,6 +13,7 @@ from yelen_notes.models import (
     FeeSchedule,
     FinanceCategory,
     StudentPayment,
+    StudentPaymentReceipt,
     StudentStatus,
 )
 from yelen_notes.services.finance_service import (
@@ -262,3 +263,66 @@ def test_category_total_by_level_caps_sum_of_fee_tranches(app, client, configure
         follow_redirects=True,
     )
     assert "Le total ne peut pas être inférieur aux tranches déjà configurées" in response.get_data(as_text=True)
+
+
+def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        tuition = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        canteen = FinanceCategory(establishment_id=1, name="Cantine", is_schooling=False)
+        ape = FinanceCategory(establishment_id=1, name="Cotisation APE", is_schooling=False)
+        db.session.add_all([tuition, canteen, ape])
+        db.session.flush()
+        schedules = [
+            FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
+                        category_id=tuition.id, name="Scolarité CM2", academic_level="CM2", amount_due=Decimal("10000")),
+            FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
+                        category_id=canteen.id, name="Cantine novembre", academic_level="CM2", amount_due=Decimal("3000")),
+            FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
+                        category_id=ape.id, name="Cotisation annuelle", academic_level="CM2", amount_due=Decimal("2000")),
+        ]
+        db.session.add_all(schedules)
+        db.session.commit()
+        enrollment_id = enrollment.id
+        schedule_ids = [item.id for item in schedules]
+
+    page = client.get(f"/comptabilite/paiement?enrollment_id={enrollment_id}")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/paiement",
+        data={
+            "csrf_token": token,
+            "enrollment_id": enrollment_id,
+            "fee_schedule_ids": [schedule_ids[0], schedule_ids[1], schedule_ids[2]],
+            f"payment_amount_{schedule_ids[0]}": "10000",
+            f"payment_amount_{schedule_ids[1]}": "3000",
+            f"payment_amount_{schedule_ids[2]}": "0",
+            "payment_date": "2026-11-25",
+            "payment_method": "Mobile Money",
+            "due_date": "",
+        },
+    )
+    assert response.status_code == 302
+    receipt_page = client.get(response.headers["Location"])
+    receipt_html = receipt_page.get_data(as_text=True)
+    assert receipt_page.status_code == 200
+    assert "Scolarité — Scolarité CM2" in receipt_html
+    assert "Cantine — Cantine novembre" in receipt_html
+    assert "Cotisation APE" not in receipt_html
+    assert "13000" in "".join(character for character in receipt_html if character.isdigit())
+
+    with app.app_context():
+        payments = StudentPayment.query.filter_by(enrollment_id=enrollment_id).order_by(StudentPayment.id).all()
+        assert len(payments) == 2
+        assert payments[0].receipt_id == payments[1].receipt_id
+        receipt = db.session.get(StudentPaymentReceipt, payments[0].receipt_id)
+        assert receipt.receipt_number.startswith("REC-2026-")
+        assert len(receipt.payments) == 2
+
+    accounting_html = client.get("/comptabilite").get_data(as_text=True)
+    assert accounting_html.count('/comptabilite/recu/') == 1
+    assert "2 ligne(s)" in accounting_html

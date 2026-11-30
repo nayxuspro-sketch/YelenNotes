@@ -1386,8 +1386,27 @@ class FeeSchedule(db.Model):
     payments = db.relationship("StudentPayment", back_populates="fee_schedule")
 
 
+class StudentPaymentReceipt(db.Model):
+    """En-tête d'un reçu pouvant regrouper plusieurs lignes de paiement."""
+
+    __tablename__ = "student_payment_receipts"
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    receipt_number = db.Column(String(40), nullable=True, unique=True)
+    payment_date = db.Column(Date, nullable=False, index=True)
+    payment_method = db.Column(String(30), nullable=False, default="Espèces", server_default="Espèces")
+    recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment")
+    recorded_by = db.relationship("User")
+    payments = db.relationship("StudentPayment", back_populates="receipt", order_by="StudentPayment.id")
+
+
 class StudentPayment(db.Model):
-    """Paiement reçu et rattaché à l'élève et à la rubrique pour le suivi du solde."""
+    """Ligne de paiement associée à un élève, une rubrique et un reçu commun."""
 
     __tablename__ = "student_payments"
     __table_args__ = (
@@ -1403,6 +1422,12 @@ class StudentPayment(db.Model):
     payment_method = db.Column(String(30), nullable=False, default="Espèces", server_default="Espèces")
     payment_date = db.Column(Date, nullable=False, index=True)
     receipt_number = db.Column(String(40), nullable=False)
+    receipt_id = db.Column(
+        Integer,
+        ForeignKey("student_payment_receipts.id", ondelete="RESTRICT", name="fk_student_payments_receipt_id"),
+        nullable=True,
+        index=True,
+    )
     fee_category_name_snapshot = db.Column(String(100), nullable=False)
     fee_name_snapshot = db.Column(String(120), nullable=False)
     amount_due_snapshot = db.Column(Numeric(12, 2), nullable=False)
@@ -1414,6 +1439,7 @@ class StudentPayment(db.Model):
     enrollment = db.relationship("ClassEnrollment")
     fee_schedule = db.relationship("FeeSchedule", back_populates="payments")
     recorded_by = db.relationship("User")
+    receipt = db.relationship("StudentPaymentReceipt", back_populates="payments")
 
 
 class BackupRecord(db.Model):

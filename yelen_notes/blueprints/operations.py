@@ -22,7 +22,6 @@ from flask import (
 )
 from flask_login import current_user, login_required
 import qrcode
-from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
@@ -43,6 +42,7 @@ from yelen_notes.models import (
     ParentStudentLink,
     SchoolYear,
     StudentAbsenceRecord,
+    StudentPaymentReceipt,
     User,
     utcnow_naive,
 )
@@ -814,9 +814,13 @@ def accounting_manage():
         .limit(200)
         .all()
     )
-    student_payments = StudentPayment.query.filter_by(establishment_id=est_id).order_by(
-        StudentPayment.payment_date.desc(), StudentPayment.id.desc()
+    student_receipts = StudentPaymentReceipt.query.filter_by(establishment_id=est_id).order_by(
+        StudentPaymentReceipt.payment_date.desc(), StudentPaymentReceipt.id.desc()
     ).limit(100).all()
+    receipt_summaries = [
+        (receipt, sum((Decimal(str(line.amount)) for line in receipt.payments), Decimal("0.00")))
+        for receipt in student_receipts
+    ]
     total_student_payments = Decimal(str(
         db.session.query(db.func.coalesce(db.func.sum(StudentPayment.amount), 0))
         .filter_by(establishment_id=est_id).scalar() or 0
@@ -834,7 +838,8 @@ def accounting_manage():
     return render_template(
         "operations/accounting.html",
         entries=entries,
-        student_payments=student_payments,
+        student_receipts=student_receipts,
+        receipt_summaries=receipt_summaries,
         total_recettes=total_recettes,
         total_depenses=total_depenses,
         solde=(total_recettes - total_depenses),
@@ -878,7 +883,7 @@ def accounting_export_csv():
             [
                 payment.payment_date.isoformat(),
                 "PAIEMENT_ÉLÈVE",
-                payment.receipt_number,
+                payment.receipt.receipt_number if payment.receipt else payment.receipt_number,
                 f"{payment.enrollment.student.full_name} — {payment.fee_category_name_snapshot} / {payment.fee_name_snapshot}",
                 str(payment.amount),
                 "VALIDE",
@@ -1178,32 +1183,59 @@ def student_payment_record():
     selected_schedule = next((item for item in schedules if item.id == schedule_id), None)
 
     if request.method == "POST":
-        if selected_enrollment is None or selected_schedule is None:
+        if selected_enrollment is None:
             abort(400)
         try:
-            amount = Decimal((request.form.get("amount") or "0").replace(",", "."))
             payment_date = datetime.strptime(request.form.get("payment_date") or "", "%Y-%m-%d").date()
             due_date = datetime.strptime(request.form.get("due_date") or "", "%Y-%m-%d").date() if request.form.get("due_date") else None
-            payment = record_student_payment(
-                enrollment=selected_enrollment,
-                schedule=selected_schedule,
-                amount=amount,
-                payment_date=payment_date,
-                due_date=due_date,
-                notes=request.form.get("notes"),
-                payment_method=request.form.get("payment_method", "Espèces"),
-                recorded_by_id=current_user.id,
-            )
+            payment_method = request.form.get("payment_method", "Espèces")
+            requested_ids = request.form.getlist("fee_schedule_ids", type=int)
+            legacy_single_line = not requested_ids
+            if legacy_single_line and request.form.get("fee_schedule_id", type=int):
+                requested_ids = [request.form.get("fee_schedule_id", type=int)]
+            if not requested_ids or len(requested_ids) != len(set(requested_ids)):
+                raise FinanceValidationError("Sélectionnez au moins une rubrique et évitez les doublons.")
+            schedule_by_id = {schedule.id: schedule for schedule in schedules}
+            if any(item_id not in schedule_by_id for item_id in requested_ids):
+                raise FinanceValidationError("Une rubrique choisie n'est pas applicable à cet élève.")
+
+            receipt = None
+            created_payments = []
+            for item_id in requested_ids:
+                amount_field = "amount" if legacy_single_line else f"payment_amount_{item_id}"
+                raw_amount = (request.form.get(amount_field) or "").strip()
+                if not raw_amount:
+                    continue
+                amount = Decimal(raw_amount.replace(",", "."))
+                if amount <= 0:
+                    continue
+                payment = record_student_payment(
+                    enrollment=selected_enrollment,
+                    schedule=schedule_by_id[item_id],
+                    amount=amount,
+                    payment_date=payment_date,
+                    due_date=due_date,
+                    notes=request.form.get("notes"),
+                    payment_method=payment_method,
+                    receipt=receipt,
+                    recorded_by_id=current_user.id,
+                )
+                receipt = payment.receipt
+                created_payments.append(payment)
+            if not created_payments:
+                raise FinanceValidationError("Saisissez un montant positif pour au moins une ligne du reçu.")
+
+            receipt_amount = sum((Decimal(str(payment.amount)) for payment in created_payments), Decimal("0.00"))
             record_audit_log(
-                "STUDENT_PAYMENT_CREATE",
-                f"Paiement {payment.receipt_number} de {amount:.2f} FCFA pour {selected_enrollment.student.full_name} ({selected_schedule.name})",
+                "STUDENT_PAYMENT_RECEIPT_CREATE",
+                f"Reçu {receipt.receipt_number} de {receipt_amount:.2f} FCFA pour {selected_enrollment.student.full_name} ({len(created_payments)} ligne(s))",
                 module="accounting",
                 establishment_id=est_id,
-                target_type="StudentPayment",
-                target_id=payment.id,
+                target_type="StudentPaymentReceipt",
+                target_id=receipt.id,
                 commit=True,
             )
-            return redirect(url_for("operations.student_payment_receipt", payment_id=payment.id))
+            return redirect(url_for("operations.student_payment_receipt", payment_id=created_payments[0].id))
         except (FinanceValidationError, InvalidOperation, ValueError) as exc:
             db.session.rollback()
             flash(str(exc) or "Données de paiement invalides.", "danger")
@@ -1242,39 +1274,31 @@ def student_payment_receipt(payment_id: int):
     if payment.establishment_id != est_id or not user_can_access_establishment(current_user, est_id):
         abort(403)
     enrollment = payment.enrollment
-    level = (enrollment.academic_class.level_label or "").strip()
-    fee_schedules = FeeSchedule.query.filter(
-        FeeSchedule.establishment_id == est_id,
-        FeeSchedule.school_year_id == payment.fee_schedule.school_year_id,
-        FeeSchedule.category_id == payment.fee_schedule.category_id,
-        or_(FeeSchedule.academic_level.is_(None), FeeSchedule.academic_level == level),
-    ).all()
-    total_row = FeeCategoryTotal.query.filter_by(
-        establishment_id=est_id,
-        school_year_id=payment.fee_schedule.school_year_id,
-        category_id=payment.fee_schedule.category_id,
-        academic_level=level or ALL_ACADEMIC_LEVELS,
-    ).first()
-    if total_row is None and level:
-        total_row = FeeCategoryTotal.query.filter_by(
-            establishment_id=est_id,
-            school_year_id=payment.fee_schedule.school_year_id,
-            category_id=payment.fee_schedule.category_id,
-            academic_level=ALL_ACADEMIC_LEVELS,
-        ).first()
-    category_total_due = Decimal(str(total_row.total_amount)) if total_row else sum(
-        (Decimal(str(schedule.amount_due)) for schedule in fee_schedules), Decimal("0.00")
-    )
-    schedule_ids = [schedule.id for schedule in fee_schedules]
-    category_total_paid = Decimal(str(
-        db.session.query(db.func.coalesce(db.func.sum(StudentPayment.amount), 0))
-        .filter(
-            StudentPayment.enrollment_id == enrollment.id,
-            StudentPayment.fee_schedule_id.in_(schedule_ids),
-        )
-        .scalar() or 0
-    ))
-    category_remaining = max(Decimal("0.00"), category_total_due - category_total_paid)
+    receipt = payment.receipt
+    receipt_lines = list(receipt.payments) if receipt else [payment]
+    receipt_lines.sort(key=lambda line: (line.fee_category_name_snapshot.lower(), line.fee_name_snapshot.lower(), line.id))
+    line_rows = []
+    seen_schedule_ids = set()
+    receipt_total_due = Decimal("0.00")
+    receipt_total_paid = Decimal("0.00")
+    receipt_total_remaining = Decimal("0.00")
+    for line in receipt_lines:
+        line_due = Decimal(str(line.amount_due_snapshot))
+        line_paid = total_paid_for_schedule(enrollment.id, line.fee_schedule_id)
+        line_remaining = remaining_for_schedule(enrollment.id, line.fee_schedule)
+        line_rows.append({
+            "payment": line,
+            "due": line_due,
+            "paid": line_paid,
+            "remaining": line_remaining,
+            "status": "Soldé" if line_remaining <= 0 else "En cours" if line_paid > 0 else "Non payé",
+        })
+        if line.fee_schedule_id not in seen_schedule_ids:
+            receipt_total_due += line_due
+            receipt_total_paid += line_paid
+            receipt_total_remaining += line_remaining
+            seen_schedule_ids.add(line.fee_schedule_id)
+    receipt_amount = sum((Decimal(str(line.amount)) for line in receipt_lines), Decimal("0.00"))
     assigned_statuses = [link.status.label for link in enrollment.student_status_links]
     qr = qrcode.make(enrollment.student.unique_code)
     qr_buffer = io.BytesIO()
@@ -1283,13 +1307,17 @@ def student_payment_receipt(payment_id: int):
     return render_template(
         "operations/student_payment_receipt.html",
         payment=payment,
-        remaining_after=remaining_for_schedule(payment.enrollment_id, payment.fee_schedule),
-        category_total_due=category_total_due,
-        category_total_paid=category_total_paid,
-        category_remaining=category_remaining,
-        payment_status=("Soldé" if category_remaining <= 0 else "En cours" if category_total_paid > 0 else "Non payé"),
+        receipt=receipt,
+        line_rows=line_rows,
+        receipt_total_due=receipt_total_due,
+        receipt_total_paid=receipt_total_paid,
+        receipt_total_remaining=receipt_total_remaining,
+        receipt_amount=receipt_amount,
+        receipt_number=receipt.receipt_number if receipt and receipt.receipt_number else payment.receipt_number,
+        receipt_date=receipt.payment_date if receipt else payment.payment_date,
+        receipt_method=receipt.payment_method if receipt else payment.payment_method,
         assigned_statuses=", ".join(assigned_statuses) if assigned_statuses else "Non Affecté",
-        cashier_name=payment.recorded_by.full_name if payment.recorded_by else "Agent comptable",
+        cashier_name=(receipt.recorded_by.full_name if receipt and receipt.recorded_by else payment.recorded_by.full_name if payment.recorded_by else "Agent comptable"),
         qr_data_uri=qr_data_uri,
         settings=EstablishmentSettings.get_singleton(),
     )

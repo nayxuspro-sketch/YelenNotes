@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Reçu {{ payment.receipt_number }}{% endblock %}
+{% block title %}Reçu {{ receipt_number }}{% endblock %}
 {% block content %}
 <div class="receipt-actions no-print d-flex justify-content-between align-items-center gap-2 mb-3">
     <a class="btn btn-outline-secondary" href="{{ url_for('operations.student_payment_record', enrollment_id=payment.enrollment_id, schedule_id=payment.fee_schedule_id) }}">Retour aux paiements</a>
@@ -23,8 +23,8 @@
         </div>
         <div class="receipt-number-box">
             <div class="receipt-title">REÇU DE PAIEMENT</div>
-            <div class="receipt-number">Reçu N° : <strong>{{ payment.receipt_number }}</strong></div>
-            <div class="receipt-printed">Émis le {{ payment.created_at | datetime_fr }}</div>
+            <div class="receipt-number">Reçu N° : <strong>{{ receipt_number }}</strong></div>
+            <div class="receipt-printed">Émis le {{ (receipt.created_at if receipt else payment.created_at) | datetime_fr }}</div>
         </div>
     </header>
 
@@ -32,12 +32,12 @@
         <div class="receipt-fields">
             <div class="receipt-field receipt-field-wide"><span>ÉLÈVE</span><strong>{{ payment.enrollment.student.full_name }}</strong></div>
             <div class="receipt-field"><span>CLASSE</span><strong>{{ payment.enrollment.academic_class.name }}</strong></div>
-            <div class="receipt-field"><span>MODE DE PAIEMENT</span><strong>{{ payment.payment_method }}</strong></div>
+            <div class="receipt-field"><span>MODE DE PAIEMENT</span><strong>{{ receipt_method }}</strong></div>
             <div class="receipt-field"><span>STATUT ÉLÈVE</span><strong>{{ assigned_statuses }}</strong></div>
             <div class="receipt-field"><span>MATRICULE</span><strong class="receipt-code">{{ payment.enrollment.student.unique_code }}</strong></div>
             <div class="receipt-field"><span>ANNÉE SCOLAIRE</span><strong>{{ payment.fee_schedule.school_year.label }}</strong></div>
-            <div class="receipt-field"><span>DATE DU VERSEMENT</span><strong>{{ payment.payment_date | date_fr }}</strong></div>
-            <div class="receipt-field"><span>VERSEMENT REÇU</span><strong>{{ payment.amount | dec_fr }} FCFA</strong></div>
+            <div class="receipt-field"><span>DATE DU VERSEMENT</span><strong>{{ receipt_date | date_fr }}</strong></div>
+            <div class="receipt-field"><span>VERSEMENT REÇU</span><strong>{{ receipt_amount | dec_fr }} FCFA</strong></div>
         </div>
         <div class="receipt-qr-block">
             <img src="{{ qr_data_uri }}" alt="QR code du matricule élève">
@@ -46,22 +46,24 @@
     </section>
 
     <section class="receipt-totals" aria-label="Totaux de la catégorie">
-        <div class="receipt-total-box"><span>TOTAL DÛ</span><strong>{{ category_total_due | dec_fr }} <small>FCFA</small></strong></div>
-        <div class="receipt-total-box"><span>TOTAL VERSÉ</span><strong>{{ category_total_paid | dec_fr }} <small>FCFA</small></strong></div>
-        <div class="receipt-total-box receipt-total-remaining"><span>RESTE À PAYER</span><strong>{{ category_remaining | dec_fr }} <small>FCFA</small></strong></div>
+        <div class="receipt-total-box"><span>TOTAL DÛ DES LIGNES</span><strong>{{ receipt_total_due | dec_fr }} <small>FCFA</small></strong></div>
+        <div class="receipt-total-box"><span>TOTAL VERSÉ À CE JOUR</span><strong>{{ receipt_total_paid | dec_fr }} <small>FCFA</small></strong></div>
+        <div class="receipt-total-box receipt-total-remaining"><span>RESTE À PAYER</span><strong>{{ receipt_total_remaining | dec_fr }} <small>FCFA</small></strong></div>
     </section>
 
     <table class="receipt-breakdown">
         <thead><tr><th>RUBRIQUE</th><th>MONTANT DÛ (FCFA)</th><th>TOTAL VERSÉ (FCFA)</th><th>RESTE À PAYER (FCFA)</th><th>STATUT</th></tr></thead>
         <tbody>
+            {% for line in line_rows %}
             <tr>
-                <td>{{ payment.fee_category_name_snapshot }}{% if payment.fee_name_snapshot %} — {{ payment.fee_name_snapshot }}{% endif %}</td>
-                <td>{{ category_total_due | dec_fr }}</td>
-                <td>{{ category_total_paid | dec_fr }}</td>
-                <td>{{ category_remaining | dec_fr }}</td>
-                <td><span class="receipt-status">{{ payment_status }}</span></td>
+                <td>{{ line.payment.fee_category_name_snapshot }}{% if line.payment.fee_name_snapshot %} — {{ line.payment.fee_name_snapshot }}{% endif %}</td>
+                <td>{{ line.due | dec_fr }}</td>
+                <td>{{ line.paid | dec_fr }}</td>
+                <td>{{ line.remaining | dec_fr }}</td>
+                <td><span class="receipt-status">{{ line.status }}</span></td>
             </tr>
-            <tr class="receipt-grand-total"><th>TOTAL</th><th>{{ category_total_due | dec_fr }} FCFA</th><th>{{ category_total_paid | dec_fr }} FCFA</th><th>{{ category_remaining | dec_fr }} FCFA</th><th><span class="receipt-status">{{ payment_status }}</span></th></tr>
+            {% endfor %}
+            <tr class="receipt-grand-total"><th>TOTAL</th><th>{{ receipt_total_due | dec_fr }} FCFA</th><th>{{ receipt_total_paid | dec_fr }} FCFA</th><th>{{ receipt_total_remaining | dec_fr }} FCFA</th><th></th></tr>
         </tbody>
     </table>
 
@@ -71,7 +73,7 @@
     <footer class="receipt-footer">
         <div class="receipt-generated">{{ app_name }} — Logiciel de gestion scolaire<br>Année scolaire {{ payment.fee_schedule.school_year.label }}</div>
         <div class="receipt-signature">
-            <span>{{ settings.locality or 'Établissement' }}, le {{ payment.payment_date | date_fr }}</span>
+            <span>{{ settings.locality or 'Établissement' }}, le {{ receipt_date | date_fr }}</span>
             <strong>Le comptable</strong>
             <b>{{ cashier_name }}</b>
         </div>

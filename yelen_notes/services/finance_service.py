@@ -16,6 +16,7 @@ from yelen_notes.models import (
     FeeSchedule,
     FinanceCategory,
     StudentPayment,
+    StudentPaymentReceipt,
     StudentStatus,
 )
 
@@ -112,6 +113,7 @@ def record_student_payment(
     due_date: date | None,
     notes: str | None = None,
     payment_method: str = "Espèces",
+    receipt: StudentPaymentReceipt | None = None,
     recorded_by_id: int | None = None,
 ) -> StudentPayment:
     """Valide un versement partiel ou complet et crée son reçu numéroté."""
@@ -140,9 +142,28 @@ def record_student_payment(
     if clean_method not in PAYMENT_METHODS:
         raise FinanceValidationError("Choisissez un mode de paiement valide.")
 
+    if receipt is None:
+        receipt = StudentPaymentReceipt(
+            establishment_id=establishment_id,
+            enrollment_id=enrollment.id,
+            payment_date=payment_date,
+            payment_method=clean_method,
+            recorded_by_id=recorded_by_id,
+        )
+        db.session.add(receipt)
+        db.session.flush()
+    elif (
+        receipt.establishment_id != establishment_id
+        or receipt.enrollment_id != enrollment.id
+        or receipt.payment_date != payment_date
+        or receipt.payment_method != clean_method
+    ):
+        raise FinanceValidationError("Toutes les lignes d'un reçu doivent concerner le même élève, la même date et le même mode de paiement.")
+
     payment = StudentPayment(
         establishment_id=establishment_id,
         enrollment_id=enrollment.id,
+        receipt=receipt,
         fee_schedule_id=schedule.id,
         amount=paid_amount,
         payment_method=clean_method,
@@ -158,6 +179,8 @@ def record_student_payment(
     db.session.add(payment)
     db.session.flush()
     payment.receipt_number = f"REC-{payment.payment_date:%Y}-{payment.id:07d}"
+    if receipt.receipt_number is None:
+        receipt.receipt_number = payment.receipt_number
     db.session.flush()
     return payment
 
