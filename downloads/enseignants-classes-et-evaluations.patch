@@ -1,0 +1,413 @@
+diff --git a/tests/test_security_concurrency_and_grades.py b/tests/test_security_concurrency_and_grades.py
+index b70683d..8262ad6 100644
+--- a/tests/test_security_concurrency_and_grades.py
++++ b/tests/test_security_concurrency_and_grades.py
+@@ -620,6 +620,7 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
+         )
+         db.session.add(other_year)
+         db.session.flush()
++        other_year_id = other_year.id
+         other_class = AcademicClass(
+             school_year_id=other_year.id,
+             name="CP1-2025",
+@@ -716,7 +717,7 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
+         assert p2.short_code == "TRIM2"
+         assert float(p2.annual_weight) == 2.0
+ 
+-    # 3. TITULAIRE DE LA CLASSE (2026-2027) : voit les boutons « Modifier » ET « Clôturer » dans la colonne Actions
++    # 3. TITULAIRE DE LA CLASSE : peut créer, modifier et clôturer les périodes de son année affectée
+     tit_c = app.test_client()
+     _login_client(tit_c, "titulaire_cm2", "Titulaire2026!")
+     p_tit = tit_c.get(f"/periodes?year_id={year_id}")
+@@ -724,9 +725,27 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
+     html_tit = p_tit.data.decode("utf-8")
+     assert f'id="editPeriodModal-{t1_id}"' in html_tit
+     assert "Clôturer" in html_tit
+-    assert "Ajouter une période" not in html_tit
++    assert "Ajouter une période" in html_tit
+     tok_tit = extract_csrf_token(p_tit.data)
+ 
++    # La création est autorisée uniquement dans l'année où l'enseignant est affecté.
++    r_create_tit = tit_c.post(
++        "/periodes",
++        data={
++            "csrf_token": tok_tit,
++            "year_id": str(year_id),
++            "name": "Période créée par titulaire",
++            "short_code": "PCT",
++            "display_order": "3",
++            "annual_weight": "1",
++            "status": "BROUILLON",
++        },
++        follow_redirects=True,
++    )
++    assert r_create_tit.status_code == 200
++    with app.app_context():
++        assert EvaluationPeriod.query.filter_by(school_year_id=year_id, short_code="PCT").first() is not None
++
+     r_tit = tit_c.post(
+         f"/periodes/{t1_id}/modifier",
+         data={
+@@ -786,11 +805,18 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
+     assert r_bad_dates.status_code == 200
+     assert "postérieure" in r_bad_dates.data.decode("utf-8")
+ 
+-    # Le titulaire ne peut pas créer une nouvelle période
++    # Le titulaire peut ajouter des périodes, mais uniquement pour son année affectée.
+     assert (
+         tit_c.post(
+             "/periodes",
+-            data={"csrf_token": tok_tit, "year_id": str(year_id), "name": "T4", "short_code": "T4"},
++            data={
++                "csrf_token": tok_tit,
++                "year_id": str(other_year_id),
++                "name": "Période hors affectation",
++                "short_code": "PHA",
++                "display_order": "1",
++                "annual_weight": "1",
++            },
+         ).status_code
+         == 403
+     )
+diff --git a/yelen_notes/blueprints/academics.py b/yelen_notes/blueprints/academics.py
+index 0f436b7..5a07fa3 100644
+--- a/yelen_notes/blueprints/academics.py
++++ b/yelen_notes/blueprints/academics.py
+@@ -26,6 +26,7 @@ from yelen_notes.models import (
+     GradingScaleItem,
+     SchoolYear,
+     Subject,
++    TeacherClassAssignment,
+ )
+ from yelen_notes.security import (
+     any_permission_required,
+@@ -106,11 +107,20 @@ def classes_list():
+         )
+         db.session.add(ac)
+         db.session.flush()
++        if is_strictly_scoped_teacher(current_user):
++            # Le créateur enseignant devient titulaire de sa nouvelle classe, dans son établissement.
++            db.session.add(
++                TeacherClassAssignment(
++                    user_id=current_user.id,
++                    class_id=ac.id,
++                    can_edit_grades=True,
++                )
++            )
+ 
+         copied_count = 0
+         if copy_subjects_from_id:
+             source_cls = db.session.get(AcademicClass, copy_subjects_from_id)
+-            if source_cls is not None and user_can_access_establishment(current_user, source_cls.establishment_id):
++            if source_cls is not None and user_can_view_class(current_user, source_cls.id):
+                 for subj in source_cls.subjects:
+                     db.session.add(
+                         Subject(
+diff --git a/yelen_notes/blueprints/settings.py b/yelen_notes/blueprints/settings.py
+index b5a2e78..5bb2401 100644
+--- a/yelen_notes/blueprints/settings.py
++++ b/yelen_notes/blueprints/settings.py
+@@ -39,6 +39,7 @@ from yelen_notes.security import (
+     any_permission_required,
+     get_accessible_years_query,
+     get_current_establishment_id,
++    has_any_permission,
+     has_permission,
+     is_strictly_scoped_teacher,
+     permission_required,
+@@ -350,7 +351,13 @@ def periods():
+     if selected_year and not user_can_access_establishment(current_user, selected_year.establishment_id):
+         abort(403)
+     can_create_period = bool(
+-        selected_year and not selected_year.is_closed and has_permission(current_user, "evaluations.create")
++        selected_year
++        and not selected_year.is_closed
++        and has_any_permission(current_user, "evaluations.create", "periods.create")
++        and (
++            not is_strictly_scoped_teacher(current_user)
++            or user_can_modify_year_periods(current_user, selected_year)
++        )
+     )
+     can_modify_periods = user_can_modify_year_periods(current_user, selected_year)
+     can_open_periods = bool(
+@@ -359,7 +366,7 @@ def periods():
+     can_close_periods = user_can_close_year_periods(current_user, selected_year)
+ 
+     if request.method == "POST":
+-        if not has_permission(current_user, "evaluations.create") or selected_year is None:
++        if not can_create_period or selected_year is None:
+             abort(403)
+         if selected_year.is_closed:
+             flash("Cette année scolaire est clôturée : impossible d'y ajouter une période.", "danger")
+diff --git a/yelen_notes/security/rbac_service.py b/yelen_notes/security/rbac_service.py
+index be7757d..789ed47 100644
+--- a/yelen_notes/security/rbac_service.py
++++ b/yelen_notes/security/rbac_service.py
+@@ -111,6 +111,7 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
+     ("evaluations.view", "evaluations", "Années & Périodes", PERM_VIEW, "Consulter les années scolaires et périodes d'évaluation"),
+     ("evaluations.create", "evaluations", "Années & Périodes", PERM_CREATE, "Créer une année scolaire ou une période d'évaluation"),
+     ("evaluations.update", "evaluations", "Années & Périodes", PERM_UPDATE, "Modifier les paramètres d'une année ou d'une période"),
++    ("periods.create", "evaluations", "Périodes créées", PERM_CREATE, "Créer des périodes d'évaluation sans créer d'année scolaire"),
+     ("periods.update", "evaluations", "Périodes créées", PERM_UPDATE, "Modifier les périodes d'évaluation créées (intitulé, code, ordre, poids, dates)"),
+     ("periods.close", "evaluations", "Clôture périodes", PERM_VALIDATE, "Clôturer les périodes d'évaluation créées"),
+     ("evaluations.validate", "evaluations", "Clôture & ouverture", PERM_VALIDATE, "Ouvrir ou clôturer une période ou une année scolaire"),
+@@ -222,15 +223,15 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
+         ROLE_ENSEIGNANT,
+         "Enseignant",
+         False,
+-        "Accès aux classes affectées, gestion des identités élèves, matières/barèmes et périodes de sa classe, saisie des notes en période ouverte et consultation des résultats.",
++        "Accès aux classes affectées, création de classes et de périodes d'évaluation, gestion des périodes de ses classes, saisie des notes en période ouverte et consultation des résultats.",
+         [
+             "dashboard.view",
+             "students.view", "students.update", "students.export",
+             "enrollments.view", "enrollments.update",
+-            "classes.view",
++            "classes.view", "classes.create",
+             "subjects.view", "subjects.create", "subjects.update",
+             "grades.view", "grades.create", "grades.update", "grades.delete",
+-            "evaluations.view", "periods.update", "periods.close",
++            "evaluations.view", "periods.create", "periods.update", "periods.close",
+             "bulletins.view", "bulletins.create", "bulletins.print", "bulletins.export",
+             "proposition.view", "proposition.create", "proposition.print", "proposition.export",
+             "absences.view", "absences.create", "absences.update",
+--- /dev/null
++++ migrations/versions/c2d3e4f5a6b7_teacher_class_creation_permission.py
+@@ -0,0 +1,69 @@
++"""Accorder la création de classes au rôle enseignant prédéfini."""
++
++from datetime import datetime, timezone
++
++from alembic import op
++import sqlalchemy as sa
++
++
++revision = "c2d3e4f5a6b7"
++down_revision = "b1c2d3e4f5a6"
++branch_labels = None
++depends_on = None
++
++
++def upgrade():
++    bind = op.get_bind()
++    inspector = sa.inspect(bind)
++    required_tables = {"rbac_roles", "rbac_permissions", "rbac_role_permissions"}
++    if not required_tables.issubset(set(inspector.get_table_names())):
++        return
++
++    role_id = bind.execute(
++        sa.text("SELECT id FROM rbac_roles WHERE code = :code"),
++        {"code": "ENSEIGNANT"},
++    ).scalar()
++    permission_id = bind.execute(
++        sa.text("SELECT id FROM rbac_permissions WHERE code = :code"),
++        {"code": "classes.create"},
++    ).scalar()
++    if role_id is None or permission_id is None:
++        # Installation vierge : ensure_rbac_initialized() crée le rôle et ses droits par défaut.
++        return
++
++    existing = bind.execute(
++        sa.text(
++            "SELECT id FROM rbac_role_permissions "
++            "WHERE role_id = :role_id AND permission_id = :permission_id"
++        ),
++        {"role_id": role_id, "permission_id": permission_id},
++    ).scalar()
++    if existing is None:
++        bind.execute(
++            sa.text(
++                "INSERT INTO rbac_role_permissions (role_id, permission_id, created_at) "
++                "VALUES (:role_id, :permission_id, :created_at)"
++            ),
++            {
++                "role_id": role_id,
++                "permission_id": permission_id,
++                "created_at": datetime.now(timezone.utc).replace(tzinfo=None),
++            },
++        )
++
++
++def downgrade():
++    bind = op.get_bind()
++    inspector = sa.inspect(bind)
++    required_tables = {"rbac_roles", "rbac_permissions", "rbac_role_permissions"}
++    if not required_tables.issubset(set(inspector.get_table_names())):
++        return
++
++    bind.execute(
++        sa.text(
++            "DELETE FROM rbac_role_permissions "
++            "WHERE role_id = (SELECT id FROM rbac_roles WHERE code = :role_code) "
++            "AND permission_id = (SELECT id FROM rbac_permissions WHERE code = :permission_code)"
++        ),
++        {"role_code": "ENSEIGNANT", "permission_code": "classes.create"},
++    )
+--- /dev/null
++++ tests/test_teacher_class_and_evaluation_permissions.py
+@@ -0,0 +1,166 @@
++from datetime import date
++
++from conftest import extract_csrf_token
++from yelen_notes.extensions import db
++from yelen_notes.models import (
++    AcademicClass,
++    EvaluationPeriod,
++    Role,
++    SchoolYear,
++    TeacherClassAssignment,
++    ROLE_ENSEIGNANT,
++)
++
++
++def _login_teacher(client):
++    page = client.get("/connexion", follow_redirects=True)
++    token = extract_csrf_token(page.data)
++    return client.post(
++        "/connexion",
++        data={
++            "username": "titulaire_cm2",
++            "password": "Titulaire2026!",
++            "csrf_token": token,
++        },
++        follow_redirects=True,
++    )
++
++
++def test_teacher_role_has_narrow_class_and_period_permissions(app):
++    with app.app_context():
++        role = Role.query.filter_by(code=ROLE_ENSEIGNANT).one()
++        permission_codes = {rp.permission.code for rp in role.role_permissions}
++        assert {"classes.create", "periods.create", "periods.update", "periods.close"} <= permission_codes
++        # Le rôle enseignant ne reçoit pas les droits d'administration des années scolaires.
++        assert "evaluations.create" not in permission_codes
++        assert "evaluations.update" not in permission_codes
++        assert "evaluations.manage" not in permission_codes
++
++
++def test_teacher_can_create_class_and_is_assigned_to_it(app, client, configured_school):
++    assert _login_teacher(client).status_code == 200
++    page = client.get(f"/classes?year_id={configured_school['year_id']}")
++    assert page.status_code == 200
++    assert "Créer une classe" in page.get_data(as_text=True)
++    response = client.post(
++        "/classes",
++        data={
++            "csrf_token": extract_csrf_token(page.data),
++            "year_id": configured_school["year_id"],
++            "name": "CM1 B",
++            "level_label": "CM1",
++            "director_name": "Direction Test",
++            "director_title": "Le Directeur",
++            "titulaire_name": "Titulaire CM2",
++            "display_order": "3",
++        },
++        follow_redirects=True,
++    )
++    assert response.status_code == 200
++    with app.app_context():
++        academic_class = AcademicClass.query.filter_by(
++            school_year_id=configured_school["year_id"], name="CM1 B"
++        ).one()
++        assignment = TeacherClassAssignment.query.filter_by(
++            user_id=configured_school["titulaire_id"], class_id=academic_class.id
++        ).one()
++        assert assignment.can_edit_grades is True
++
++
++def test_teacher_can_create_and_manage_periods_only_in_assigned_year(app, client, configured_school):
++    assert _login_teacher(client).status_code == 200
++    page = client.get(f"/periodes?year_id={configured_school['year_id']}")
++    assert page.status_code == 200
++    page_html = page.get_data(as_text=True)
++    assert "Ajouter une période" in page_html
++    assert "Modifier" in page_html
++    assert "Clôturer" in page_html
++
++    created = client.post(
++        "/periodes",
++        data={
++            "csrf_token": extract_csrf_token(page.data),
++            "year_id": configured_school["year_id"],
++            "name": "Évaluation de mi-trimestre",
++            "short_code": "EMT",
++            "display_order": "3",
++            "annual_weight": "1",
++            "status": "BROUILLON",
++        },
++        follow_redirects=True,
++    )
++    assert created.status_code == 200
++    with app.app_context():
++        period = EvaluationPeriod.query.filter_by(
++            school_year_id=configured_school["year_id"], short_code="EMT"
++        ).one()
++        period_id = period.id
++        other_year = SchoolYear(
++            establishment_id=1,
++            label="2025-2026",
++            start_date=date(2025, 10, 1),
++            end_date=date(2026, 6, 30),
++            age_reference_date=date(2025, 10, 1),
++        )
++        db.session.add(other_year)
++        db.session.commit()
++        other_year_id = other_year.id
++
++    # Les changements de période restent limités à une année où l'enseignant est affecté.
++    edit_page = client.get(f"/periodes?year_id={configured_school['year_id']}")
++    edit_response = client.post(
++        f"/periodes/{period_id}/modifier",
++        data={
++            "csrf_token": extract_csrf_token(edit_page.data),
++            "name": "Évaluation de mi-trimestre modifiée",
++            "short_code": "EMTM",
++            "display_order": "3",
++            "annual_weight": "1",
++            "start_date": "",
++            "end_date": "",
++        },
++        follow_redirects=True,
++    )
++    assert edit_response.status_code == 200
++    with app.app_context():
++        assert db.session.get(EvaluationPeriod, period_id).name == "Évaluation de mi-trimestre modifiée"
++
++    close_page = client.get(f"/periodes?year_id={configured_school['year_id']}")
++    close_response = client.post(
++        f"/periodes/{period_id}/statut",
++        data={
++            "csrf_token": extract_csrf_token(close_page.data),
++            "status": "CLOTUREE",
++        },
++        follow_redirects=True,
++    )
++    assert close_response.status_code == 200
++    with app.app_context():
++        assert db.session.get(EvaluationPeriod, period_id).status == "CLOTUREE"
++
++    other_year_page = client.get(f"/periodes?year_id={other_year_id}")
++    assert other_year_page.status_code == 200
++    assert "Ajouter une période" not in other_year_page.get_data(as_text=True)
++    denied = client.post(
++        "/periodes",
++        data={
++            "csrf_token": extract_csrf_token(other_year_page.data),
++            "year_id": other_year_id,
++            "name": "Période hors affectation",
++            "short_code": "PH",
++            "display_order": "1",
++            "annual_weight": "1",
++        },
++    )
++    assert denied.status_code == 403
++
++    # La création d'une année scolaire entière reste réservée aux rôles administratifs.
++    year_page = client.get("/annees-scolaires")
++    year_denied = client.post(
++        "/annees-scolaires",
++        data={
++            "csrf_token": extract_csrf_token(year_page.data),
++            "label": "2028-2029",
++        },
++    )
++    assert year_denied.status_code == 403

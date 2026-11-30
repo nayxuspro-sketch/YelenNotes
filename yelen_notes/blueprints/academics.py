@@ -26,6 +26,7 @@ from yelen_notes.models import (
     GradingScaleItem,
     SchoolYear,
     Subject,
+    TeacherClassAssignment,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -106,11 +107,20 @@ def classes_list():
         )
         db.session.add(ac)
         db.session.flush()
+        if is_strictly_scoped_teacher(current_user):
+            # Le créateur enseignant devient titulaire de sa nouvelle classe, dans son établissement.
+            db.session.add(
+                TeacherClassAssignment(
+                    user_id=current_user.id,
+                    class_id=ac.id,
+                    can_edit_grades=True,
+                )
+            )
 
         copied_count = 0
         if copy_subjects_from_id:
             source_cls = db.session.get(AcademicClass, copy_subjects_from_id)
-            if source_cls is not None and user_can_access_establishment(current_user, source_cls.establishment_id):
+            if source_cls is not None and user_can_view_class(current_user, source_cls.id):
                 for subj in source_cls.subjects:
                     db.session.add(
                         Subject(
