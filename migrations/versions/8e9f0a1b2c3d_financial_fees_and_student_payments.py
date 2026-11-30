@@ -10,6 +10,21 @@ depends_on = None
 
 
 def upgrade():
+    # SQLite batch migrations build a replacement table before swapping it in.
+    # If the process was interrupted after CREATE TABLE but before the swap,
+    # the next launch must remove that orphaned staging table before retrying.
+    bind = op.get_bind()
+    if bind.dialect.name == "sqlite":
+        inspector = sa.inspect(bind)
+        table_names = set(inspector.get_table_names())
+        if "_alembic_tmp_student_statuses" in table_names:
+            if "student_statuses" not in table_names:
+                raise RuntimeError(
+                    "Migration interrompue : la table student_statuses est absente. "
+                    "La table temporaire Alembic est conservée pour éviter toute perte de données."
+                )
+            op.drop_table("_alembic_tmp_student_statuses")
+
     with op.batch_alter_table("student_statuses") as batch_op:
         batch_op.add_column(sa.Column("is_schooling_mandatory", sa.Boolean(), nullable=False, server_default=sa.text("0")))
 
