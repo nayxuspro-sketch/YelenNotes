@@ -1074,6 +1074,53 @@ class ClassEnrollment(db.Model):
         back_populates="enrollment",
         cascade="all, delete-orphan",
     )
+    student_status_links = db.relationship(
+        "EnrollmentStudentStatus",
+        back_populates="enrollment",
+        cascade="all, delete-orphan",
+        order_by="EnrollmentStudentStatus.id",
+    )
+
+    @property
+    def student_statuses(self):
+        return [link.status for link in self.student_status_links]
+
+
+class StudentStatus(db.Model):
+    """Statut personnalisable d'élève, configurable par établissement."""
+
+    __tablename__ = "student_statuses"
+    __table_args__ = (
+        UniqueConstraint("establishment_id", "label", name="uq_student_status_est_label"),
+        CheckConstraint("display_order > 0", name="ck_student_status_order_positive"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    label = db.Column(String(60), nullable=False)
+    display_order = db.Column(Integer, nullable=False, default=1)
+    is_active = db.Column(Boolean, nullable=False, default=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    enrollment_links = db.relationship("EnrollmentStudentStatus", back_populates="status")
+
+
+class EnrollmentStudentStatus(db.Model):
+    """Association multi-statut entre une inscription scolaire et un statut."""
+
+    __tablename__ = "enrollment_student_statuses"
+    __table_args__ = (
+        UniqueConstraint("enrollment_id", "status_id", name="uq_enrollment_student_status"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="CASCADE"), nullable=False, index=True)
+    status_id = db.Column(Integer, ForeignKey("student_statuses.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment", back_populates="student_status_links")
+    status = db.relationship("StudentStatus", back_populates="enrollment_links")
 
 
 class Grade(db.Model):

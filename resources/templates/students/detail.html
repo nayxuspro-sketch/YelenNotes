@@ -103,6 +103,25 @@
                         </div>
                     </div>
 
+                    <div class="mb-3">
+                        <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
+                        <div class="d-flex flex-wrap gap-3">
+                            {% set assigned_student_status_ids = enrollment.student_status_links | map(attribute='status_id') | list %}
+                            {% for student_status in student_statuses %}
+                            <label class="form-check form-check-inline mb-0 {% if not student_status.is_active and student_status.id not in assigned_student_status_ids %}text-muted{% endif %}">
+                                <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}"
+                                       {% if student_status.id in assigned_student_status_ids %}checked{% endif %}
+                                       {% if not can_edit or (not student_status.is_active and student_status.id not in assigned_student_status_ids) %}disabled{% endif %}>
+                                <span class="form-check-label">{{ student_status.label }}{% if not student_status.is_active %} (inactif){% endif %}</span>
+                            </label>
+                            {% if student_status.id in assigned_student_status_ids and not student_status.is_active %}
+                            <input type="hidden" name="student_status_ids" value="{{ student_status.id }}">
+                            {% endif %}
+                            {% endfor %}
+                            {% if can_edit %}<a class="small align-self-center" href="{{ url_for('students.student_statuses_manage', class_id=academic_class.id) }}">Gérer les statuts</a>{% endif %}
+                        </div>
+                    </div>
+
                     <div class="mb-4">
                         <label class="form-label">Observations</label>
                         <textarea name="observations" rows="2" class="form-control" {% if not can_edit %}disabled{% endif %}>{{ enrollment.observations or '' }}</textarea>
