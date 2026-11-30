@@ -940,6 +940,131 @@ def student_payment_report():
     )
 
 
+@operations_bp.route("/comptabilite/redevables")
+@permission_required("accounting.view", module="accounting")
+def debtor_register():
+    """Fiche imprimable des soldes restant dus, regroupée par classe et catégorie de frais."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+
+    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
+    if not school_years:
+        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+    requested_year_id = request.args.get("school_year_id", type=int)
+    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
+    if selected_year is None:
+        selected_year = get_selected_school_year()
+        if selected_year not in school_years:
+            selected_year = school_years[0]
+
+    classes = (
+        AcademicClass.query.filter_by(school_year_id=selected_year.id)
+        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
+        .order_by(AcademicClass.display_order, AcademicClass.name)
+        .all()
+    )
+    enrollments = (
+        ClassEnrollment.query.join(AcademicClass, AcademicClass.id == ClassEnrollment.class_id)
+        .filter(AcademicClass.school_year_id == selected_year.id)
+        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
+        .order_by(AcademicClass.display_order, AcademicClass.name, ClassEnrollment.roll_number, ClassEnrollment.id)
+        .all()
+    )
+    schedules = (
+        FeeSchedule.query.join(FinanceCategory, FinanceCategory.id == FeeSchedule.category_id)
+        .filter(
+            FeeSchedule.establishment_id == est_id,
+            FeeSchedule.school_year_id == selected_year.id,
+        )
+        .order_by(FinanceCategory.name, FeeSchedule.name, FeeSchedule.id)
+        .all()
+    )
+    schedule_ids = [schedule.id for schedule in schedules]
+    paid_by_enrollment_schedule = {}
+    if schedule_ids:
+        paid_rows = (
+            db.session.query(
+                StudentPayment.enrollment_id,
+                StudentPayment.fee_schedule_id,
+                db.func.sum(StudentPayment.amount),
+            )
+            .filter(
+                StudentPayment.establishment_id == est_id,
+                StudentPayment.fee_schedule_id.in_(schedule_ids),
+            )
+            .group_by(StudentPayment.enrollment_id, StudentPayment.fee_schedule_id)
+            .all()
+        )
+        paid_by_enrollment_schedule = {
+            (enrollment_id, schedule_id): Decimal(str(amount or 0))
+            for enrollment_id, schedule_id, amount in paid_rows
+        }
+
+    class_sections = []
+    outstanding_total = Decimal("0.00")
+    due_total = Decimal("0.00")
+    paid_total = Decimal("0.00")
+    debtor_student_ids = set()
+    for academic_class in classes:
+        class_enrollments = [item for item in enrollments if item.class_id == academic_class.id]
+        level = (academic_class.level_label or "").strip()
+        applicable_schedules_for_class = [
+            item for item in schedules if item.academic_level in (None, "", level)
+        ]
+        category_groups = {}
+        for enrollment in class_enrollments:
+            grouped_for_enrollment = {}
+            for schedule in applicable_schedules_for_class:
+                due = Decimal(str(schedule.amount_due))
+                paid = paid_by_enrollment_schedule.get((enrollment.id, schedule.id), Decimal("0.00"))
+                remaining = max(Decimal("0.00"), due - paid)
+                category = schedule.category
+                group = grouped_for_enrollment.setdefault(
+                    category.id,
+                    {"category": category, "due": Decimal("0.00"), "paid": Decimal("0.00"), "remaining": Decimal("0.00"), "fee_names": []},
+                )
+                if schedule.name not in group["fee_names"]:
+                    group["fee_names"].append(schedule.name)
+                group["due"] += due
+                group["paid"] += paid
+                group["remaining"] += remaining
+            for category_id, balance in grouped_for_enrollment.items():
+                if balance["remaining"] <= 0:
+                    continue
+                category_group = category_groups.setdefault(
+                    category_id,
+                    {"category": balance["category"], "rows": [], "due": Decimal("0.00"), "paid": Decimal("0.00"), "remaining": Decimal("0.00")},
+                )
+                category_group["rows"].append({"enrollment": enrollment, **balance})
+                for key in ("due", "paid", "remaining"):
+                    category_group[key] += balance[key]
+                due_total += balance["due"]
+                paid_total += balance["paid"]
+                outstanding_total += balance["remaining"]
+                debtor_student_ids.add(enrollment.student_id)
+        ordered_categories = sorted(category_groups.values(), key=lambda item: item["category"].name.casefold())
+        for category_group in ordered_categories:
+            category_group["rows"].sort(
+                key=lambda row: (row["enrollment"].student.last_name.casefold(), row["enrollment"].student.first_names.casefold())
+            )
+        if ordered_categories:
+            class_sections.append({"academic_class": academic_class, "categories": ordered_categories})
+
+    return render_template(
+        "operations/debtor_register.html",
+        school_years=school_years,
+        selected_year=selected_year,
+        class_sections=class_sections,
+        debtor_count=len(debtor_student_ids),
+        due_total=due_total,
+        paid_total=paid_total,
+        outstanding_total=outstanding_total,
+    )
+
+
 @operations_bp.route("/comptabilite/exporter")
 @permission_required("accounting.export", module="accounting")
 def accounting_export_csv():
