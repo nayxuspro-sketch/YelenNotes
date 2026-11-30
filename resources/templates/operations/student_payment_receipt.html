@@ -69,7 +69,7 @@
     {% if payment.notes %}<p class="receipt-notes"><strong>Observation :</strong> {{ payment.notes }}</p>{% endif %}
 
     <footer class="receipt-footer">
-        <div class="receipt-generated">YELEN SCHOOL — Logiciel de gestion scolaire<br>Année scolaire {{ payment.fee_schedule.school_year.label }}</div>
+        <div class="receipt-generated">{{ app_name }} — Logiciel de gestion scolaire<br>Année scolaire {{ payment.fee_schedule.school_year.label }}</div>
         <div class="receipt-signature">
             <span>{{ settings.locality or 'Établissement' }}, le {{ payment.payment_date | date_fr }}</span>
             <strong>Le comptable</strong>
