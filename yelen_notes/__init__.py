@@ -8,7 +8,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, url_for
 from flask_migrate import upgrade as alembic_upgrade
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import inspect
@@ -206,6 +206,7 @@ def create_app(
                 force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False)),
                 fingerprint_override=app.config.get("TEST_MACHINE_FINGERPRINT_OVERRIDE"),
             )
+            g.runtime_license_evaluation = lic_eval
             if not lic_eval.allowed:
                 if is_ajax_or_json_request():
                     return (
@@ -330,6 +331,7 @@ def create_app(
             "is_deployment_edition": is_deployment_edition(
                 paths, force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False))
             ),
+            "runtime_license": getattr(g, "runtime_license_evaluation", None),
             "ROLE_ADMIN": ROLE_ADMIN,
             "ROLE_DIRECTEUR": ROLE_DIRECTEUR,
             "ROLE_ENSEIGNANT": ROLE_ENSEIGNANT,

@@ -1285,6 +1285,7 @@ class BackupRecord(db.Model):
     notes = db.Column(String(255), nullable=True)
 
 
+LICENSE_EXPIRY_WARNING_DAYS = 15
 LICENSE_MONOPOSTE = "MONOPOSTE"
 LICENSE_MULTIPOSTE = "MULTIPOSTE"
 LICENSE_TYPES = (LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE)
@@ -1315,3 +1316,19 @@ class IssuedLicense(db.Model):
     issued_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     issued_by = db.relationship("User", foreign_keys=[issued_by_id])
+
+    @property
+    def days_remaining(self) -> int | None:
+        """Nombre de jours calendaires restants, None si la licence est perpétuelle."""
+        return (self.expires_at - date.today()).days if self.expires_at else None
+
+    @property
+    def is_expired(self) -> bool:
+        """Une licence reste valable jusqu'à la fin de sa date d'expiration incluse."""
+        remaining = self.days_remaining
+        return remaining is not None and remaining < 0
+
+    @property
+    def expiry_warning_due(self) -> bool:
+        remaining = self.days_remaining
+        return remaining is not None and 0 <= remaining <= LICENSE_EXPIRY_WARNING_DAYS

@@ -102,7 +102,11 @@ Bonnes pratiques :
 - Ne partagez jamais la base SQLite sur un dossier réseau. Les postes clients accèdent à l'application par le navigateur et le serveur local.
 - Protégez les données personnelles des élèves conformément aux règles de l'établissement; ne transmettez pas les exports à des personnes non autorisées.
 
-## 9. Mise à jour et dépannage
+## 9. Suivre la validité de la licence
+
+Le nombre de jours restants apparaît en permanence dans la barre supérieure de l'application. Une licence sans date d'expiration est indiquée comme telle. À partir de 15 jours avant l'échéance, un bandeau d'avertissement reste visible dans l'application; le jour d'échéance, il précise que c'est le dernier jour inclus. Si la licence a expiré, l'écran d'activation indique depuis combien de jours. Cet avertissement est affiché dans l'application; il ne s'agit pas d'un courriel ni d'un SMS. Pour renouveler, contactez l'administrateur de votre établissement ou le Super Admin selon votre procédure habituelle.
+
+## 10. Mise à jour et dépannage
 
 La page **Administration & Sécurité → Mises à jour en ligne** permet de vérifier ou d'importer un paquet officiel hors ligne. Faites une sauvegarde vérifiée avant l'opération, ne forcez pas un retour vers une version antérieure et ne fermez pas le serveur avant la fin de l'installation.
 
