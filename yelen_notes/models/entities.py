@@ -753,6 +753,80 @@ class TeacherClassAssignment(db.Model):
     academic_class = db.relationship("AcademicClass", back_populates="teacher_assignments")
 
 
+class MultigradePlan(db.Model):
+    """Planning journalier de rotations pour plusieurs classes/niveaux réunis."""
+
+    __tablename__ = "multigrade_plans"
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title = db.Column(String(140), nullable=False)
+    plan_date = db.Column(Date, nullable=False, index=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    school_year = db.relationship("SchoolYear")
+    creator = db.relationship("User")
+    class_links = db.relationship("MultigradePlanClass", back_populates="plan", cascade="all, delete-orphan", order_by="MultigradePlanClass.display_order")
+    sessions = db.relationship("MultigradePlanSession", back_populates="plan", cascade="all, delete-orphan", order_by="MultigradePlanSession.display_order")
+
+
+class MultigradePlanClass(db.Model):
+    """Niveau/classe participant au plan multigrade."""
+
+    __tablename__ = "multigrade_plan_classes"
+    __table_args__ = (UniqueConstraint("plan_id", "class_id", name="uq_multigrade_plan_class"),)
+
+    id = db.Column(Integer, primary_key=True)
+    plan_id = db.Column(Integer, ForeignKey("multigrade_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    display_order = db.Column(Integer, nullable=False, default=1)
+
+    plan = db.relationship("MultigradePlan", back_populates="class_links")
+    academic_class = db.relationship("AcademicClass")
+
+
+class MultigradePlanSession(db.Model):
+    """Bloc horaire commun, avec temps guidé par l'enseignant et activités différenciées."""
+
+    __tablename__ = "multigrade_plan_sessions"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "display_order", name="uq_multigrade_session_order"),
+        CheckConstraint("start_time < end_time", name="ck_multigrade_session_time_order"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    plan_id = db.Column(Integer, ForeignKey("multigrade_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_order = db.Column(Integer, nullable=False)
+    start_time = db.Column(String(5), nullable=False)
+    end_time = db.Column(String(5), nullable=False)
+    subject = db.Column(String(100), nullable=False)
+    shared_activity = db.Column(Text, nullable=True)
+    teacher_focus_class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="SET NULL"), nullable=True)
+    teacher_activity = db.Column(Text, nullable=True)
+
+    plan = db.relationship("MultigradePlan", back_populates="sessions")
+    teacher_focus_class = db.relationship("AcademicClass")
+    group_activities = db.relationship("MultigradeGroupActivity", back_populates="session", cascade="all, delete-orphan", order_by="MultigradeGroupActivity.id")
+
+
+class MultigradeGroupActivity(db.Model):
+    """Tâche adaptée à une classe pendant un bloc multigrade."""
+
+    __tablename__ = "multigrade_group_activities"
+    __table_args__ = (UniqueConstraint("session_id", "class_id", name="uq_multigrade_activity_group"),)
+
+    id = db.Column(Integer, primary_key=True)
+    session_id = db.Column(Integer, ForeignKey("multigrade_plan_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    activity = db.Column(Text, nullable=False)
+
+    session = db.relationship("MultigradePlanSession", back_populates="group_activities")
+    academic_class = db.relationship("AcademicClass")
+
+
 class EvaluationPeriod(db.Model):
     """Période d'évaluation configurable (§4.3 CdC)."""
 

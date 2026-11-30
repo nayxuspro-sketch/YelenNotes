@@ -1,0 +1,25 @@
+# Pistes complémentaires retenues — OviCloud Notes
+
+Ce document mémorise les cinq idées complémentaires demandées par l'utilisateur. Elles sont distinctes de la feuille de route initiale des cinq fonctionnalités, qui reste inchangée. Développement commencé sur la première piste : le planificateur multigrade. Les quatre autres restent des propositions planifiées, non développées.
+
+## 1. Planificateur de classes multigrades — MVP développé
+
+Pour un enseignant qui gère plusieurs niveaux dans la même salle : rotations de groupes, temps d’autonomie, activités communes puis différenciées, emploi du temps imprimable. Répondre à une situation que les applications scolaires généralistes gèrent mal.
+
+**MVP livré dans le dépôt :** création d'un plan daté pour au moins deux classes accessibles de la même année, ajout et modification de blocs horaires non chevauchants, activité commune, niveau accompagné par l'enseignant et tâches différenciées par classe, suppression d'un bloc/plan et impression. Accès limité aux classes autorisées par le RBAC; stockage local sans Internet. Tests automatisés dédiés réussis. La recette avec des enseignants et des classes multigrades réelles reste à faire. Guide : `docs/FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md`.
+
+## 2. Bibliothèque pédagogique locale partageable — à planifier
+
+Fiches, exercices, audios et guides liés aux notions du programme, consultables sans Internet. Import de paquets par USB ou partage sur le réseau local, avec classement par niveau et matière.
+
+## 3. Saisie des évaluations papier par photo — à planifier
+
+Créer des grilles de réponses imprimables, puis les photographier pour préremplir la correction hors ligne. L’enseignant vérifie et corrige les erreurs avant enregistrement. La fiabilité devra être évaluée avec les appareils et feuilles réellement utilisés.
+
+## 4. Suivi de la couverture du programme — à planifier
+
+Vue pour l’enseignant ou la direction indiquant, par classe et matière, les notions abordées, à reprendre ou non encore couvertes. Complète le suivi des élèves pour aider à planifier, sans classement ni surveillance punitive des enseignants.
+
+## 5. Carnet de visites et d’accompagnement pédagogique — à planifier
+
+Consigner hors ligne les visites de conseil pédagogique, les points discutés, les actions convenues et leur suivi. Prévoir transparence, droits d’accès et finalité d’accompagnement plutôt que de sanction.

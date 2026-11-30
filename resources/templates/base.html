@@ -133,7 +133,7 @@
 
                 <!-- 4. Gestion pédagogique -->
                 {% if has_any_perm('classes.view', 'subjects.view') %}
-                {% set grp_pedag_open = ep.startswith('academics.') %}
+                {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') %}
                 <div class="yn-nav-category">Organisation pédagogique</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}is-open has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Gestion pédagogique">
@@ -144,6 +144,7 @@
                     <div class="yn-nav-submenu">
                         {% if can_perm('classes.view') %}
                         <a href="{{ url_for('academics.classes_list') }}" class="yn-nav-sublink {% if ep == 'academics.classes_list' %}active{% endif %}">Classes & Titulaires</a>
+                        <a href="{{ url_for('multigrade.planner_home') }}" class="yn-nav-sublink {% if ep.startswith('multigrade.') %}active{% endif %}">Planificateur multigrade</a>
                         {% endif %}
                         {% if can_perm('subjects.view') %}
                         <a href="{{ url_for('academics.subjects_entry_shortcut') }}" class="yn-nav-sublink {% if ep in ('academics.class_subjects', 'academics.subjects_entry_shortcut') %}active{% endif %}">Matières & Barèmes</a>
