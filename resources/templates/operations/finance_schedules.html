@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Rubriques de frais · Comptabilité{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div><h1 class="h3 mb-1">Rubriques et catégories de frais</h1><p class="text-muted mb-0">Année scolaire {{ selected_year.label }} · Montants par élève et par niveau</p></div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+</div>
+
+{% if can_create %}
+<div class="card mb-4">
+    <div class="card-header">Créer une catégorie de frais</div>
+    <div class="card-body">
+        <form method="post" class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_category">
+            <div class="col-md-7"><label class="form-label">Nom de la catégorie</label><input class="form-control" name="name" maxlength="100" required placeholder="Scolarité, Cotisation APE, Frais annexes…"></div>
+            <div class="col-md-3"><label class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_schooling" value="1"><span class="form-check-label">Catégorie de scolarité</span></label></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Ajouter</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Catégories configurées</div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Nom</th><th>Type</th><th>État</th><th class="text-end">Actions</th></tr></thead>
+        <tbody>{% for category in categories %}<tr>
+            <td><form id="category-{{ category.id }}" method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update_category"><input type="hidden" name="category_id" value="{{ category.id }}"><input class="form-control form-control-sm" name="name" value="{{ category.name }}" maxlength="100" required></form></td>
+            <td><label class="form-check mb-0"><input class="form-check-input" type="checkbox" form="category-{{ category.id }}" name="is_schooling" value="1" {% if category.is_schooling %}checked{% endif %}><span class="form-check-label small">Scolarité</span></label></td>
+            <td>{% if category.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+            <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" form="category-{{ category.id }}">Modifier</button>
+                <form method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle_category"><input type="hidden" name="category_id" value="{{ category.id }}"><button class="btn btn-sm btn-outline-secondary">{% if category.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form>
+            </td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="card-footer small text-muted">Une seule catégorie doit être marquée « Scolarité » : ses versements servent au déblocage des élèves dont le statut impose la scolarité.</div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header">Créer une rubrique applicable aux élèves</div>
+    <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_schedule">
+            <div class="col-md-3"><label class="form-label">Catégorie</label><select class="form-select" name="category_id" required><option value="">Choisir…</option>{% for category in categories if category.is_active %}<option value="{{ category.id }}">{{ category.name }}{% if category.is_schooling %} · Scolarité{% endif %}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label">Nom de la rubrique</label><input class="form-control" name="schedule_name" maxlength="120" required placeholder="Ex. Tranche 1"></div>
+            <div class="col-md-2"><label class="form-label">Niveau</label><select class="form-select" name="academic_level"><option value="">Tous les niveaux</option>{% for level in levels %}<option value="{{ level }}">{{ level }}</option>{% endfor %}</select></div>
+            <div class="col-md-2"><label class="form-label">Montant dû (FCFA)</label><input class="form-control" name="amount_due" inputmode="decimal" required placeholder="15000"></div>
+            <div class="col-md-2"><label class="form-label">Échéance</label><input class="form-control" type="date" name="due_date"></div>
+            <div class="col-12"><button class="btn btn-primary" type="submit">Créer la rubrique</button></div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">Rubriques de {{ selected_year.label }}</div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead><tr><th>Rubrique</th><th>Catégorie</th><th>Niveau</th><th>Montant dû</th><th>Échéance initiale</th><th>État</th><th></th></tr></thead>
+        <tbody>{% for schedule in schedules %}<tr>
+            <td><form id="schedule-{{ schedule.id }}" method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><input class="form-control form-control-sm" name="schedule_name" value="{{ schedule.name }}" maxlength="120" required></form></td>
+            <td>{{ schedule.category.name }}</td>
+            <td><select class="form-select form-select-sm" form="schedule-{{ schedule.id }}" name="academic_level"><option value="">Tous</option>{% for level in levels %}<option value="{{ level }}" {% if schedule.academic_level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select></td>
+            <td><input class="form-control form-control-sm" style="max-width:130px" form="schedule-{{ schedule.id }}" name="amount_due" value="{{ schedule.amount_due }}" required></td>
+            <td><input class="form-control form-control-sm" type="date" form="schedule-{{ schedule.id }}" name="due_date" value="{{ schedule.due_date.isoformat() if schedule.due_date else '' }}"></td>
+            <td>{% if schedule.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+            <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" form="schedule-{{ schedule.id }}">Enregistrer</button><form method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><button class="btn btn-sm btn-outline-secondary">{% if schedule.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form></td>
+        </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune rubrique n'est encore configurée pour cette année.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</div>
+{% endblock %}

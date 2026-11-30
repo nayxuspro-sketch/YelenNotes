@@ -39,6 +39,7 @@ from yelen_notes.services.excel_service import (
     generate_student_import_template,
     import_students_from_excel,
 )
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
 from yelen_notes.services.student_status_service import (
     StudentStatusError,
     ensure_default_student_statuses,
@@ -245,8 +246,9 @@ def student_statuses_manage():
                     if duplicate:
                         raise StudentStatusError("Ce statut existe déjà dans le catalogue.")
                     status.label = label
+                    status.is_schooling_mandatory = request.form.get("is_schooling_mandatory") == "1"
                     db.session.commit()
-                    flash("Nom du statut modifié.", "success")
+                    flash("Statut et règle de scolarité obligatoire mis à jour.", "success")
                 else:
                     status.is_active = not status.is_active
                     db.session.commit()
@@ -583,7 +585,12 @@ def export_excel(class_id: int):
         abort(403)
 
     include_inactive = request.args.get("inactive", "1") == "1"
-    data = export_students_to_excel(ac, include_inactive=include_inactive)
+    blocked_ids = financially_blocked_enrollment_ids([enr.id for enr in ac.enrollments])
+    data = export_students_to_excel(
+        ac,
+        include_inactive=include_inactive,
+        exclude_enrollment_ids=blocked_ids,
+    )
     safe_cls = ac.name.replace(" ", "_")
     return send_file(
         io.BytesIO(data),

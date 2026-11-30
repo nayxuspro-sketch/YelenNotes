@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Reçu {{ payment.receipt_number }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3 no-print">
+    <a class="btn btn-outline-secondary" href="{{ url_for('operations.student_payment_record', enrollment_id=payment.enrollment_id, schedule_id=payment.fee_schedule_id) }}">Retour aux paiements</a>
+    <button class="btn btn-primary" onclick="window.print()">Imprimer le reçu</button>
+</div>
+<div class="receipt-sheet mx-auto border rounded p-4" style="max-width:760px;background:#fff">
+    <div class="text-center border-bottom pb-3 mb-3">
+        <h1 class="h3 mb-1">{{ settings.school_name or 'Établissement scolaire' }}</h1>
+        {% if settings.address %}<div>{{ settings.address }}</div>{% endif %}
+        {% if settings.phone %}<div>Tél. : {{ settings.phone }}</div>{% endif %}
+        <h2 class="h4 mt-3 mb-1">REÇU DE PAIEMENT</h2>
+        <div class="font-monospace fw-bold">N° {{ payment.receipt_number }}</div>
+    </div>
+    <div class="row g-3 mb-3">
+        <div class="col-6"><strong>Date :</strong> {{ payment.payment_date | date_fr }}</div>
+        <div class="col-6 text-end"><strong>Année scolaire :</strong> {{ payment.fee_schedule.school_year.label }}</div>
+        <div class="col-12"><strong>Élève :</strong> {{ payment.enrollment.student.full_name }} <span class="text-muted">({{ payment.enrollment.student.unique_code }})</span></div>
+        <div class="col-12"><strong>Classe :</strong> {{ payment.enrollment.academic_class.name }} — N° {{ payment.enrollment.roll_number }}</div>
+    </div>
+    <table class="table table-bordered">
+        <thead><tr><th>Catégorie</th><th>Rubrique</th><th class="text-end">Dû</th><th class="text-end">Versé</th><th class="text-end">Reste</th></tr></thead>
+        <tbody><tr><td>{{ payment.fee_category_name_snapshot }}</td><td>{{ payment.fee_name_snapshot }}</td><td class="text-end">{{ payment.amount_due_snapshot | dec_fr }} FCFA</td><td class="text-end fw-bold">{{ payment.amount | dec_fr }} FCFA</td><td class="text-end">{{ remaining_after | dec_fr }} FCFA</td></tr></tbody>
+    </table>
+    {% if payment.due_date %}<p><strong>Échéance du solde restant :</strong> {{ payment.due_date | date_fr }}</p>{% endif %}
+    {% if payment.notes %}<p><strong>Observation :</strong> {{ payment.notes }}</p>{% endif %}
+    <div class="row mt-5 text-center"><div class="col-6"><div class="border-top pt-2 mx-3">Signature du payeur</div></div><div class="col-6"><div class="border-top pt-2 mx-3">Cachet et signature</div></div></div>
+    <p class="small text-muted text-center mt-4 mb-0">Reçu généré par Yelen Notes · {{ payment.created_at | datetime_fr }}</p>
+</div>
+<style>@media print { .no-print, nav, aside, footer { display:none !important; } body { background:#fff !important; } main, .container, .container-fluid { max-width:none !important; margin:0 !important; padding:0 !important; } .receipt-sheet { border:0 !important; border-radius:0 !important; } }</style>
+{% endblock %}

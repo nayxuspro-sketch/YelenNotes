@@ -332,6 +332,10 @@ def create_app(
                 paths, force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False))
             ),
             "runtime_license": getattr(g, "runtime_license_evaluation", None),
+            "has_network_license": bool(
+                getattr(getattr(g, "runtime_license_evaluation", None), "allowed", False)
+                and getattr(getattr(g, "runtime_license_evaluation", None), "license_type", None) == "MULTIPOSTE"
+            ),
             "ROLE_ADMIN": ROLE_ADMIN,
             "ROLE_DIRECTEUR": ROLE_DIRECTEUR,
             "ROLE_ENSEIGNANT": ROLE_ENSEIGNANT,

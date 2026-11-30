@@ -205,7 +205,7 @@
                 {% endif %}
 
                 <!-- 7. Comptabilité -->
-                {% if can_perm('accounting.view') %}
+                {% if has_network_license and can_perm('accounting.view') %}
                 <div class="yn-nav-category">Finances</div>
                 <div class="yn-nav-item">
                     <a href="{{ url_for('operations.accounting_manage') }}" class="yn-nav-link {% if ep == 'operations.accounting_manage' %}active{% endif %}" title="Comptabilité">

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
@@ -19,6 +19,7 @@ from yelen_notes.models import (
     EvaluationPeriod,
     Role,
     SchoolYear,
+    StudentPayment,
     Subject,
     User,
     UserRole,
@@ -230,11 +231,17 @@ def index():
                     }
                 )
 
-    # Situation financière synthétique — strictement réservée aux détenteurs de `accounting.view`
+    # Situation financière synthétique — permission comptable ET licence réseau valides.
     financial_summary = None
-    if has_permission(current_user, "accounting.view"):
+    license_eval = getattr(g, "runtime_license_evaluation", None)
+    has_network_license = bool(license_eval and license_eval.allowed and license_eval.license_type == "MULTIPOSTE")
+    if has_network_license and has_permission(current_user, "accounting.view"):
         entries = AccountingEntry.query.filter_by(establishment_id=cur_est_id).all()
-        recettes = sum((e.amount for e in entries if e.entry_type != "DEPENSE"), Decimal("0.00"))
+        student_payments = StudentPayment.query.filter_by(establishment_id=cur_est_id).all()
+        recettes = (
+            sum((e.amount for e in entries if e.entry_type != "DEPENSE"), Decimal("0.00"))
+            + sum((payment.amount for payment in student_payments), Decimal("0.00"))
+        )
         depenses = sum((e.amount for e in entries if e.entry_type == "DEPENSE"), Decimal("0.00"))
         pending_entries = sum(1 for e in entries if not e.is_validated)
         financial_summary = {
@@ -242,7 +249,7 @@ def index():
             "depenses": depenses,
             "solde": recettes - depenses,
             "pending_count": pending_entries,
-            "entries_count": len(entries),
+            "entries_count": len(entries) + len(student_payments),
         }
 
     # Dernières activités pertinentes selon les permissions RBAC

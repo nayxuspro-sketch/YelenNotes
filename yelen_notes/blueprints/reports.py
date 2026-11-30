@@ -44,6 +44,7 @@ from yelen_notes.security import (
     user_can_access_establishment,
     user_can_view_class,
 )
+from yelen_notes.services.finance_service import is_financially_blocked
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
     compute_end_of_year_proposition_report,
@@ -402,6 +403,8 @@ def bulletin_audio():
     academic_class = db.get_or_404(AcademicClass, class_id)
     if not user_can_view_class(current_user, academic_class.id):
         abort(403)
+    if is_financially_blocked(enrollment_id):
+        abort(403)
 
     period = None
     if scope == "ANNUEL":
@@ -472,6 +475,9 @@ def bulletins_pdf():
         return redirect(
             url_for("reports.bulletins_center", class_id=ac.id, period_id=period_id, scope=scope)
         )
+
+    if selected_ids and any(is_financially_blocked(enrollment_id) for enrollment_id in selected_ids):
+        abort(403)
 
     settings = EstablishmentSettings.get_singleton()
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]

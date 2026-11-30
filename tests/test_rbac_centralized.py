@@ -215,7 +215,7 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
 
 
 def test_mandatory_security_scenarios_accountant_teacher_parent_and_anti_self_escalation(
-    app, configured_school
+    app, configured_school, network_license
 ):
     """§12 scénarios 1, 2, 3, 4, 7, 8 + isolation Parent/Tuteur et cumul multi-rôles + surcharges ALLOW/DENY."""
     with app.app_context():

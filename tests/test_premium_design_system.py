@@ -85,7 +85,7 @@ def test_design_system_offline_inter_fonts_zero_emojis_and_theme_tokens(client):
         assert match is None, f"Emoji interdit trouvé dans {tpl}: {match.group(0)!r}"
 
 
-def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, configured_school):
+def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, configured_school, network_license):
     """§4, §5, §6, §9, §14 : App Shell 3 zones, KPI/menus filtrés par RBAC et feuilles A4 blanches."""
     with app.app_context():
         ensure_rbac_initialized()

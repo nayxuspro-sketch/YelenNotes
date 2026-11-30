@@ -12,6 +12,7 @@ from flask import (
     abort,
     current_app,
     flash,
+    g,
     redirect,
     render_template,
     request,
@@ -19,6 +20,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
@@ -28,10 +30,14 @@ from yelen_notes.models import (
     ClassEnrollment,
     EstablishmentSettings,
     EvaluationPeriod,
+    FeeSchedule,
+    FinanceCategory,
+    StudentPayment,
     FamilySmsGatewayConfig,
     FamilySmsOutbox,
     FamilySmsPreference,
     ParentStudentLink,
+    SchoolYear,
     StudentAbsenceRecord,
     User,
     utcnow_naive,
@@ -49,6 +55,15 @@ from yelen_notes.security import (
     user_can_access_establishment,
     user_can_view_class,
     user_can_view_enrollment,
+)
+from yelen_notes.services.finance_service import (
+    FinanceValidationError,
+    applicable_fee_schedules,
+    ensure_default_finance_categories,
+    is_financially_blocked,
+    record_student_payment,
+    remaining_for_schedule,
+    total_paid_for_schedule,
 )
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
@@ -87,6 +102,12 @@ from yelen_notes.services.smsgate_local_service import (
 )
 
 operations_bp = Blueprint("operations", __name__)
+
+
+def _require_network_finance_license() -> None:
+    evaluation = getattr(g, "runtime_license_evaluation", None)
+    if not evaluation or not evaluation.allowed or evaluation.license_type != "MULTIPOSTE":
+        abort(403)
 
 
 def _load_smsgate_endpoint(establishment_id: int) -> SmsGateEndpoint:
@@ -151,6 +172,7 @@ def parent_portal():
                 "periods": periods,
                 "period_summaries": period_summaries,
                 "annual_row": ann_row,
+                "financially_blocked": is_financially_blocked(enr.id),
                 "absences": absences,
             }
         )
@@ -225,6 +247,8 @@ def parent_child_bulletin_pdf(enrollment_id: int):
         )
         abort(403)
 
+    if is_financially_blocked(enrollment.id):
+        abort(403)
     ac = enrollment.academic_class
     settings = EstablishmentSettings.get_singleton()
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
@@ -679,7 +703,8 @@ def absences_manage():
 @operations_bp.route("/comptabilite", methods=["GET", "POST"])
 @permission_required("accounting.view", module="accounting")
 def accounting_manage():
-    """Module Comptabilité isolé par établissement (sans exposition des notes/bulletins au comptable, §7.C)."""
+    """Module Comptabilité isolé par établissement et réservé à la licence réseau."""
+    _require_network_finance_license()
     est_id = get_current_establishment_id(current_user)
     if not user_can_access_establishment(current_user, est_id):
         abort(403)
@@ -694,7 +719,13 @@ def accounting_manage():
         if action == "create":
             if not can_create:
                 abort(403)
-            entry_type = (request.form.get("entry_type") or "PAIEMENT").strip().upper()[:30]
+            entry_type = (request.form.get("entry_type") or "RECETTE").strip().upper()[:30]
+            if entry_type == "PAIEMENT":
+                flash("Les paiements d'élèves doivent passer par « Enregistrer un paiement élève » afin d'être associés à une rubrique et de générer un reçu.", "warning")
+                return redirect(url_for("operations.student_payment_record"))
+            if entry_type not in {"RECETTE", "DEPENSE"}:
+                flash("Type d'écriture invalide.", "danger")
+                return redirect(url_for("operations.accounting_manage"))
             ref = (request.form.get("reference") or "").strip()[:60]
             label = (request.form.get("label") or "").strip()[:200]
             try:
@@ -776,12 +807,27 @@ def accounting_manage():
         .limit(200)
         .all()
     )
-    total_recettes = sum((e.amount for e in entries if e.entry_type != "DEPENSE"), Decimal("0.00"))
-    total_depenses = sum((e.amount for e in entries if e.entry_type == "DEPENSE"), Decimal("0.00"))
+    student_payments = StudentPayment.query.filter_by(establishment_id=est_id).order_by(
+        StudentPayment.payment_date.desc(), StudentPayment.id.desc()
+    ).limit(100).all()
+    total_student_payments = Decimal(str(
+        db.session.query(db.func.coalesce(db.func.sum(StudentPayment.amount), 0))
+        .filter_by(establishment_id=est_id).scalar() or 0
+    ))
+    total_recettes = Decimal(str(
+        db.session.query(db.func.coalesce(db.func.sum(AccountingEntry.amount), 0))
+        .filter(AccountingEntry.establishment_id == est_id, AccountingEntry.entry_type != "DEPENSE")
+        .scalar() or 0
+    )) + total_student_payments
+    total_depenses = Decimal(str(
+        db.session.query(db.func.coalesce(db.func.sum(AccountingEntry.amount), 0))
+        .filter_by(establishment_id=est_id, entry_type="DEPENSE").scalar() or 0
+    ))
 
     return render_template(
         "operations/accounting.html",
         entries=entries,
+        student_payments=student_payments,
         total_recettes=total_recettes,
         total_depenses=total_depenses,
         solde=(total_recettes - total_depenses),
@@ -796,6 +842,7 @@ def accounting_manage():
 @operations_bp.route("/comptabilite/exporter")
 @permission_required("accounting.export", module="accounting")
 def accounting_export_csv():
+    _require_network_finance_license()
     est_id = get_current_establishment_id(current_user)
     if not user_can_access_establishment(current_user, est_id):
         abort(403)
@@ -818,6 +865,18 @@ def accounting_export_csv():
                 "VALIDE" if e.is_validated else "BROUILLON",
             ]
         )
+    student_payments = StudentPayment.query.filter_by(establishment_id=est_id).all()
+    for payment in student_payments:
+        writer.writerow(
+            [
+                payment.payment_date.isoformat(),
+                "PAIEMENT_ÉLÈVE",
+                payment.receipt_number,
+                f"{payment.enrollment.student.full_name} — {payment.fee_category_name_snapshot} / {payment.fee_name_snapshot}",
+                str(payment.amount),
+                "VALIDE",
+            ]
+        )
     record_audit_log(
         "ACCOUNTING_EXPORT",
         f"Export CSV des écritures comptables ({len(entries)} lignes)",
@@ -830,4 +889,254 @@ def accounting_export_csv():
         mimetype="text/csv; charset=utf-8",
         as_attachment=True,
         download_name="etat_comptable_yelen_notes.csv",
+    )
+
+
+@operations_bp.route("/comptabilite/rubriques", methods=["GET", "POST"])
+@permission_required("accounting.view", module="accounting")
+def finance_schedules_manage():
+    """Configure les catégories et les montants dus par niveau pour l'année active."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+    selected_year = get_selected_school_year()
+    if selected_year is None or (selected_year.establishment_id or 1) != est_id:
+        selected_year = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).first()
+    if selected_year is None:
+        flash("Créez d'abord une année scolaire pour configurer les rubriques.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+    categories = ensure_default_finance_categories(est_id)
+    can_create = has_permission(current_user, "accounting.create")
+    can_update = has_permission(current_user, "accounting.update")
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+        if action in {"add_category", "add_schedule"} and not can_create:
+            abort(403)
+        if action in {"update_category", "toggle_category", "update_schedule", "toggle_schedule"} and not can_update:
+            abort(403)
+        try:
+            if action == "add_category":
+                name = " ".join((request.form.get("name") or "").split())[:100]
+                if not name:
+                    raise FinanceValidationError("Le nom de la catégorie est obligatoire.")
+                if FinanceCategory.query.filter_by(establishment_id=est_id, name=name).first():
+                    raise FinanceValidationError("Cette catégorie existe déjà.")
+                is_schooling = request.form.get("is_schooling") == "1"
+                if is_schooling:
+                    FinanceCategory.query.filter_by(establishment_id=est_id, is_schooling=True).update({"is_schooling": False})
+                db.session.add(FinanceCategory(establishment_id=est_id, name=name, is_schooling=is_schooling))
+                db.session.commit()
+                flash("Catégorie de frais ajoutée.", "success")
+            elif action in {"update_category", "toggle_category"}:
+                category = FinanceCategory.query.filter_by(id=request.form.get("category_id", type=int), establishment_id=est_id).first()
+                if category is None:
+                    raise FinanceValidationError("Catégorie introuvable.")
+                if action == "toggle_category":
+                    category.is_active = not category.is_active
+                    db.session.commit()
+                    flash("Catégorie mise à jour.", "success")
+                else:
+                    name = " ".join((request.form.get("name") or "").split())[:100]
+                    if not name:
+                        raise FinanceValidationError("Le nom de la catégorie est obligatoire.")
+                    duplicate = FinanceCategory.query.filter(
+                        FinanceCategory.establishment_id == est_id,
+                        db.func.lower(FinanceCategory.name) == name.lower(),
+                        FinanceCategory.id != category.id,
+                    ).first()
+                    if duplicate:
+                        raise FinanceValidationError("Cette catégorie existe déjà.")
+                    category.name = name
+                    category.is_schooling = request.form.get("is_schooling") == "1"
+                    if category.is_schooling:
+                        FinanceCategory.query.filter(
+                            FinanceCategory.establishment_id == est_id,
+                            FinanceCategory.id != category.id,
+                        ).update({"is_schooling": False})
+                    db.session.commit()
+                    flash("Catégorie modifiée.", "success")
+            elif action == "add_schedule":
+                category = FinanceCategory.query.filter_by(
+                    id=request.form.get("category_id", type=int), establishment_id=est_id, is_active=True
+                ).first()
+                if category is None:
+                    raise FinanceValidationError("Choisissez une catégorie active.")
+                name = " ".join((request.form.get("schedule_name") or "").split())[:120]
+                level = (request.form.get("academic_level") or "").strip()[:80] or None
+                try:
+                    amount = Decimal((request.form.get("amount_due") or "0").replace(",", ".")).quantize(Decimal("0.01"))
+                    due_date = datetime.strptime(request.form.get("due_date"), "%Y-%m-%d").date() if request.form.get("due_date") else None
+                except (InvalidOperation, ValueError):
+                    raise FinanceValidationError("Montant ou date d'échéance invalide.") from None
+                if not name or amount <= 0:
+                    raise FinanceValidationError("Le nom et un montant positif sont obligatoires.")
+                if (selected_year.establishment_id or 1) != est_id:
+                    raise FinanceValidationError("L'année scolaire sélectionnée ne correspond pas à l'établissement actif.")
+                db.session.add(FeeSchedule(
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
+                    category_id=category.id,
+                    name=name,
+                    academic_level=level,
+                    amount_due=amount,
+                    due_date=due_date,
+                ))
+                db.session.commit()
+                flash("Rubrique de frais ajoutée pour l'année scolaire.", "success")
+            elif action in {"update_schedule", "toggle_schedule"}:
+                schedule = FeeSchedule.query.filter_by(
+                    id=request.form.get("schedule_id", type=int),
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
+                ).first()
+                if schedule is None:
+                    raise FinanceValidationError("Rubrique introuvable.")
+                if action == "toggle_schedule":
+                    schedule.is_active = not schedule.is_active
+                    db.session.commit()
+                    flash("Rubrique activée/désactivée.", "success")
+                else:
+                    name = " ".join((request.form.get("schedule_name") or "").split())[:120]
+                    level = (request.form.get("academic_level") or "").strip()[:80] or None
+                    try:
+                        amount = Decimal((request.form.get("amount_due") or "0").replace(",", ".")).quantize(Decimal("0.01"))
+                        due_date = datetime.strptime(request.form.get("due_date"), "%Y-%m-%d").date() if request.form.get("due_date") else None
+                    except (InvalidOperation, ValueError):
+                        raise FinanceValidationError("Montant ou date d'échéance invalide.") from None
+                    if not name or amount <= 0:
+                        raise FinanceValidationError("Le nom et un montant positif sont obligatoires.")
+                    if StudentPayment.query.filter_by(fee_schedule_id=schedule.id).first():
+                        raise FinanceValidationError("Une rubrique déjà payée ne peut pas être modifiée afin de préserver les reçus et soldes; désactivez-la puis créez une nouvelle rubrique.")
+                    schedule.name, schedule.academic_level, schedule.amount_due, schedule.due_date = name, level, amount, due_date
+                    db.session.commit()
+                    flash("Rubrique modifiée.", "success")
+            else:
+                raise FinanceValidationError("Action financière inconnue.")
+        except (FinanceValidationError, IntegrityError) as exc:
+            db.session.rollback()
+            flash(str(exc) if isinstance(exc, FinanceValidationError) else "Cette valeur existe déjà.", "danger")
+        return redirect(url_for("operations.finance_schedules_manage"))
+
+    categories = FinanceCategory.query.filter_by(establishment_id=est_id).order_by(FinanceCategory.name).all()
+    schedules = FeeSchedule.query.filter_by(establishment_id=est_id, school_year_id=selected_year.id).order_by(FeeSchedule.category_id, FeeSchedule.name).all()
+    levels = [value for (value,) in db.session.query(AcademicClass.level_label).filter(
+        AcademicClass.school_year_id == selected_year.id,
+        AcademicClass.establishment_id == est_id,
+        AcademicClass.is_active.is_(True),
+        AcademicClass.level_label.isnot(None),
+    ).distinct().order_by(AcademicClass.level_label).all()]
+    return render_template(
+        "operations/finance_schedules.html",
+        selected_year=selected_year,
+        categories=categories,
+        schedules=schedules,
+        levels=levels,
+        can_create=can_create,
+        can_update=can_update,
+    )
+
+
+@operations_bp.route("/comptabilite/paiement", methods=["GET", "POST"])
+@permission_required("accounting.view", module="accounting")
+def student_payment_record():
+    """Enregistre un versement par élève, recalcule le solde et mène au reçu imprimable."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+    if not has_permission(current_user, "accounting.create"):
+        abort(403)
+    selected_year = get_selected_school_year()
+    if selected_year is None or (selected_year.establishment_id or 1) != est_id:
+        selected_year = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).first()
+    if selected_year is None:
+        flash("Aucune année scolaire n'est configurée.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+
+    enrollments = (
+        ClassEnrollment.query.join(AcademicClass)
+        .filter(
+            AcademicClass.school_year_id == selected_year.id,
+            AcademicClass.establishment_id == est_id,
+            ClassEnrollment.is_active.is_(True),
+        )
+        .order_by(AcademicClass.name, ClassEnrollment.roll_number)
+        .all()
+    )
+    enrollment_id = request.args.get("enrollment_id", type=int) or request.form.get("enrollment_id", type=int)
+    selected_enrollment = next((item for item in enrollments if item.id == enrollment_id), None)
+    schedules = applicable_fee_schedules(selected_enrollment) if selected_enrollment else []
+    schedule_id = request.args.get("schedule_id", type=int) or request.form.get("fee_schedule_id", type=int)
+    selected_schedule = next((item for item in schedules if item.id == schedule_id), None)
+
+    if request.method == "POST":
+        if selected_enrollment is None or selected_schedule is None:
+            abort(400)
+        try:
+            amount = Decimal((request.form.get("amount") or "0").replace(",", "."))
+            payment_date = datetime.strptime(request.form.get("payment_date") or "", "%Y-%m-%d").date()
+            due_date = datetime.strptime(request.form.get("due_date") or "", "%Y-%m-%d").date() if request.form.get("due_date") else None
+            payment = record_student_payment(
+                enrollment=selected_enrollment,
+                schedule=selected_schedule,
+                amount=amount,
+                payment_date=payment_date,
+                due_date=due_date,
+                notes=request.form.get("notes"),
+                recorded_by_id=current_user.id,
+            )
+            record_audit_log(
+                "STUDENT_PAYMENT_CREATE",
+                f"Paiement {payment.receipt_number} de {amount:.2f} FCFA pour {selected_enrollment.student.full_name} ({selected_schedule.name})",
+                module="accounting",
+                establishment_id=est_id,
+                target_type="StudentPayment",
+                target_id=payment.id,
+                commit=True,
+            )
+            return redirect(url_for("operations.student_payment_receipt", payment_id=payment.id))
+        except (FinanceValidationError, InvalidOperation, ValueError) as exc:
+            db.session.rollback()
+            flash(str(exc) or "Données de paiement invalides.", "danger")
+            return redirect(url_for("operations.student_payment_record", enrollment_id=enrollment_id, schedule_id=schedule_id))
+
+    balances = [
+        {
+            "schedule": item,
+            "paid": total_paid_for_schedule(selected_enrollment.id, item.id),
+            "remaining": remaining_for_schedule(selected_enrollment.id, item),
+        }
+        for item in schedules
+    ] if selected_enrollment else []
+    paid = total_paid_for_schedule(selected_enrollment.id, selected_schedule.id) if selected_enrollment and selected_schedule else Decimal("0.00")
+    remaining = remaining_for_schedule(selected_enrollment.id, selected_schedule) if selected_enrollment and selected_schedule else None
+    return render_template(
+        "operations/student_payment.html",
+        selected_year=selected_year,
+        enrollments=enrollments,
+        selected_enrollment=selected_enrollment,
+        schedules=schedules,
+        selected_schedule=selected_schedule,
+        balances=balances,
+        paid=paid,
+        remaining=remaining,
+        today_iso=date.today().isoformat(),
+    )
+
+
+@operations_bp.route("/comptabilite/recu/<int:payment_id>")
+@permission_required("accounting.view", module="accounting")
+def student_payment_receipt(payment_id: int):
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    payment = db.get_or_404(StudentPayment, payment_id)
+    if payment.establishment_id != est_id or not user_can_access_establishment(current_user, est_id):
+        abort(403)
+    return render_template(
+        "operations/student_payment_receipt.html",
+        payment=payment,
+        remaining_after=remaining_for_schedule(payment.enrollment_id, payment.fee_schedule),
+        settings=EstablishmentSettings.get_singleton(),
     )

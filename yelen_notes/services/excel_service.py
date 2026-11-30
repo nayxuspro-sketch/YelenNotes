@@ -245,7 +245,11 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
     return result
 
 
-def export_students_to_excel(academic_class: AcademicClass, include_inactive: bool = True) -> bytes:
+def export_students_to_excel(
+    academic_class: AcademicClass,
+    include_inactive: bool = True,
+    exclude_enrollment_ids: set[int] | None = None,
+) -> bytes:
     """Exporte la liste des élèves d'une classe au format .xlsx (§7.1 CdC)."""
     wb = Workbook()
     ws = wb.active
@@ -285,6 +289,8 @@ def export_students_to_excel(academic_class: AcademicClass, include_inactive: bo
     query = ClassEnrollment.query.join(Student).filter(ClassEnrollment.class_id == academic_class.id)
     if not include_inactive:
         query = query.filter(ClassEnrollment.is_active.is_(True))
+    if exclude_enrollment_ids:
+        query = query.filter(ClassEnrollment.id.notin_(exclude_enrollment_ids))
     enrollments = query.order_by(ClassEnrollment.roll_number, Student.last_name).all()
 
     for enr in enrollments:

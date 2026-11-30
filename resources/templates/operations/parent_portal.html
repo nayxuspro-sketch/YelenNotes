@@ -29,7 +29,7 @@
                     Classe : <strong>{{ ac.name }}</strong> ({{ ac.school_year.label }}) · Titulaire : {{ ac.titulaire_name }}
                 </span>
             </div>
-            {% if can_print_bulletin and card.periods %}
+            {% if can_print_bulletin and card.periods and not card.financially_blocked %}
             <div class="d-flex flex-wrap gap-1">
                 {% for p in card.periods %}
                 <a href="{{ url_for('operations.parent_child_bulletin_pdf', enrollment_id=enr.id, period_id=p.id) }}"

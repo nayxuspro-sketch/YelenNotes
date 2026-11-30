@@ -29,7 +29,7 @@
     <div class="card-header">Valeurs disponibles</div>
     <div class="table-responsive">
         <table class="table align-middle mb-0">
-            <thead><tr><th>Statut</th><th>État</th><th class="text-end">Actions</th></tr></thead>
+            <thead><tr><th>Statut</th><th>Scolarité obligatoire</th><th>État</th><th class="text-end">Actions</th></tr></thead>
             <tbody>
             {% for student_status in student_statuses %}
             <tr>
@@ -41,6 +41,12 @@
                         <input type="hidden" name="status_id" value="{{ student_status.id }}">
                         <input class="form-control form-control-sm" name="label" value="{{ student_status.label }}" maxlength="60" required>
                     </form>
+                </td>
+                <td>
+                    <label class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" name="is_schooling_mandatory" value="1" form="rename-status-{{ student_status.id }}" {% if student_status.is_schooling_mandatory %}checked{% endif %}>
+                        <span class="form-check-label small">Bloquer sans versement de scolarité</span>
+                    </label>
                 </td>
                 <td>{% if student_status.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
                 <td class="text-end text-nowrap">
@@ -56,10 +62,10 @@
                     </form>
                 </td>
             </tr>
-            {% else %}<tr><td colspan="3" class="text-center text-muted py-4">Aucun statut défini.</td></tr>{% endfor %}
+            {% else %}<tr><td colspan="4" class="text-center text-muted py-4">Aucun statut défini.</td></tr>{% endfor %}
             </tbody>
         </table>
     </div>
-    <div class="card-footer small text-muted">Un statut désactivé reste affiché pour les élèves qui le possèdent déjà, mais ne peut plus être attribué. Les statuts sont propres à l'établissement.</div>
+    <div class="card-footer small text-muted">Un statut désactivé reste affiché pour les élèves qui le possèdent déjà, mais ne peut plus être attribué. « Scolarité obligatoire » empêche la saisie des notes et l'inclusion dans les documents tant qu'aucun versement de la catégorie Scolarité n'est enregistré pour l'année scolaire de l'inscription.</div>
 </div>
 {% endblock %}

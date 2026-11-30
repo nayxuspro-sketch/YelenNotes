@@ -1,0 +1,171 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import (
+    AcademicClass,
+    EnrollmentStudentStatus,
+    EvaluationPeriod,
+    FeeSchedule,
+    FinanceCategory,
+    StudentPayment,
+    StudentStatus,
+)
+from yelen_notes.services.finance_service import (
+    FinanceValidationError,
+    financially_blocked_enrollment_ids,
+    remaining_for_schedule,
+    record_student_payment,
+)
+from yelen_notes.services.calculation_service import compute_period_class_results
+from yelen_notes.services.student_service import create_and_enroll_student
+
+
+def _login_admin(client):
+    page = client.get("/connexion", follow_redirects=True)
+    token = extract_csrf_token(page.data)
+    return client.post(
+        "/connexion",
+        data={"username": "admin", "password": "AdminPass2026!", "csrf_token": token},
+        follow_redirects=True,
+    )
+
+
+def _enrollment(configured_school):
+    return create_and_enroll_student(
+        academic_class=db.session.get(AcademicClass, configured_school["cm2_id"]),
+        last_name="SAWADOGO",
+        first_names="Mariam",
+        sex="F",
+        birth_date=date(2016, 3, 12),
+    )
+
+
+def test_schooling_payment_unlocks_mandatory_student_and_balances_are_automatic(app, configured_school):
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        status = StudentStatus(establishment_id=1, label="PDI obligatoire", display_order=1, is_schooling_mandatory=True)
+        category = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        db.session.add_all([status, category])
+        db.session.flush()
+        db.session.add(EnrollmentStudentStatus(enrollment_id=enrollment.id, status_id=status.id))
+        schedule = FeeSchedule(
+            establishment_id=1,
+            school_year_id=enrollment.academic_class.school_year_id,
+            category_id=category.id,
+            name="Tranche 1",
+            academic_level="CM2",
+            amount_due=Decimal("10000.00"),
+            due_date=date(2027, 1, 31),
+        )
+        db.session.add(schedule)
+        db.session.commit()
+
+        assert financially_blocked_enrollment_ids([enrollment.id]) == {enrollment.id}
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        assert enrollment.id not in compute_period_class_results(enrollment.academic_class, period).all_rows_by_enrollment
+        with pytest.raises(FinanceValidationError, match="échéance"):
+            record_student_payment(
+                enrollment=enrollment,
+                schedule=schedule,
+                amount=Decimal("2500"),
+                payment_date=date(2026, 11, 25),
+                due_date=None,
+            )
+
+        payment = record_student_payment(
+            enrollment=enrollment,
+            schedule=schedule,
+            amount=Decimal("2500"),
+            payment_date=date(2026, 11, 25),
+            due_date=date(2026, 12, 25),
+        )
+        db.session.commit()
+        assert payment.receipt_number.startswith("REC-2026-")
+        assert remaining_for_schedule(enrollment.id, schedule) == Decimal("7500.00")
+        assert financially_blocked_enrollment_ids([enrollment.id]) == set()
+        assert enrollment.id in compute_period_class_results(enrollment.academic_class, period).all_rows_by_enrollment
+
+        with pytest.raises(FinanceValidationError, match="dépasse"):
+            record_student_payment(
+                enrollment=enrollment,
+                schedule=schedule,
+                amount=Decimal("8000"),
+                payment_date=date(2026, 12, 1),
+                due_date=None,
+            )
+
+        final_payment = record_student_payment(
+            enrollment=enrollment,
+            schedule=schedule,
+            amount=Decimal("7500"),
+            payment_date=date(2026, 12, 1),
+            due_date=None,
+        )
+        db.session.commit()
+        assert final_payment.due_date is None
+        assert remaining_for_schedule(enrollment.id, schedule) == Decimal("0.00")
+        assert db.session.query(StudentPayment).filter_by(enrollment_id=enrollment.id).count() == 2
+
+
+def test_finance_views_and_printable_receipt_render_for_network_license(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        category = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        db.session.add(category)
+        db.session.flush()
+        schedule = FeeSchedule(
+            establishment_id=1,
+            school_year_id=enrollment.academic_class.school_year_id,
+            category_id=category.id,
+            name="Tranche",
+            academic_level=None,
+            amount_due=Decimal("5000.00"),
+        )
+        db.session.add(schedule)
+        db.session.commit()
+        enrollment_id, schedule_id = enrollment.id, schedule.id
+
+    catalog = client.get("/comptabilite/rubriques")
+    assert catalog.status_code == 200
+    assert "Rubriques et catégories de frais" in catalog.get_data(as_text=True)
+    payment_page = client.get("/comptabilite/paiement")
+    assert payment_page.status_code == 200
+    assert "Enregistrer un paiement élève" in payment_page.get_data(as_text=True)
+
+    pay_page = client.get(f"/comptabilite/paiement?enrollment_id={enrollment_id}&schedule_id={schedule_id}")
+    assert pay_page.status_code == 200
+    payment_html = pay_page.get_data(as_text=True)
+    assert "Montant dû" in payment_html and "Solde à payer" in payment_html
+    token = extract_csrf_token(pay_page.data)
+    response = client.post(
+        "/comptabilite/paiement",
+        data={
+            "csrf_token": token,
+            "enrollment_id": enrollment_id,
+            "fee_schedule_id": schedule_id,
+            "amount": "5000",
+            "payment_date": "2026-11-25",
+            "due_date": "",
+        },
+    )
+    assert response.status_code == 302
+    receipt = client.get(response.headers["Location"])
+    assert receipt.status_code == 200
+    assert "REÇU DE PAIEMENT" in receipt.get_data(as_text=True)
+    assert "REC-2026-" in receipt.get_data(as_text=True)
+
+
+def test_finance_module_is_hidden_and_denied_without_network_license(app, client, configured_school):
+    assert _login_admin(client).status_code == 200
+    dashboard = client.get("/").get_data(as_text=True)
+    assert "Comptabilité scolaire" not in dashboard
+    assert client.get("/comptabilite").status_code == 403
+    assert client.get("/comptabilite/rubriques").status_code == 403

@@ -1,0 +1,164 @@
+"""Services de rubriques, paiements élèves, reçus et contrôle d'accès financier."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
+from sqlalchemy import func, or_
+
+from yelen_notes.extensions import db
+from yelen_notes.models import (
+    AcademicClass,
+    ClassEnrollment,
+    EnrollmentStudentStatus,
+    FeeSchedule,
+    FinanceCategory,
+    StudentPayment,
+    StudentStatus,
+)
+
+DEFAULT_FINANCE_CATEGORIES = (("Scolarité", True), ("Cotisation APE", False), ("Frais annexes", False))
+
+
+class FinanceValidationError(ValueError):
+    """Erreur de validation pour une rubrique ou un paiement."""
+
+
+def ensure_default_finance_categories(establishment_id: int) -> list[FinanceCategory]:
+    """Initialise le catalogue minimal lors du premier accès au module financier."""
+    categories = FinanceCategory.query.filter_by(establishment_id=establishment_id).order_by(FinanceCategory.id).all()
+    if not categories:
+        db.session.add_all(
+            FinanceCategory(establishment_id=establishment_id, name=name, is_schooling=is_schooling)
+            for name, is_schooling in DEFAULT_FINANCE_CATEGORIES
+        )
+        db.session.commit()
+        categories = FinanceCategory.query.filter_by(establishment_id=establishment_id).order_by(FinanceCategory.id).all()
+    return categories
+
+
+def total_paid_for_schedule(enrollment_id: int, fee_schedule_id: int) -> Decimal:
+    value = (
+        db.session.query(func.coalesce(func.sum(StudentPayment.amount), 0))
+        .filter_by(enrollment_id=enrollment_id, fee_schedule_id=fee_schedule_id)
+        .scalar()
+    )
+    return Decimal(str(value or 0))
+
+
+def remaining_for_schedule(enrollment_id: int, schedule: FeeSchedule) -> Decimal:
+    return max(Decimal("0.00"), Decimal(str(schedule.amount_due)) - total_paid_for_schedule(enrollment_id, schedule.id))
+
+
+def applicable_fee_schedules(enrollment: ClassEnrollment) -> list[FeeSchedule]:
+    """Renvoie les rubriques actives de l'année et du niveau de l'inscription."""
+    level = (enrollment.academic_class.level_label or "").strip()
+    return (
+        FeeSchedule.query.join(FinanceCategory)
+        .filter(
+            FeeSchedule.establishment_id == (enrollment.academic_class.establishment_id or enrollment.academic_class.school_year.establishment_id or 1),
+            FeeSchedule.school_year_id == enrollment.academic_class.school_year_id,
+            FeeSchedule.is_active.is_(True),
+            FinanceCategory.is_active.is_(True),
+            or_(FeeSchedule.academic_level.is_(None), FeeSchedule.academic_level == level),
+        )
+        .order_by(FinanceCategory.name, FeeSchedule.name, FeeSchedule.id)
+        .all()
+    )
+
+
+def record_student_payment(
+    *,
+    enrollment: ClassEnrollment,
+    schedule: FeeSchedule,
+    amount: Decimal,
+    payment_date: date,
+    due_date: date | None,
+    notes: str | None = None,
+    recorded_by_id: int | None = None,
+) -> StudentPayment:
+    """Valide un versement partiel ou complet et crée son reçu numéroté."""
+    establishment_id = enrollment.academic_class.establishment_id or enrollment.academic_class.school_year.establishment_id or 1
+    if schedule.establishment_id != establishment_id or schedule.school_year_id != enrollment.academic_class.school_year_id:
+        raise FinanceValidationError("Cette rubrique n'appartient pas à l'année et à l'établissement de l'élève.")
+    if not schedule.is_active or not schedule.category.is_active:
+        raise FinanceValidationError("Cette rubrique est désactivée.")
+    level = (enrollment.academic_class.level_label or "").strip()
+    if schedule.academic_level and schedule.academic_level != level:
+        raise FinanceValidationError("Cette rubrique ne s'applique pas au niveau de l'élève.")
+    try:
+        paid_amount = Decimal(str(amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        raise FinanceValidationError("Montant versé invalide.") from None
+    remaining = remaining_for_schedule(enrollment.id, schedule)
+    if paid_amount <= 0:
+        raise FinanceValidationError("Le montant versé doit être supérieur à zéro.")
+    if paid_amount > remaining:
+        raise FinanceValidationError(f"Le montant dépasse le solde dû ({remaining:.2f} FCFA).")
+    if paid_amount < remaining and due_date is None:
+        raise FinanceValidationError("Une date d'échéance est obligatoire lorsqu'un paiement est partiel.")
+    if payment_date is None:
+        raise FinanceValidationError("La date du paiement est obligatoire.")
+
+    payment = StudentPayment(
+        establishment_id=establishment_id,
+        enrollment_id=enrollment.id,
+        fee_schedule_id=schedule.id,
+        amount=paid_amount,
+        payment_date=payment_date,
+        receipt_number="EN ATTENTE",
+        fee_category_name_snapshot=schedule.category.name,
+        fee_name_snapshot=schedule.name,
+        amount_due_snapshot=schedule.amount_due,
+        due_date=due_date if paid_amount < remaining else None,
+        notes=(notes or "").strip()[:255] or None,
+        recorded_by_id=recorded_by_id,
+    )
+    db.session.add(payment)
+    db.session.flush()
+    payment.receipt_number = f"REC-{payment.payment_date:%Y}-{payment.id:07d}"
+    db.session.flush()
+    return payment
+
+
+def financially_blocked_enrollment_ids(enrollment_ids: list[int] | set[int]) -> set[int]:
+    """Élèves sous statut obligatoire sans aucun paiement de scolarité dans l'année de l'inscription."""
+    ids = {int(value) for value in enrollment_ids}
+    if not ids:
+        return set()
+    mandatory_ids = {
+        row[0]
+        for row in (
+            db.session.query(EnrollmentStudentStatus.enrollment_id)
+            .join(StudentStatus, StudentStatus.id == EnrollmentStudentStatus.status_id)
+            .filter(
+                EnrollmentStudentStatus.enrollment_id.in_(ids),
+                StudentStatus.is_schooling_mandatory.is_(True),
+            )
+            .distinct()
+            .all()
+        )
+    }
+    if not mandatory_ids:
+        return set()
+    paid_rows = (
+        db.session.query(StudentPayment.enrollment_id, func.sum(StudentPayment.amount))
+        .join(FeeSchedule, FeeSchedule.id == StudentPayment.fee_schedule_id)
+        .join(FinanceCategory, FinanceCategory.id == FeeSchedule.category_id)
+        .join(ClassEnrollment, ClassEnrollment.id == StudentPayment.enrollment_id)
+        .join(AcademicClass, AcademicClass.id == ClassEnrollment.class_id)
+        .filter(
+            StudentPayment.enrollment_id.in_(mandatory_ids),
+            FinanceCategory.is_schooling.is_(True),
+            FeeSchedule.school_year_id == AcademicClass.school_year_id,
+        )
+        .group_by(StudentPayment.enrollment_id)
+        .all()
+    )
+    paid_by_id = {enrollment_id: Decimal(str(total or 0)) for enrollment_id, total in paid_rows}
+    return {enrollment_id for enrollment_id in mandatory_ids if paid_by_id.get(enrollment_id, Decimal("0")) == 0}
+
+
+def is_financially_blocked(enrollment_id: int) -> bool:
+    return enrollment_id in financially_blocked_enrollment_ids([enrollment_id])

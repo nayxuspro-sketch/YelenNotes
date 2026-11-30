@@ -1100,6 +1100,7 @@ class StudentStatus(db.Model):
     label = db.Column(String(60), nullable=False)
     display_order = db.Column(Integer, nullable=False, default=1)
     is_active = db.Column(Boolean, nullable=False, default=True)
+    is_schooling_mandatory = db.Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
@@ -1311,6 +1312,80 @@ class AccountingEntry(db.Model):
     is_validated = db.Column(Boolean, nullable=False, default=False)
     recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+
+class FinanceCategory(db.Model):
+    """Catégorie configurable de frais et paiements d'un établissement."""
+
+    __tablename__ = "finance_categories"
+    __table_args__ = (
+        UniqueConstraint("establishment_id", "name", name="uq_finance_category_name"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(String(100), nullable=False)
+    is_schooling = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    is_active = db.Column(Boolean, nullable=False, default=True, server_default="1")
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    schedules = db.relationship("FeeSchedule", back_populates="category")
+
+
+class FeeSchedule(db.Model):
+    """Rubrique de frais applicable à un niveau ou à tous les niveaux pour une année."""
+
+    __tablename__ = "fee_schedules"
+    __table_args__ = (
+        CheckConstraint("amount_due > 0", name="ck_fee_schedule_amount_positive"),
+        UniqueConstraint("establishment_id", "school_year_id", "category_id", "name", "academic_level", name="uq_fee_schedule_scope_name"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(Integer, ForeignKey("finance_categories.id", ondelete="RESTRICT"), nullable=False, index=True)
+    name = db.Column(String(120), nullable=False)
+    academic_level = db.Column(String(80), nullable=True, index=True)
+    amount_due = db.Column(Numeric(12, 2), nullable=False)
+    due_date = db.Column(Date, nullable=True)
+    is_active = db.Column(Boolean, nullable=False, default=True, server_default="1")
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    category = db.relationship("FinanceCategory", back_populates="schedules")
+    school_year = db.relationship("SchoolYear")
+    payments = db.relationship("StudentPayment", back_populates="fee_schedule")
+
+
+class StudentPayment(db.Model):
+    """Paiement reçu et rattaché à l'élève et à la rubrique pour le suivi du solde."""
+
+    __tablename__ = "student_payments"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_student_payment_amount_positive"),
+        UniqueConstraint("receipt_number", name="uq_student_payment_receipt"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    fee_schedule_id = db.Column(Integer, ForeignKey("fee_schedules.id", ondelete="RESTRICT"), nullable=False, index=True)
+    amount = db.Column(Numeric(12, 2), nullable=False)
+    payment_date = db.Column(Date, nullable=False, index=True)
+    receipt_number = db.Column(String(40), nullable=False)
+    fee_category_name_snapshot = db.Column(String(100), nullable=False)
+    fee_name_snapshot = db.Column(String(120), nullable=False)
+    amount_due_snapshot = db.Column(Numeric(12, 2), nullable=False)
+    due_date = db.Column(Date, nullable=True)
+    notes = db.Column(String(255), nullable=True)
+    recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment")
+    fee_schedule = db.relationship("FeeSchedule", back_populates="payments")
+    recorded_by = db.relationship("User")
 
 
 class BackupRecord(db.Model):

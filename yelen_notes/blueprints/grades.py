@@ -36,6 +36,7 @@ from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
     compute_period_class_results,
 )
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids, is_financially_blocked
 from yelen_notes.services.grade_service import (
     GradeConflictError,
     GradeValidationError,
@@ -213,6 +214,8 @@ def api_save_cell():
 
     if not enrollment or not period or not subject:
         return jsonify({"ok": False, "error": "Élève, période ou matière introuvable."}), 404
+    if is_financially_blocked(enrollment.id):
+        return jsonify({"ok": False, "error": "Saisie bloquée : aucun paiement de scolarité n'a été enregistré pour cet élève."}), 403
 
     allowed, reason = user_can_edit_grades(current_user, enrollment.academic_class, period)
     if not allowed:
@@ -293,7 +296,9 @@ def save_grid_form():
 
     subjects = Subject.query.filter_by(class_id=ac.id, is_active=True).all()
     subj_map = {s.id: s for s in subjects}
-    enr_map = {e.id: e for e in ac.enrollments if e.is_active}
+    active_enrollments = [e for e in ac.enrollments if e.is_active]
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in active_enrollments])
+    enr_map = {e.id: e for e in active_enrollments if e.id not in blocked_ids}
 
     changed_count = 0
     errors: list[str] = []
@@ -368,6 +373,9 @@ def period_observations():
         scope = "PERIODE"
 
     can_edit = False
+    blocked_ids = financially_blocked_enrollment_ids(
+        [enrollment.id for enrollment in selected_class.enrollments]
+    ) if selected_class else set()
     can_validate_director = has_permission(current_user, "grades.validate")
     if selected_class:
         if scope == "ANNUEL":
@@ -383,7 +391,7 @@ def period_observations():
         if not can_edit:
             abort(403)
         for enr in selected_class.enrollments:
-            if not enr.is_active:
+            if not enr.is_active or enr.id in blocked_ids:
                 continue
             t_obs = request.form.get(f"t_obs_{enr.id}")
             d_obs = (
@@ -437,7 +445,7 @@ def period_observations():
     computed_results = None
     student_results_by_enrollment = {}
     if selected_class:
-        active_enrollments = [e for e in selected_class.enrollments if e.is_active]
+        active_enrollments = [e for e in selected_class.enrollments if e.is_active and e.id not in blocked_ids]
         enr_ids = [e.id for e in active_enrollments]
         if enr_ids:
             q = StudentPeriodObservation.query.filter(
@@ -484,7 +492,8 @@ def grade_history_view():
     if selected_class and selected_period:
         if not user_can_view_class(current_user, selected_class.id):
             abort(403)
-        enr_lookup = {e.id: e for e in selected_class.enrollments}
+        blocked_ids = financially_blocked_enrollment_ids([e.id for e in selected_class.enrollments])
+        enr_lookup = {e.id: e for e in selected_class.enrollments if e.id not in blocked_ids}
         subj_lookup = {s.id: s for s in selected_class.subjects}
         if enr_lookup:
             entries = (
