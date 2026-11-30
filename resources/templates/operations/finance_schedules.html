@@ -87,15 +87,30 @@
     <div class="card-header">Tranches de frais · {{ selected_year.label }}</div>
     <div class="table-responsive"><table class="table align-middle mb-0">
         <thead><tr><th>Tranche</th><th>Catégorie</th><th>Niveau</th><th>Montant de la tranche</th><th>Échéance initiale</th><th>État</th><th></th></tr></thead>
-        <tbody>{% for schedule in schedules %}<tr>
-            <td><form id="schedule-{{ schedule.id }}" method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><input class="form-control form-control-sm" name="schedule_name" value="{{ schedule.name }}" maxlength="120" required></form></td>
-            <td>{{ schedule.category.name }}</td>
-            <td><select class="form-select form-select-sm" form="schedule-{{ schedule.id }}" name="academic_level"><option value="">Tous</option>{% for level in levels %}<option value="{{ level }}" {% if schedule.academic_level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select></td>
-            <td><input class="form-control form-control-sm" style="max-width:130px" form="schedule-{{ schedule.id }}" name="amount_due" value="{{ schedule.amount_due }}" required></td>
-            <td><input class="form-control form-control-sm" type="date" form="schedule-{{ schedule.id }}" name="due_date" value="{{ schedule.due_date.isoformat() if schedule.due_date else '' }}"></td>
-            <td>{% if schedule.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
-            <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" form="schedule-{{ schedule.id }}">Enregistrer</button><form method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><button class="btn btn-sm btn-outline-secondary">{% if schedule.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form></td>
-        </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune tranche n'est encore configurée pour cette année.</td></tr>{% endfor %}</tbody>
+        <tbody>
+        {% for schedule in schedules %}
+            {% set schedule_paid = paid_by_schedule.get(schedule.id, 0) %}
+            <tr>
+                <td>
+                    {% if can_update %}<form id="schedule-{{ schedule.id }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><input class="form-control form-control-sm" name="schedule_name" value="{{ schedule.name }}" maxlength="120" required></form>{% else %}{{ schedule.name }}{% endif %}
+                </td>
+                <td>{{ schedule.category.name }}</td>
+                <td>
+                    {% if can_update and schedule_paid <= 0 %}<select class="form-select form-select-sm" form="schedule-{{ schedule.id }}" name="academic_level"><option value="">Tous</option>{% for level in levels %}<option value="{{ level }}" {% if schedule.academic_level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}</select>
+                    {% elif can_update %}<input type="hidden" form="schedule-{{ schedule.id }}" name="academic_level" value="{{ schedule.academic_level or '' }}">{{ schedule.academic_level or 'Tous' }}
+                    {% else %}{{ schedule.academic_level or 'Tous' }}{% endif %}
+                </td>
+                <td>{% if can_update %}<input class="form-control form-control-sm" style="max-width:130px" type="number" min="{{ schedule_paid }}" step="0.01" form="schedule-{{ schedule.id }}" name="amount_due" value="{{ schedule.amount_due }}" required>{% else %}{{ schedule.amount_due | dec_fr }} FCFA{% endif %}</td>
+                <td>{% if can_update %}<input class="form-control form-control-sm" type="date" form="schedule-{{ schedule.id }}" name="due_date" value="{{ schedule.due_date.isoformat() if schedule.due_date else '' }}">{% else %}{{ schedule.due_date | date_fr }}{% endif %}</td>
+                <td>{% if schedule.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    {% if can_update %}<button class="btn btn-sm btn-outline-primary" form="schedule-{{ schedule.id }}">Enregistrer</button>
+                    <form method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><button class="btn btn-sm btn-outline-secondary">{% if schedule.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form>{% endif %}
+                </td>
+            </tr>
+            {% if schedule_paid > 0 %}<tr class="small text-muted"><td colspan="7">Paiements déjà reçus pour un élève : {{ schedule_paid | dec_fr }} FCFA. Le niveau est verrouillé; le nom, l’échéance et le montant restent modifiables, sans descendre sous le montant encaissé.</td></tr>{% endif %}
+        {% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune tranche n'est encore configurée pour cette année.</td>{% endfor %}
+        </tbody>
     </table></div>
 </div>
 {% endblock %}

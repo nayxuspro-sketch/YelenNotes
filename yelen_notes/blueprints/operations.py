@@ -1088,8 +1088,22 @@ def finance_schedules_manage():
                         raise FinanceValidationError("Montant ou date d'échéance invalide.") from None
                     if not name or amount <= 0:
                         raise FinanceValidationError("Le nom et un montant positif sont obligatoires.")
-                    if StudentPayment.query.filter_by(fee_schedule_id=schedule.id).first():
-                        raise FinanceValidationError("Une rubrique déjà payée ne peut pas être modifiée afin de préserver les reçus et soldes; désactivez-la puis créez une nouvelle rubrique.")
+                    has_recorded_payments = StudentPayment.query.filter_by(fee_schedule_id=schedule.id).first() is not None
+                    if has_recorded_payments and level_key != normalize_fee_level(schedule.academic_level):
+                        raise FinanceValidationError("Le niveau d'une tranche déjà payée ne peut pas être modifié afin de préserver l'affectation des élèves.")
+                    paid_per_enrollment = (
+                        db.session.query(db.func.sum(StudentPayment.amount).label("paid_amount"))
+                        .filter_by(fee_schedule_id=schedule.id)
+                        .group_by(StudentPayment.enrollment_id)
+                        .subquery()
+                    )
+                    max_paid_for_one_student = Decimal(str(
+                        db.session.query(db.func.coalesce(db.func.max(paid_per_enrollment.c.paid_amount), 0)).scalar() or 0
+                    ))
+                    if amount < max_paid_for_one_student:
+                        raise FinanceValidationError(
+                            f"Le montant de la tranche ne peut pas être inférieur au versement déjà encaissé pour un élève ({max_paid_for_one_student:.2f} FCFA)."
+                        )
                     total = FeeCategoryTotal.query.filter_by(
                         establishment_id=est_id,
                         school_year_id=selected_year.id,
@@ -1121,6 +1135,22 @@ def finance_schedules_manage():
 
     categories = FinanceCategory.query.filter_by(establishment_id=est_id).order_by(FinanceCategory.name).all()
     schedules = FeeSchedule.query.filter_by(establishment_id=est_id, school_year_id=selected_year.id).order_by(FeeSchedule.category_id, FeeSchedule.name).all()
+    paid_by_schedule: dict[int, Decimal] = {}
+    if schedules:
+        paid_rows = (
+            db.session.query(
+                StudentPayment.fee_schedule_id,
+                StudentPayment.enrollment_id,
+                db.func.sum(StudentPayment.amount),
+            )
+            .filter(StudentPayment.fee_schedule_id.in_([schedule.id for schedule in schedules]))
+            .group_by(StudentPayment.fee_schedule_id, StudentPayment.enrollment_id)
+            .all()
+        )
+        for schedule_id, _enrollment_id, paid_amount in paid_rows:
+            paid_by_schedule[schedule_id] = max(
+                paid_by_schedule.get(schedule_id, Decimal("0.00")), Decimal(str(paid_amount or 0))
+            )
     fee_category_totals = FeeCategoryTotal.query.filter_by(
         establishment_id=est_id, school_year_id=selected_year.id
     ).order_by(FeeCategoryTotal.category_id, FeeCategoryTotal.academic_level).all()
@@ -1142,6 +1172,7 @@ def finance_schedules_manage():
         categories=categories,
         schedules=schedules,
         levels=levels,
+        paid_by_schedule=paid_by_schedule,
         fee_category_totals=fee_category_totals,
         total_rows=total_rows,
         can_create=can_create,
@@ -1282,10 +1313,30 @@ def student_payment_receipt(payment_id: int):
     receipt_total_due = Decimal("0.00")
     receipt_total_paid = Decimal("0.00")
     receipt_total_remaining = Decimal("0.00")
+    paid_by_schedule_at_receipt = {}
+    if receipt and receipt_lines:
+        paid_rows = (
+            db.session.query(StudentPayment.fee_schedule_id, db.func.sum(StudentPayment.amount))
+            .join(StudentPaymentReceipt, StudentPaymentReceipt.id == StudentPayment.receipt_id)
+            .filter(
+                StudentPayment.enrollment_id == enrollment.id,
+                StudentPayment.fee_schedule_id.in_({line.fee_schedule_id for line in receipt_lines}),
+                StudentPaymentReceipt.id <= receipt.id,
+            )
+            .group_by(StudentPayment.fee_schedule_id)
+            .all()
+        )
+        paid_by_schedule_at_receipt = {
+            schedule_id: Decimal(str(paid_amount or 0)) for schedule_id, paid_amount in paid_rows
+        }
     for line in receipt_lines:
         line_due = Decimal(str(line.amount_due_snapshot))
-        line_paid = total_paid_for_schedule(enrollment.id, line.fee_schedule_id)
-        line_remaining = remaining_for_schedule(enrollment.id, line.fee_schedule)
+        line_paid = (
+            paid_by_schedule_at_receipt.get(line.fee_schedule_id, Decimal("0.00"))
+            if receipt
+            else total_paid_for_schedule(enrollment.id, line.fee_schedule_id)
+        )
+        line_remaining = max(Decimal("0.00"), line_due - line_paid)
         line_rows.append({
             "payment": line,
             "due": line_due,

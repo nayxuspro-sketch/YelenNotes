@@ -326,3 +326,77 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
     accounting_html = client.get("/comptabilite").get_data(as_text=True)
     assert accounting_html.count('/comptabilite/recu/') == 1
     assert "2 ligne(s)" in accounting_html
+
+
+def test_fee_tranche_can_be_modified_with_payment_history_preserved(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        category = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        db.session.add(category)
+        db.session.flush()
+        total = FeeCategoryTotal(
+            establishment_id=1, school_year_id=configured_school["year_id"],
+            category_id=category.id, academic_level="CM2", total_amount=Decimal("10000"),
+        )
+        schedule = FeeSchedule(
+            establishment_id=1, school_year_id=configured_school["year_id"], category_id=category.id,
+            name="Tranche initiale", academic_level="CM2", amount_due=Decimal("10000"),
+        )
+        db.session.add_all([total, schedule])
+        db.session.flush()
+        payment = record_student_payment(
+            enrollment=enrollment, schedule=schedule, amount=Decimal("5000"),
+            payment_date=date(2026, 11, 25), due_date=date(2026, 12, 25),
+        )
+        db.session.commit()
+        schedule_id, enrollment_id, payment_id = schedule.id, enrollment.id, payment.id
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token, "action": "update_schedule", "schedule_id": schedule_id,
+            "schedule_name": "Scolarité révisée", "academic_level": "CM2",
+            "amount_due": "8000", "due_date": "2027-01-31",
+        },
+        follow_redirects=True,
+    )
+    assert "Rubrique modifiée" in response.get_data(as_text=True)
+    with app.app_context():
+        schedule = db.session.get(FeeSchedule, schedule_id)
+        payment = db.session.get(StudentPayment, payment_id)
+        assert schedule.name == "Scolarité révisée"
+        assert schedule.amount_due == Decimal("8000.00")
+        assert payment.fee_name_snapshot == "Tranche initiale"
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token, "action": "update_schedule", "schedule_id": schedule_id,
+            "schedule_name": "Scolarité révisée", "academic_level": "CM2",
+            "amount_due": "4000", "due_date": "2027-01-31",
+        },
+        follow_redirects=True,
+    )
+    assert "ne peut pas être inférieur au versement déjà encaissé" in response.get_data(as_text=True)
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token, "action": "update_schedule", "schedule_id": schedule_id,
+            "schedule_name": "Scolarité révisée", "academic_level": "CE1",
+            "amount_due": "8000", "due_date": "2027-01-31",
+        },
+        follow_redirects=True,
+    )
+    with app.app_context():
+        assert db.session.get(FeeSchedule, schedule_id).academic_level == "CM2"

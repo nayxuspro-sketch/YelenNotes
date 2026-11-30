@@ -60,6 +60,7 @@ def upgrade():
             SELECT establishment_id, enrollment_id, receipt_number, payment_date,
                    payment_method, recorded_by_id, created_at
             FROM student_payments
+            ORDER BY id
             """
         )
     )
