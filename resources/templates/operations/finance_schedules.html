@@ -37,25 +37,56 @@
 </div>
 
 <div class="card mb-4">
-    <div class="card-header">Créer une rubrique applicable aux élèves</div>
+    <div class="card-header">1. Définir le montant total par catégorie et par niveau</div>
+    <div class="card-body">
+        <p class="text-muted">Saisissez d’abord le coût annuel total de chaque catégorie pour chaque niveau. Vous pourrez ensuite le répartir en tranches sans dépasser ce plafond.</p>
+        {% if can_create %}
+        <form method="post" class="row g-3 align-items-end mb-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="set_category_total">
+            <div class="col-md-4"><label class="form-label">Catégorie</label><select class="form-select" name="category_id" required><option value="">Choisir…</option>{% for category in categories if category.is_active %}<option value="{{ category.id }}">{{ category.name }}{% if category.is_schooling %} · Scolarité{% endif %}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label">Niveau</label><select class="form-select" name="academic_level"><option value="*">Tous les niveaux</option>{% for level in levels %}<option value="{{ level }}">{{ level }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label">Montant total (FCFA)</label><input class="form-control" name="total_amount" inputmode="decimal" required placeholder="Ex. 60 000"></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Enregistrer</button></div>
+        </form>
+        {% endif %}
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Catégorie</th><th>Niveau</th><th>Total (FCFA)</th><th>Réparti en tranches</th><th>Disponible</th><th></th></tr></thead>
+            <tbody>
+            {% for total, allocated in total_rows %}
+            <tr>
+                <td>{{ total.category.name }}</td><td>{{ 'Tous les niveaux' if total.academic_level == '*' else total.academic_level }}</td>
+                <td>{% if can_update %}<form id="fee-total-{{ total.id }}" method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="set_category_total"><input type="hidden" name="category_id" value="{{ total.category_id }}"><input type="hidden" name="academic_level" value="{{ total.academic_level }}"><input class="form-control form-control-sm" name="total_amount" value="{{ total.total_amount }}" inputmode="decimal" required></form>{% else %}{{ total.total_amount | dec_fr }}{% endif %}</td>
+                <td>{{ allocated | dec_fr }} FCFA</td><td class="{% if allocated > total.total_amount %}text-danger{% else %}text-muted{% endif %}">{{ (total.total_amount - allocated) | dec_fr }} FCFA</td>
+                <td>{% if can_update %}<button class="btn btn-sm btn-outline-primary" form="fee-total-{{ total.id }}">Modifier</button>{% endif %}</td>
+            </tr>
+            {% else %}<tr><td colspan="6" class="text-center text-muted py-3">Aucun montant total n'est défini pour cette année.</td></tr>{% endfor %}
+            </tbody>
+        </table></div>
+    </div>
+</div>
+
+{% if can_create %}
+<div class="card mb-4">
+    <div class="card-header">2. Créer une rubrique (tranche) applicable aux élèves</div>
     <div class="card-body">
         <form method="post" class="row g-3 align-items-end">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="add_schedule">
-            <div class="col-md-3"><label class="form-label">Catégorie</label><select class="form-select" name="category_id" required><option value="">Choisir…</option>{% for category in categories if category.is_active %}<option value="{{ category.id }}">{{ category.name }}{% if category.is_schooling %} · Scolarité{% endif %}</option>{% endfor %}</select></div>
-            <div class="col-md-3"><label class="form-label">Nom de la rubrique</label><input class="form-control" name="schedule_name" maxlength="120" required placeholder="Ex. Tranche 1"></div>
-            <div class="col-md-2"><label class="form-label">Niveau</label><select class="form-select" name="academic_level"><option value="">Tous les niveaux</option>{% for level in levels %}<option value="{{ level }}">{{ level }}</option>{% endfor %}</select></div>
-            <div class="col-md-2"><label class="form-label">Montant dû (FCFA)</label><input class="form-control" name="amount_due" inputmode="decimal" required placeholder="15000"></div>
+            <div class="col-md-4"><label class="form-label">Catégorie · Niveau · Total</label><select class="form-select" name="fee_total_id" required {% if not fee_category_totals %}disabled{% endif %}><option value="">Choisir un total…</option>{% for total in fee_category_totals if total.category.is_active %}<option value="{{ total.id }}">{{ total.category.name }} · {{ 'Tous niveaux' if total.academic_level == '*' else total.academic_level }} · {{ total.total_amount | dec_fr }} FCFA</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label">Nom de la tranche</label><input class="form-control" name="schedule_name" maxlength="120" required placeholder="Ex. Tranche 1"></div>
+            <div class="col-md-2"><label class="form-label">Montant de la tranche (FCFA)</label><input class="form-control" name="amount_due" inputmode="decimal" required placeholder="Ex. 20 000"></div>
             <div class="col-md-2"><label class="form-label">Échéance</label><input class="form-control" type="date" name="due_date"></div>
-            <div class="col-12"><button class="btn btn-primary" type="submit">Créer la rubrique</button></div>
+            <div class="col-md-1"><button class="btn btn-primary w-100" type="submit" {% if not fee_category_totals %}disabled{% endif %}>Ajouter</button></div>
+            {% if not fee_category_totals %}<div class="col-12 small text-muted">Définissez d’abord un montant total de catégorie et de niveau.</div>{% endif %}
         </form>
     </div>
 </div>
 {% endif %}
+{% endif %}
 
 <div class="card">
-    <div class="card-header">Rubriques de {{ selected_year.label }}</div>
+    <div class="card-header">Tranches de frais · {{ selected_year.label }}</div>
     <div class="table-responsive"><table class="table align-middle mb-0">
-        <thead><tr><th>Rubrique</th><th>Catégorie</th><th>Niveau</th><th>Montant dû</th><th>Échéance initiale</th><th>État</th><th></th></tr></thead>
+        <thead><tr><th>Tranche</th><th>Catégorie</th><th>Niveau</th><th>Montant de la tranche</th><th>Échéance initiale</th><th>État</th><th></th></tr></thead>
         <tbody>{% for schedule in schedules %}<tr>
             <td><form id="schedule-{{ schedule.id }}" method="post" class="d-flex gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="update_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><input class="form-control form-control-sm" name="schedule_name" value="{{ schedule.name }}" maxlength="120" required></form></td>
             <td>{{ schedule.category.name }}</td>
@@ -64,7 +95,7 @@
             <td><input class="form-control form-control-sm" type="date" form="schedule-{{ schedule.id }}" name="due_date" value="{{ schedule.due_date.isoformat() if schedule.due_date else '' }}"></td>
             <td>{% if schedule.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
             <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-primary" form="schedule-{{ schedule.id }}">Enregistrer</button><form method="post" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="toggle_schedule"><input type="hidden" name="schedule_id" value="{{ schedule.id }}"><button class="btn btn-sm btn-outline-secondary">{% if schedule.is_active %}Désactiver{% else %}Réactiver{% endif %}</button></form></td>
-        </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune rubrique n'est encore configurée pour cette année.</td></tr>{% endfor %}</tbody>
+        </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune tranche n'est encore configurée pour cette année.</td></tr>{% endfor %}</tbody>
     </table></div>
 </div>
 {% endblock %}

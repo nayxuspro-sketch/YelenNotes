@@ -30,6 +30,7 @@ from yelen_notes.models import (
     ClassEnrollment,
     EstablishmentSettings,
     EvaluationPeriod,
+    FeeCategoryTotal,
     FeeSchedule,
     FinanceCategory,
     StudentPayment,
@@ -57,13 +58,16 @@ from yelen_notes.security import (
     user_can_view_enrollment,
 )
 from yelen_notes.services.finance_service import (
+    ALL_ACADEMIC_LEVELS,
     FinanceValidationError,
+    allocated_amount_for_fee_total,
     applicable_fee_schedules,
     ensure_default_finance_categories,
     is_financially_blocked,
     record_student_payment,
     remaining_for_schedule,
     total_paid_for_schedule,
+    normalize_fee_level,
 )
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
@@ -909,6 +913,12 @@ def finance_schedules_manage():
     categories = ensure_default_finance_categories(est_id)
     can_create = has_permission(current_user, "accounting.create")
     can_update = has_permission(current_user, "accounting.update")
+    levels = [value for (value,) in db.session.query(AcademicClass.level_label).filter(
+        AcademicClass.school_year_id == selected_year.id,
+        AcademicClass.establishment_id == est_id,
+        AcademicClass.is_active.is_(True),
+        AcademicClass.level_label.isnot(None),
+    ).distinct().order_by(AcademicClass.level_label).all()]
 
     if request.method == "POST":
         action = request.form.get("action", "")
@@ -916,8 +926,58 @@ def finance_schedules_manage():
             abort(403)
         if action in {"update_category", "toggle_category", "update_schedule", "toggle_schedule"} and not can_update:
             abort(403)
+        if action == "set_category_total" and not (can_create or can_update):
+            abort(403)
         try:
-            if action == "add_category":
+            if action == "set_category_total":
+                category = FinanceCategory.query.filter_by(
+                    id=request.form.get("category_id", type=int), establishment_id=est_id
+                ).first()
+                if category is None:
+                    raise FinanceValidationError("Catégorie introuvable.")
+                level = normalize_fee_level(request.form.get("academic_level"))
+                if level != ALL_ACADEMIC_LEVELS and level not in levels:
+                    raise FinanceValidationError("Choisissez un niveau scolaire valide.")
+                try:
+                    total_amount = Decimal((request.form.get("total_amount") or "0").replace(",", ".")).quantize(Decimal("0.01"))
+                except (InvalidOperation, ValueError):
+                    raise FinanceValidationError("Montant total invalide.") from None
+                if total_amount <= 0:
+                    raise FinanceValidationError("Le montant total doit être supérieur à zéro.")
+                total = FeeCategoryTotal.query.filter_by(
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
+                    category_id=category.id,
+                    academic_level=level,
+                ).first()
+                if total is None and not can_create:
+                    abort(403)
+                if total is not None and not can_update:
+                    abort(403)
+                allocated = allocated_amount_for_fee_total(
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
+                    category_id=category.id,
+                    academic_level=level,
+                )
+                if total_amount < allocated:
+                    raise FinanceValidationError(
+                        f"Le total ne peut pas être inférieur aux tranches déjà configurées ({allocated:.2f} FCFA)."
+                    )
+                if total is None:
+                    total = FeeCategoryTotal(
+                        establishment_id=est_id,
+                        school_year_id=selected_year.id,
+                        category_id=category.id,
+                        academic_level=level,
+                        total_amount=total_amount,
+                    )
+                    db.session.add(total)
+                else:
+                    total.total_amount = total_amount
+                db.session.commit()
+                flash("Montant total de la catégorie enregistré pour ce niveau.", "success")
+            elif action == "add_category":
                 name = " ".join((request.form.get("name") or "").split())[:100]
                 if not name:
                     raise FinanceValidationError("Le nom de la catégorie est obligatoire.")
@@ -958,13 +1018,14 @@ def finance_schedules_manage():
                     db.session.commit()
                     flash("Catégorie modifiée.", "success")
             elif action == "add_schedule":
-                category = FinanceCategory.query.filter_by(
-                    id=request.form.get("category_id", type=int), establishment_id=est_id, is_active=True
+                total = FeeCategoryTotal.query.filter_by(
+                    id=request.form.get("fee_total_id", type=int),
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
                 ).first()
-                if category is None:
-                    raise FinanceValidationError("Choisissez une catégorie active.")
+                if total is None or not total.category.is_active:
+                    raise FinanceValidationError("Choisissez un montant total actif pour la catégorie et le niveau.")
                 name = " ".join((request.form.get("schedule_name") or "").split())[:120]
-                level = (request.form.get("academic_level") or "").strip()[:80] or None
                 try:
                     amount = Decimal((request.form.get("amount_due") or "0").replace(",", ".")).quantize(Decimal("0.01"))
                     due_date = datetime.strptime(request.form.get("due_date"), "%Y-%m-%d").date() if request.form.get("due_date") else None
@@ -972,19 +1033,28 @@ def finance_schedules_manage():
                     raise FinanceValidationError("Montant ou date d'échéance invalide.") from None
                 if not name or amount <= 0:
                     raise FinanceValidationError("Le nom et un montant positif sont obligatoires.")
-                if (selected_year.establishment_id or 1) != est_id:
-                    raise FinanceValidationError("L'année scolaire sélectionnée ne correspond pas à l'établissement actif.")
+                allocated = allocated_amount_for_fee_total(
+                    establishment_id=est_id,
+                    school_year_id=selected_year.id,
+                    category_id=total.category_id,
+                    academic_level=total.academic_level,
+                )
+                if allocated + amount > Decimal(str(total.total_amount)):
+                    remaining = Decimal(str(total.total_amount)) - allocated
+                    raise FinanceValidationError(
+                        f"Cette tranche dépasse le total de la catégorie. Montant encore disponible : {remaining:.2f} FCFA."
+                    )
                 db.session.add(FeeSchedule(
                     establishment_id=est_id,
                     school_year_id=selected_year.id,
-                    category_id=category.id,
+                    category_id=total.category_id,
                     name=name,
-                    academic_level=level,
+                    academic_level=None if total.academic_level == ALL_ACADEMIC_LEVELS else total.academic_level,
                     amount_due=amount,
                     due_date=due_date,
                 ))
                 db.session.commit()
-                flash("Rubrique de frais ajoutée pour l'année scolaire.", "success")
+                flash("Tranche de frais ajoutée pour l'année scolaire.", "success")
             elif action in {"update_schedule", "toggle_schedule"}:
                 schedule = FeeSchedule.query.filter_by(
                     id=request.form.get("schedule_id", type=int),
@@ -999,7 +1069,10 @@ def finance_schedules_manage():
                     flash("Rubrique activée/désactivée.", "success")
                 else:
                     name = " ".join((request.form.get("schedule_name") or "").split())[:120]
-                    level = (request.form.get("academic_level") or "").strip()[:80] or None
+                    level_key = normalize_fee_level(request.form.get("academic_level"))
+                    if level_key != ALL_ACADEMIC_LEVELS and level_key not in levels:
+                        raise FinanceValidationError("Choisissez un niveau scolaire valide.")
+                    level = None if level_key == ALL_ACADEMIC_LEVELS else level_key
                     try:
                         amount = Decimal((request.form.get("amount_due") or "0").replace(",", ".")).quantize(Decimal("0.01"))
                         due_date = datetime.strptime(request.form.get("due_date"), "%Y-%m-%d").date() if request.form.get("due_date") else None
@@ -1009,6 +1082,25 @@ def finance_schedules_manage():
                         raise FinanceValidationError("Le nom et un montant positif sont obligatoires.")
                     if StudentPayment.query.filter_by(fee_schedule_id=schedule.id).first():
                         raise FinanceValidationError("Une rubrique déjà payée ne peut pas être modifiée afin de préserver les reçus et soldes; désactivez-la puis créez une nouvelle rubrique.")
+                    total = FeeCategoryTotal.query.filter_by(
+                        establishment_id=est_id,
+                        school_year_id=selected_year.id,
+                        category_id=schedule.category_id,
+                        academic_level=level_key,
+                    ).first()
+                    if total is None:
+                        raise FinanceValidationError("Définissez d'abord le montant total de cette catégorie pour le niveau choisi.")
+                    allocated = allocated_amount_for_fee_total(
+                        establishment_id=est_id,
+                        school_year_id=selected_year.id,
+                        category_id=schedule.category_id,
+                        academic_level=level_key,
+                        exclude_schedule_id=schedule.id,
+                    )
+                    if allocated + amount > Decimal(str(total.total_amount)):
+                        raise FinanceValidationError(
+                            f"La modification dépasserait le total de la catégorie ({Decimal(str(total.total_amount)):.2f} FCFA)."
+                        )
                     schedule.name, schedule.academic_level, schedule.amount_due, schedule.due_date = name, level, amount, due_date
                     db.session.commit()
                     flash("Rubrique modifiée.", "success")
@@ -1021,18 +1113,29 @@ def finance_schedules_manage():
 
     categories = FinanceCategory.query.filter_by(establishment_id=est_id).order_by(FinanceCategory.name).all()
     schedules = FeeSchedule.query.filter_by(establishment_id=est_id, school_year_id=selected_year.id).order_by(FeeSchedule.category_id, FeeSchedule.name).all()
-    levels = [value for (value,) in db.session.query(AcademicClass.level_label).filter(
-        AcademicClass.school_year_id == selected_year.id,
-        AcademicClass.establishment_id == est_id,
-        AcademicClass.is_active.is_(True),
-        AcademicClass.level_label.isnot(None),
-    ).distinct().order_by(AcademicClass.level_label).all()]
+    fee_category_totals = FeeCategoryTotal.query.filter_by(
+        establishment_id=est_id, school_year_id=selected_year.id
+    ).order_by(FeeCategoryTotal.category_id, FeeCategoryTotal.academic_level).all()
+    total_rows = [
+        (
+            total,
+            allocated_amount_for_fee_total(
+                establishment_id=est_id,
+                school_year_id=selected_year.id,
+                category_id=total.category_id,
+                academic_level=total.academic_level,
+            ),
+        )
+        for total in fee_category_totals
+    ]
     return render_template(
         "operations/finance_schedules.html",
         selected_year=selected_year,
         categories=categories,
         schedules=schedules,
         levels=levels,
+        fee_category_totals=fee_category_totals,
+        total_rows=total_rows,
         can_create=can_create,
         can_update=can_update,
     )

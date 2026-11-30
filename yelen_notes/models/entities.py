@@ -1331,6 +1331,33 @@ class FinanceCategory(db.Model):
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     schedules = db.relationship("FeeSchedule", back_populates="category")
+    level_totals = db.relationship("FeeCategoryTotal", back_populates="category")
+
+
+class FeeCategoryTotal(db.Model):
+    """Montant total d'une catégorie pour un niveau et une année scolaire."""
+
+    __tablename__ = "fee_category_totals"
+    __table_args__ = (
+        CheckConstraint("total_amount > 0", name="ck_fee_category_total_positive"),
+        UniqueConstraint(
+            "establishment_id", "school_year_id", "category_id", "academic_level",
+            name="uq_fee_category_total_scope",
+        ),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(Integer, ForeignKey("finance_categories.id", ondelete="RESTRICT"), nullable=False, index=True)
+    # « * » désigne une configuration applicable à tous les niveaux.
+    academic_level = db.Column(String(80), nullable=False, default="*", server_default="*")
+    total_amount = db.Column(Numeric(12, 2), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    category = db.relationship("FinanceCategory", back_populates="level_totals")
+    school_year = db.relationship("SchoolYear")
 
 
 class FeeSchedule(db.Model):

@@ -12,6 +12,7 @@ from yelen_notes.models import (
     AcademicClass,
     ClassEnrollment,
     EnrollmentStudentStatus,
+    FeeCategoryTotal,
     FeeSchedule,
     FinanceCategory,
     StudentPayment,
@@ -23,6 +24,39 @@ DEFAULT_FINANCE_CATEGORIES = (("Scolarité", True), ("Cotisation APE", False), (
 
 class FinanceValidationError(ValueError):
     """Erreur de validation pour une rubrique ou un paiement."""
+
+
+ALL_ACADEMIC_LEVELS = "*"
+
+
+def normalize_fee_level(value: str | None) -> str:
+    """Normalise le niveau; « * » représente une catégorie applicable à tous les niveaux."""
+    clean = (value or "").strip()
+    return clean or ALL_ACADEMIC_LEVELS
+
+
+def allocated_amount_for_fee_total(
+    *,
+    establishment_id: int,
+    school_year_id: int,
+    category_id: int,
+    academic_level: str,
+    exclude_schedule_id: int | None = None,
+) -> Decimal:
+    """Somme des montants des tranches déjà définies pour le périmètre catégorie/niveau."""
+    query = db.session.query(func.coalesce(func.sum(FeeSchedule.amount_due), 0)).filter(
+        FeeSchedule.establishment_id == establishment_id,
+        FeeSchedule.school_year_id == school_year_id,
+        FeeSchedule.category_id == category_id,
+    )
+    if academic_level == ALL_ACADEMIC_LEVELS:
+        query = query.filter(FeeSchedule.academic_level.is_(None))
+    else:
+        query = query.filter(FeeSchedule.academic_level == academic_level)
+    if exclude_schedule_id is not None:
+        query = query.filter(FeeSchedule.id != exclude_schedule_id)
+    value = query.scalar()
+    return Decimal(str(value or 0)).quantize(Decimal("0.01"))
 
 
 def ensure_default_finance_categories(establishment_id: int) -> list[FinanceCategory]:

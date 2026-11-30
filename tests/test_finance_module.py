@@ -9,6 +9,7 @@ from yelen_notes.models import (
     AcademicClass,
     EnrollmentStudentStatus,
     EvaluationPeriod,
+    FeeCategoryTotal,
     FeeSchedule,
     FinanceCategory,
     StudentPayment,
@@ -169,3 +170,85 @@ def test_finance_module_is_hidden_and_denied_without_network_license(app, client
     assert "Comptabilité scolaire" not in dashboard
     assert client.get("/comptabilite").status_code == 403
     assert client.get("/comptabilite/rubriques").status_code == 403
+
+
+def test_category_total_by_level_caps_sum_of_fee_tranches(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    with app.app_context():
+        category = FinanceCategory.query.filter_by(establishment_id=1, name="Scolarité").one()
+        category_id = category.id
+
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token,
+            "action": "set_category_total",
+            "category_id": category_id,
+            "academic_level": "CM2",
+            "total_amount": "10000",
+        },
+        follow_redirects=True,
+    )
+    assert "Montant total de la catégorie enregistré" in response.get_data(as_text=True)
+    with app.app_context():
+        total = FeeCategoryTotal.query.filter_by(
+            school_year_id=configured_school["year_id"], category_id=category_id, academic_level="CM2"
+        ).one()
+        total_id = total.id
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token,
+            "action": "add_schedule",
+            "fee_total_id": total_id,
+            "schedule_name": "Tranche 1",
+            "amount_due": "6000",
+            "due_date": "",
+        },
+        follow_redirects=True,
+    )
+    assert "Tranche de frais ajoutée" in response.get_data(as_text=True)
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token,
+            "action": "add_schedule",
+            "fee_total_id": total_id,
+            "schedule_name": "Tranche 2",
+            "amount_due": "5000",
+            "due_date": "",
+        },
+        follow_redirects=True,
+    )
+    assert "Montant encore disponible : 4000.00 FCFA" in response.get_data(as_text=True)
+    with app.app_context():
+        schedules = FeeSchedule.query.filter_by(
+            school_year_id=configured_school["year_id"], category_id=category_id, academic_level="CM2"
+        ).all()
+        assert sum((Decimal(str(item.amount_due)) for item in schedules), Decimal("0.00")) == Decimal("6000.00")
+
+    page = client.get("/comptabilite/rubriques")
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/rubriques",
+        data={
+            "csrf_token": token,
+            "action": "set_category_total",
+            "category_id": category_id,
+            "academic_level": "CM2",
+            "total_amount": "5000",
+        },
+        follow_redirects=True,
+    )
+    assert "Le total ne peut pas être inférieur aux tranches déjà configurées" in response.get_data(as_text=True)
