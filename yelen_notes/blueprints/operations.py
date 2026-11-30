@@ -851,6 +851,95 @@ def accounting_manage():
     )
 
 
+@operations_bp.route("/comptabilite/etat-paiements")
+@permission_required("accounting.view", module="accounting")
+def student_payment_report():
+    """État imprimable des paiements filtré par année scolaire et période calendaire."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+
+    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
+    if not school_years:
+        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+    requested_year_id = request.args.get("school_year_id", type=int)
+    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
+    if selected_year is None:
+        selected_year = get_selected_school_year()
+        if selected_year not in school_years:
+            selected_year = school_years[0]
+
+    raw_start = request.args.get("date_start")
+    raw_end = request.args.get("date_end")
+    start_date = selected_year.start_date if not raw_start else None
+    end_date = selected_year.end_date if not raw_end else None
+    period_valid = True
+    try:
+        if raw_start:
+            start_date = datetime.strptime(raw_start, "%Y-%m-%d").date()
+        if raw_end:
+            end_date = datetime.strptime(raw_end, "%Y-%m-%d").date()
+    except ValueError:
+        period_valid = False
+        flash("Saisissez des dates valides pour la période.", "danger")
+    if start_date is None or end_date is None:
+        period_valid = False
+    elif start_date > end_date:
+        period_valid = False
+        flash("La date de début doit précéder ou être égale à la date de fin.", "danger")
+
+    grouped_receipts = {}
+    if period_valid:
+        payment_rows = (
+            StudentPayment.query.join(FeeSchedule, FeeSchedule.id == StudentPayment.fee_schedule_id)
+            .filter(
+                StudentPayment.establishment_id == est_id,
+                FeeSchedule.establishment_id == est_id,
+                FeeSchedule.school_year_id == selected_year.id,
+                StudentPayment.payment_date >= start_date,
+                StudentPayment.payment_date <= end_date,
+            )
+            .order_by(StudentPayment.payment_date, StudentPayment.receipt_id, StudentPayment.id)
+            .all()
+        )
+        for payment in payment_rows:
+            key = payment.receipt_id or payment.id
+            if key not in grouped_receipts:
+                grouped_receipts[key] = {
+                    "receipt": payment.receipt,
+                    "receipt_number": payment.receipt.receipt_number if payment.receipt else payment.receipt_number,
+                    "payment_date": payment.payment_date,
+                    "payment_method": payment.receipt.payment_method if payment.receipt else payment.payment_method,
+                    "student": payment.enrollment.student,
+                    "academic_class": payment.enrollment.academic_class,
+                    "recorded_by": payment.receipt.recorded_by if payment.receipt else payment.recorded_by,
+                    "lines": [],
+                    "amount": Decimal("0.00"),
+                }
+            grouped_receipts[key]["lines"].append(payment)
+            grouped_receipts[key]["amount"] += Decimal(str(payment.amount))
+
+    payment_receipts = list(grouped_receipts.values())
+    total_received = sum((receipt["amount"] for receipt in payment_receipts), Decimal("0.00"))
+    total_lines = sum((len(receipt["lines"]) for receipt in payment_receipts), 0)
+    return render_template(
+        "operations/student_payment_report.html",
+        school_years=school_years,
+        selected_year=selected_year,
+        date_start=start_date.isoformat() if start_date else (raw_start or ""),
+        date_end=end_date.isoformat() if end_date else (raw_end or ""),
+        period_start=start_date,
+        period_end=end_date,
+        period_valid=period_valid,
+        payment_receipts=payment_receipts,
+        total_received=total_received,
+        receipt_count=len(payment_receipts),
+        total_lines=total_lines,
+    )
+
+
 @operations_bp.route("/comptabilite/exporter")
 @permission_required("accounting.export", module="accounting")
 def accounting_export_csv():

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}État des paiements · {{ selected_year.label }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+    <button class="btn btn-primary btn-sm" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer l’état</button>
+</div>
+
+<div class="payment-report">
+    <header class="report-heading">
+        <div class="report-app-name">{{ app_name }} · Gestion financière</div>
+        <h1>ÉTAT DES PAIEMENTS</h1>
+        <div class="report-period">Année scolaire {{ selected_year.label }} · Du {{ period_start | date_fr }} au {{ period_end | date_fr }}</div>
+    </header>
+
+    <form method="get" class="card mb-4 no-print report-filters">
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-md-4"><label class="form-label" for="school-year">Année scolaire</label><select class="form-select" id="school-year" name="school_year_id" required>{% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label" for="date-start">Date de début</label><input class="form-control" type="date" id="date-start" name="date_start" value="{{ date_start }}" required></div>
+            <div class="col-md-3"><label class="form-label" for="date-end">Date de fin</label><input class="form-control" type="date" id="date-end" name="date_end" value="{{ date_end }}" required></div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Consulter</button></div>
+        </div>
+    </form>
+
+    {% if period_valid %}
+    <section class="report-summary">
+        <div><span>REÇUS</span><strong>{{ receipt_count }}</strong></div>
+        <div><span>LIGNES DE PAIEMENT</span><strong>{{ total_lines }}</strong></div>
+        <div><span>TOTAL ENCAISSÉ</span><strong>{{ total_received | dec_fr }} <small>FCFA</small></strong></div>
+    </section>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle report-table">
+            <thead><tr><th>Date</th><th>N° reçu</th><th>Élève</th><th>Classe</th><th>Détail des lignes</th><th>Mode</th><th>Enregistré par</th><th class="text-end">Total (FCFA)</th></tr></thead>
+            <tbody>
+            {% for receipt in payment_receipts %}
+                <tr>
+                    <td>{{ receipt.payment_date | date_fr }}</td>
+                    <td><strong>{{ receipt.receipt_number }}</strong></td>
+                    <td>{{ receipt.student.full_name }}<br><small class="text-muted">{{ receipt.student.unique_code }}</small></td>
+                    <td>{{ receipt.academic_class.name }}</td>
+                    <td>{% for line in receipt.lines %}<div>{{ line.fee_category_name_snapshot }} · {{ line.fee_name_snapshot }} <strong>{{ line.amount | dec_fr }}</strong></div>{% endfor %}</td>
+                    <td>{{ receipt.payment_method }}</td>
+                    <td>{{ receipt.recorded_by.full_name if receipt.recorded_by else '—' }}</td>
+                    <td class="text-end fw-bold">{{ receipt.amount | dec_fr }}</td>
+                </tr>
+            {% else %}<tr><td colspan="8" class="text-center text-muted py-4">Aucun paiement ne correspond à cette année et à cette période.</td></tr>{% endfor %}
+            </tbody>
+            {% if payment_receipts %}<tfoot><tr><th colspan="7" class="text-end">TOTAL DE LA PÉRIODE</th><th class="text-end">{{ total_received | dec_fr }} FCFA</th></tr></tfoot>{% endif %}
+        </table>
+    </div>
+    <footer class="report-footer">{{ app_name }} · État généré pour la période du {{ period_start | date_fr }} au {{ period_end | date_fr }}</footer>
+    {% else %}<div class="alert alert-warning">Choisissez une année scolaire et une période valide pour consulter l’état.</div>{% endif %}
+</div>
+
+<style>
+.report-heading{text-align:center;margin-bottom:18px}.report-app-name{font-size:11px;color:#555}.report-heading h1{font-size:22px;font-weight:800;letter-spacing:.5px;margin:4px 0}.report-period{color:#555;font-size:13px}
+.report-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.report-summary>div{border:1px solid #bbb;border-left:4px solid #555;border-radius:5px;padding:10px 14px;text-align:center}.report-summary span{display:block;font-size:10px;color:#666}.report-summary strong{display:block;font-size:18px}.report-summary small{font-size:10px;font-weight:400}.report-table{font-size:11px}.report-table thead th{white-space:nowrap;background:#222;color:#fff}.report-table td{vertical-align:top}.report-table tfoot{border-top:2px solid #222}.report-footer{margin-top:15px;padding-top:7px;border-top:1px solid #aaa;text-align:right;font-size:10px;color:#666}
+@page{size:A4 landscape;margin:10mm}@media print{body{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print,nav,aside,footer:not(.report-footer),.yn-sidebar,.yn-topbar{display:none!important}main,.container,.container-fluid{width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.payment-report{width:100%;font-size:10px}.report-heading{margin-bottom:10px}.report-heading h1{font-size:18px}.report-summary{gap:7px;margin-bottom:8px}.report-summary>div{padding:6px}.report-summary strong{font-size:15px}.report-table{font-size:9px}.report-table td,.report-table th{padding:3px 4px}.report-footer{margin-top:8px}}
+</style>
+{% endblock %}

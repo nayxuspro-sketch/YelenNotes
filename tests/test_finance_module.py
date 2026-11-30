@@ -430,3 +430,43 @@ def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_sch
     cm2 = html.index("Niveau : CM2")
     assert all_levels < ce1 < cm2
     assert "Tranche sans niveau" in html and "Tranche CE1" in html and "Tranche CM2" in html
+
+
+def test_payment_report_filters_school_year_and_inclusive_date_range(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        category = FinanceCategory(establishment_id=1, name="Frais rapport", is_schooling=False)
+        db.session.add(category)
+        db.session.flush()
+        schedule = FeeSchedule(
+            establishment_id=1, school_year_id=configured_school["year_id"], category_id=category.id,
+            name="Frais divers", academic_level="CM2", amount_due=Decimal("20000"),
+        )
+        db.session.add(schedule)
+        db.session.flush()
+        for amount, paid_date in [
+            (Decimal("4000"), date(2026, 11, 1)),
+            (Decimal("5000"), date(2026, 12, 31)),
+            (Decimal("3000"), date(2027, 1, 3)),
+        ]:
+            record_student_payment(
+                enrollment=enrollment, schedule=schedule, amount=amount,
+                payment_date=paid_date, due_date=date(2027, 2, 1),
+            )
+        db.session.commit()
+        year_id = configured_school["year_id"]
+
+    response = client.get(
+        f"/comptabilite/etat-paiements?school_year_id={year_id}&date_start=2026-11-01&date_end=2026-12-31"
+    )
+    report_html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "ÉTAT DES PAIEMENTS" in report_html
+    assert "9000,00" in report_html
+    assert report_html.count("REC-2026-") == 2
+    assert "2027-01-03" not in report_html
+    assert "window.print()" in report_html
