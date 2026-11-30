@@ -467,10 +467,13 @@ def test_payment_report_filters_school_year_and_inclusive_date_range(app, client
     assert response.status_code == 200
     assert "ÉTAT DES PAIEMENTS" in report_html
     assert "9000,00" in report_html
-    assert report_html.count("REC-2026-") == 2
+    assert report_html.count("REC-2026-") == 4  # Chaque reçu est rendu pour l’écran et pour l’imprimé.
     assert "2027-01-03" not in report_html
     assert "window.print()" in report_html
     assert "border:3px solid #000!important" in report_html
-    assert "font-size:18pt!important" in report_html
-    assert "font-size:9.5pt" in report_html
+    assert "font-size:20pt!important" in report_html
+    assert "font-size:11pt;line-height:1.4" in report_html
+    assert "@page{size:A4 portrait" in report_html
+    assert 'class="report-print-list"' in report_html
+    assert 'class="print-receipt"' in report_html
     assert "Reçu · mode · agent" in report_html

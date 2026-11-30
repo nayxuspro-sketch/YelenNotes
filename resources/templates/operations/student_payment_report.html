@@ -29,7 +29,7 @@
         <div><span>LIGNES DE PAIEMENT</span><strong>{{ total_lines }}</strong></div>
         <div><span>TOTAL ENCAISSÉ</span><strong>{{ total_received | dec_fr }} <small>FCFA</small></strong></div>
     </section>
-    <div class="table-responsive">
+    <div class="table-responsive report-screen-table">
         <table class="table table-sm align-middle report-table">
             <thead><tr><th>Date</th><th>Reçu · mode · agent</th><th>Élève · classe</th><th>Détail des paiements</th><th class="text-end">Total (FCFA)</th></tr></thead>
             <tbody>
@@ -46,13 +46,43 @@
             {% if payment_receipts %}<tfoot><tr><th colspan="4" class="text-end">TOTAL DE LA PÉRIODE</th><th class="text-end">{{ total_received | dec_fr }} FCFA</th></tr></tfoot>{% endif %}
         </table>
     </div>
+    <section class="report-print-list" aria-label="Détail imprimable des reçus">
+        {% for receipt in payment_receipts %}
+        <article class="print-receipt">
+            <div class="print-receipt-top">
+                <div class="print-receipt-reference">
+                    <span class="print-kicker">REÇU N°</span>
+                    <strong>{{ receipt.receipt_number }}</strong>
+                    <span class="print-receipt-date">{{ receipt.payment_date | date_fr }} · {{ receipt.payment_method }}</span>
+                </div>
+                <div class="print-total"><span>TOTAL DU REÇU</span><strong>{{ receipt.amount | dec_fr }} FCFA</strong></div>
+            </div>
+            <div class="print-student">
+                <span class="print-kicker">ÉLÈVE</span>
+                <strong>{{ receipt.student.full_name }}</strong>
+                <small>Code : {{ receipt.student.unique_code }} · Classe : {{ receipt.academic_class.name }}</small>
+            </div>
+            <div class="print-lines">
+                <div class="print-lines-heading">DÉTAIL DES PAIEMENTS</div>
+                {% for line in receipt.lines %}
+                <div class="print-line">
+                    <div><strong>{{ line.fee_category_name_snapshot }}</strong><span>{{ line.fee_name_snapshot }}</span></div>
+                    <strong class="print-line-amount">{{ line.amount | dec_fr }} FCFA</strong>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="print-agent">Enregistré par : {{ receipt.recorded_by.full_name if receipt.recorded_by else '—' }}</div>
+        </article>
+        {% else %}<p class="print-empty">Aucun paiement ne correspond à cette année et à cette période.</p>{% endfor %}
+    </section>
     <footer class="report-footer">{{ app_name }} · État généré pour la période du {{ period_start | date_fr }} au {{ period_end | date_fr }}</footer>
     {% else %}<div class="alert alert-warning">Choisissez une année scolaire et une période valide pour consulter l’état.</div>{% endif %}
 </div>
 
 <style>
 .report-heading{text-align:center;margin-bottom:18px}.report-app-name{font-size:11px;color:#555}.report-heading h1{display:inline-block;margin:8px 0;padding:8px 18px;border:2px solid #111;border-radius:4px;background:#f2f2f2;color:#111;font-size:25px;font-weight:900;letter-spacing:1.2px;line-height:1.2}.report-period{color:#333;font-size:13px;font-weight:600}
-.report-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.report-summary>div{border:1px solid #bbb;border-left:4px solid #555;border-radius:5px;padding:10px 14px;text-align:center}.report-summary span{display:block;font-size:10px;color:#666}.report-summary strong{display:block;font-size:18px}.report-summary small{font-size:10px;font-weight:400}.report-table{font-size:11px;line-height:1.35}.report-table thead th{white-space:normal;background:#222;color:#fff}.report-table td{vertical-align:top}.report-table tfoot{border-top:2px solid #222}.report-line{padding:3px 0;border-bottom:1px dotted #bbb}.report-line:last-child{border-bottom:0}.report-footer{margin-top:15px;padding-top:7px;border-top:1px solid #aaa;text-align:right;font-size:10px;color:#666}
-@page{size:A4 landscape;margin:10mm}@media print{body{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print,nav,aside,footer:not(.report-footer),.yn-sidebar,.yn-topbar{display:none!important}main,.container,.container-fluid{width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.payment-report{width:100%;font-size:10pt;line-height:1.35}.report-heading{margin-bottom:12pt}.report-app-name{font-size:8.5pt}.report-heading h1{display:inline-block;margin:5pt 0 7pt;padding:7pt 16pt;border:3px solid #000!important;border-radius:2pt;background:#fff!important;color:#000!important;font-size:18pt!important;font-weight:900!important;letter-spacing:1.2pt;line-height:1.15;break-inside:avoid;page-break-inside:avoid}.report-period{color:#111!important;font-size:10pt;font-weight:700}.report-summary{gap:8pt;margin-bottom:10pt}.report-summary>div{padding:7pt 9pt;border:1pt solid #555;border-left:3pt solid #111}.report-summary span{font-size:8.5pt;color:#222}.report-summary strong{font-size:14pt}.report-summary small{font-size:8pt}.report-table{width:100%;table-layout:fixed;font-size:9.5pt;line-height:1.3;border-collapse:collapse}.report-table thead{display:table-header-group}.report-table th:nth-child(1){width:12%}.report-table th:nth-child(2){width:21%}.report-table th:nth-child(3){width:22%}.report-table th:nth-child(4){width:33%}.report-table th:nth-child(5){width:12%}.report-table td,.report-table th{padding:5pt 6pt;vertical-align:top;overflow-wrap:anywhere}.report-table td:nth-child(5){white-space:nowrap}.report-table tr{break-inside:avoid;page-break-inside:avoid}.report-table td small{font-size:8.5pt;color:#222!important}.report-line{padding:3pt 0;border-bottom:1px dotted #999}.report-table tfoot{break-inside:avoid}.report-footer{margin-top:8pt;font-size:8pt}}
+.report-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}.report-summary>div{border:1px solid #bbb;border-left:4px solid #555;border-radius:5px;padding:10px 14px;text-align:center}.report-summary span{display:block;font-size:10px;color:#666}.report-summary strong{display:block;font-size:18px}.report-summary small{font-size:10px;font-weight:400}.report-table{font-size:11px;line-height:1.35}.report-table thead th{white-space:normal;background:#222;color:#fff}.report-table td{vertical-align:top}.report-table tfoot{border-top:2px solid #222}.report-line{padding:3px 0;border-bottom:1px dotted #bbb}.report-line:last-child{border-bottom:0}.report-print-list{display:none}.report-footer{margin-top:15px;padding-top:7px;border-top:1px solid #aaa;text-align:right;font-size:10px;color:#666}
+.print-receipt{border:1px solid #555;padding:10px 12px;margin:0 0 12px;background:#fff}.print-receipt-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:8px;border-bottom:2px solid #555}.print-receipt-reference{display:flex;flex-direction:column;gap:2px}.print-kicker,.print-total span,.print-lines-heading{font-size:10px;font-weight:800;letter-spacing:.5px;color:#333}.print-receipt-reference>strong{font-size:16px}.print-receipt-date{font-size:12px;color:#333}.print-total{text-align:right;white-space:nowrap}.print-total strong{display:block;font-size:17px}.print-student{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-bottom:1px solid #aaa}.print-student>strong{font-size:15px}.print-student small{font-size:11px;color:#333}.print-lines{padding-top:8px}.print-lines-heading{margin-bottom:4px}.print-line{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:6px 0;border-bottom:1px dotted #aaa;font-size:12px}.print-line>div{display:flex;flex-direction:column;gap:1px}.print-line>div>strong{font-size:12px}.print-line>div>span{font-size:11px;color:#333}.print-line-amount{white-space:nowrap;text-align:right}.print-agent{padding-top:6px;font-size:10px;color:#333}.print-empty{font-size:13px;padding:12px;border:1px solid #777}
+@page{size:A4 portrait;margin:12mm}@media print{body{background:#fff!important;color:#111!important;font-family:Arial,Helvetica,sans-serif!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.no-print,nav,aside,footer:not(.report-footer),.yn-sidebar,.yn-topbar{display:none!important}main,.container,.container-fluid{width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.payment-report{width:100%;font-size:11pt;line-height:1.4}.report-heading{margin-bottom:12pt}.report-app-name{font-size:9pt}.report-heading h1{display:inline-block;margin:5pt 0 8pt;padding:8pt 18pt;border:3px solid #000!important;border-radius:2pt;background:#fff!important;color:#000!important;font-size:20pt!important;font-weight:900!important;letter-spacing:1.2pt;line-height:1.15;break-inside:avoid;page-break-inside:avoid}.report-period{color:#111!important;font-size:11pt;font-weight:700}.report-summary{gap:8pt;margin-bottom:12pt}.report-summary>div{padding:8pt;border:1pt solid #555;border-left:3pt solid #111}.report-summary span{font-size:9pt;color:#111}.report-summary strong{font-size:15pt}.report-summary small{font-size:9pt}.report-screen-table{display:none!important}.report-print-list{display:block!important}.print-receipt{border:1pt solid #444;padding:10pt 12pt;margin:0 0 10pt;break-inside:avoid;page-break-inside:avoid}.print-receipt-top{gap:18pt;padding-bottom:7pt;border-bottom:1.5pt solid #333}.print-kicker,.print-total span,.print-lines-heading{font-size:9pt;color:#111}.print-receipt-reference>strong{font-size:14pt}.print-receipt-date{font-size:10.5pt;color:#111}.print-total strong{font-size:15pt}.print-student{padding:7pt 0;border-bottom:1pt solid #777}.print-student>strong{font-size:13pt}.print-student small{font-size:10pt;color:#111}.print-lines{padding-top:7pt}.print-lines-heading{margin-bottom:3pt}.print-line{gap:12pt;padding:5pt 0;font-size:11pt;break-inside:avoid;page-break-inside:avoid}.print-line>div>strong{font-size:11pt}.print-line>div>span{font-size:10.5pt;color:#111}.print-line-amount{font-size:11pt}.print-agent{padding-top:6pt;font-size:9.5pt;color:#222}.print-empty{font-size:11pt}.report-footer{margin-top:8pt;font-size:9pt}}
 </style>
 {% endblock %}
