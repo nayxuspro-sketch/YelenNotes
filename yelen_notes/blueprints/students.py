@@ -229,7 +229,14 @@ def student_statuses_manage():
                 ).first():
                     raise StudentStatusError("Ce statut existe déjà dans le catalogue.")
                 next_order = max((status.display_order for status in student_statuses), default=0) + 1
-                db.session.add(StudentStatus(establishment_id=establishment_id, label=label, display_order=next_order))
+                db.session.add(
+                    StudentStatus(
+                        establishment_id=establishment_id,
+                        label=label,
+                        display_order=next_order,
+                        is_schooling_mandatory=request.form.get("is_schooling_mandatory") == "1",
+                    )
+                )
                 db.session.commit()
                 flash(f"Statut « {label} » ajouté.", "success")
             elif action in {"rename", "toggle"}:

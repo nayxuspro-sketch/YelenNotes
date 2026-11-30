@@ -12,15 +12,22 @@
 <div class="card mb-3">
     <div class="card-header">Ajouter une valeur</div>
     <div class="card-body">
-        <form method="post" class="row g-2 align-items-end">
+        <form method="post" class="row g-3 align-items-end">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="class_id" value="{{ selected_class.id }}">
             <input type="hidden" name="action" value="add">
-            <div class="col-md-8">
+            <div class="col-md-6">
                 <label class="form-label" for="new-status-label">Nom du statut</label>
                 <input id="new-status-label" class="form-control" name="label" maxlength="60" required placeholder="Ex. PDI, Exonéré, Affecté…">
             </div>
-            <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Ajouter le statut</button></div>
+            <div class="col-md-4">
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="new-status-schooling-mandatory" name="is_schooling_mandatory" value="1">
+                    <label class="form-check-label fw-semibold" for="new-status-schooling-mandatory">Scolarité obligatoire</label>
+                </div>
+                <div class="form-text">Bloque les notes et bulletins tant que le total payé en scolarité est nul.</div>
+            </div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Ajouter le statut</button></div>
         </form>
     </div>
 </div>
@@ -45,7 +52,7 @@
                 <td>
                     <label class="form-check form-switch mb-0">
                         <input class="form-check-input" type="checkbox" name="is_schooling_mandatory" value="1" form="rename-status-{{ student_status.id }}" {% if student_status.is_schooling_mandatory %}checked{% endif %}>
-                        <span class="form-check-label small">Bloquer sans versement de scolarité</span>
+                        <span class="form-check-label small">Scolarité obligatoire</span>
                     </label>
                 </td>
                 <td>{% if student_status.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>

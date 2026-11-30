@@ -112,7 +112,10 @@
                                 <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}"
                                        {% if student_status.id in assigned_student_status_ids %}checked{% endif %}
                                        {% if not can_edit or (not student_status.is_active and student_status.id not in assigned_student_status_ids) %}disabled{% endif %}>
-                                <span class="form-check-label">{{ student_status.label }}{% if not student_status.is_active %} (inactif){% endif %}</span>
+                                <span class="form-check-label">
+                                    {{ student_status.label }}{% if not student_status.is_active %} (inactif){% endif %}
+                                    {% if student_status.is_schooling_mandatory %}<span class="badge text-bg-warning ms-1">Scolarité obligatoire</span>{% endif %}
+                                </span>
                             </label>
                             {% if student_status.id in assigned_student_status_ids and not student_status.is_active %}
                             <input type="hidden" name="student_status_ids" value="{{ student_status.id }}">

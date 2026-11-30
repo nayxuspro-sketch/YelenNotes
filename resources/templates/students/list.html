@@ -157,7 +157,10 @@
                         {% for student_status in student_statuses if student_status.is_active %}
                         <label class="form-check form-check-inline mb-0">
                             <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}">
-                            <span class="form-check-label">{{ student_status.label }}</span>
+                            <span class="form-check-label">
+                                {{ student_status.label }}
+                                {% if student_status.is_schooling_mandatory %}<span class="badge text-bg-warning ms-1">Scolarité obligatoire</span>{% endif %}
+                            </span>
                         </label>
                         {% endfor %}
                         <a class="small align-self-center" href="{{ url_for('students.student_statuses_manage', class_id=selected_class.id) }}">Gérer les statuts</a>

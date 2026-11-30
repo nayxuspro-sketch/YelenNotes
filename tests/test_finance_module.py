@@ -402,6 +402,42 @@ def test_fee_tranche_can_be_modified_with_payment_history_preserved(app, client,
         assert db.session.get(FeeSchedule, schedule_id).academic_level == "CM2"
 
 
+def test_mandatory_schooling_status_excludes_student_from_grades_and_individual_bulletins(
+    app, client, configured_school
+):
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        status = StudentStatus(
+            establishment_id=1,
+            label="Scolarité obligatoire",
+            display_order=1,
+            is_schooling_mandatory=True,
+        )
+        db.session.add(status)
+        db.session.flush()
+        db.session.add(EnrollmentStudentStatus(enrollment_id=enrollment.id, status_id=status.id))
+        db.session.commit()
+        enrollment_id = enrollment.id
+        class_id = enrollment.class_id
+        full_name = enrollment.student.full_name
+
+    grades_page = client.get(
+        f"/notes?class_id={class_id}&period_id={configured_school['t1_id']}"
+    )
+    assert grades_page.status_code == 200
+    assert full_name not in grades_page.get_data(as_text=True)
+
+    bulletin_page = client.get(
+        f"/resultats/bulletins?class_id={class_id}&period_id={configured_school['t1_id']}"
+    )
+    assert bulletin_page.status_code == 200
+    individual_pdf = client.get(
+        f"/resultats/bulletins/pdf?class_id={class_id}&period_id={configured_school['t1_id']}&enrollment_id={enrollment_id}"
+    )
+    assert individual_pdf.status_code == 403
+
+
 def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_school, monkeypatch):
     import yelen_notes.blueprints.operations as operations
 
