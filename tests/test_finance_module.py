@@ -400,3 +400,33 @@ def test_fee_tranche_can_be_modified_with_payment_history_preserved(app, client,
     )
     with app.app_context():
         assert db.session.get(FeeSchedule, schedule_id).academic_level == "CM2"
+
+
+def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        category = FinanceCategory(establishment_id=1, name="Frais communs", is_schooling=False)
+        db.session.add(category)
+        db.session.flush()
+        db.session.add_all([
+            FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
+                        category_id=category.id, name="Tranche sans niveau", academic_level=None,
+                        amount_due=Decimal("1000")),
+            FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
+                        category_id=category.id, name="Tranche CM2", academic_level="CM2",
+                        amount_due=Decimal("2000")),
+            FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
+                        category_id=category.id, name="Tranche CE1", academic_level="CE1",
+                        amount_due=Decimal("1500")),
+        ])
+        db.session.commit()
+
+    html = client.get("/comptabilite/rubriques").get_data(as_text=True)
+    all_levels = html.index("Niveau : Tous les niveaux")
+    ce1 = html.index("Niveau : CE1")
+    cm2 = html.index("Niveau : CM2")
+    assert all_levels < ce1 < cm2
+    assert "Tranche sans niveau" in html and "Tranche CE1" in html and "Tranche CM2" in html

@@ -1134,7 +1134,15 @@ def finance_schedules_manage():
         return redirect(url_for("operations.finance_schedules_manage"))
 
     categories = FinanceCategory.query.filter_by(establishment_id=est_id).order_by(FinanceCategory.name).all()
-    schedules = FeeSchedule.query.filter_by(establishment_id=est_id, school_year_id=selected_year.id).order_by(FeeSchedule.category_id, FeeSchedule.name).all()
+    schedules = FeeSchedule.query.filter_by(establishment_id=est_id, school_year_id=selected_year.id).order_by(
+        FeeSchedule.academic_level.isnot(None), FeeSchedule.academic_level, FeeSchedule.category_id, FeeSchedule.name
+    ).all()
+    schedule_groups = []
+    for schedule in schedules:
+        level_label = schedule.academic_level or "Tous les niveaux"
+        if not schedule_groups or schedule_groups[-1][0] != level_label:
+            schedule_groups.append((level_label, []))
+        schedule_groups[-1][1].append(schedule)
     paid_by_schedule: dict[int, Decimal] = {}
     if schedules:
         paid_rows = (
@@ -1171,6 +1179,7 @@ def finance_schedules_manage():
         selected_year=selected_year,
         categories=categories,
         schedules=schedules,
+        schedule_groups=schedule_groups,
         levels=levels,
         paid_by_schedule=paid_by_schedule,
         fee_category_totals=fee_category_totals,

@@ -88,7 +88,9 @@
     <div class="table-responsive"><table class="table align-middle mb-0">
         <thead><tr><th>Tranche</th><th>Catégorie</th><th>Niveau</th><th>Montant de la tranche</th><th>Échéance initiale</th><th>État</th><th></th></tr></thead>
         <tbody>
-        {% for schedule in schedules %}
+        {% for level_label, level_schedules in schedule_groups %}
+            <tr class="table-light"><th colspan="7" class="py-2">Niveau : {{ level_label }} <span class="small fw-normal text-muted">· {{ level_schedules | length }} tranche(s)</span></th></tr>
+            {% for schedule in level_schedules %}
             {% set schedule_paid = paid_by_schedule.get(schedule.id, 0) %}
             <tr>
                 <td>
@@ -109,6 +111,7 @@
                 </td>
             </tr>
             {% if schedule_paid > 0 %}<tr class="small text-muted"><td colspan="7">Paiements déjà reçus pour un élève : {{ schedule_paid | dec_fr }} FCFA. Le niveau est verrouillé; le nom, l’échéance et le montant restent modifiables, sans descendre sous le montant encaissé.</td></tr>{% endif %}
+            {% endfor %}
         {% else %}<tr><td colspan="7" class="text-center text-muted py-4">Aucune tranche n'est encore configurée pour cette année.</td>{% endfor %}
         </tbody>
     </table></div>
