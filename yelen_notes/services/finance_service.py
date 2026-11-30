@@ -20,6 +20,7 @@ from yelen_notes.models import (
 )
 
 DEFAULT_FINANCE_CATEGORIES = (("Scolarité", True), ("Cotisation APE", False), ("Frais annexes", False))
+PAYMENT_METHODS = ("Espèces", "Mobile Money", "Virement bancaire", "Chèque", "Autre")
 
 
 class FinanceValidationError(ValueError):
@@ -110,6 +111,7 @@ def record_student_payment(
     payment_date: date,
     due_date: date | None,
     notes: str | None = None,
+    payment_method: str = "Espèces",
     recorded_by_id: int | None = None,
 ) -> StudentPayment:
     """Valide un versement partiel ou complet et crée son reçu numéroté."""
@@ -134,12 +136,16 @@ def record_student_payment(
         raise FinanceValidationError("Une date d'échéance est obligatoire lorsqu'un paiement est partiel.")
     if payment_date is None:
         raise FinanceValidationError("La date du paiement est obligatoire.")
+    clean_method = (payment_method or "").strip()
+    if clean_method not in PAYMENT_METHODS:
+        raise FinanceValidationError("Choisissez un mode de paiement valide.")
 
     payment = StudentPayment(
         establishment_id=establishment_id,
         enrollment_id=enrollment.id,
         fee_schedule_id=schedule.id,
         amount=paid_amount,
+        payment_method=clean_method,
         payment_date=payment_date,
         receipt_number="EN ATTENTE",
         fee_category_name_snapshot=schedule.category.name,

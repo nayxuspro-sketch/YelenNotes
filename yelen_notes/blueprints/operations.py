@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import csv
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -20,6 +21,8 @@ from flask import (
     url_for,
 )
 from flask_login import current_user, login_required
+import qrcode
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
@@ -1188,6 +1191,7 @@ def student_payment_record():
                 payment_date=payment_date,
                 due_date=due_date,
                 notes=request.form.get("notes"),
+                payment_method=request.form.get("payment_method", "Espèces"),
                 recorded_by_id=current_user.id,
             )
             record_audit_log(
@@ -1237,9 +1241,55 @@ def student_payment_receipt(payment_id: int):
     payment = db.get_or_404(StudentPayment, payment_id)
     if payment.establishment_id != est_id or not user_can_access_establishment(current_user, est_id):
         abort(403)
+    enrollment = payment.enrollment
+    level = (enrollment.academic_class.level_label or "").strip()
+    fee_schedules = FeeSchedule.query.filter(
+        FeeSchedule.establishment_id == est_id,
+        FeeSchedule.school_year_id == payment.fee_schedule.school_year_id,
+        FeeSchedule.category_id == payment.fee_schedule.category_id,
+        or_(FeeSchedule.academic_level.is_(None), FeeSchedule.academic_level == level),
+    ).all()
+    total_row = FeeCategoryTotal.query.filter_by(
+        establishment_id=est_id,
+        school_year_id=payment.fee_schedule.school_year_id,
+        category_id=payment.fee_schedule.category_id,
+        academic_level=level or ALL_ACADEMIC_LEVELS,
+    ).first()
+    if total_row is None and level:
+        total_row = FeeCategoryTotal.query.filter_by(
+            establishment_id=est_id,
+            school_year_id=payment.fee_schedule.school_year_id,
+            category_id=payment.fee_schedule.category_id,
+            academic_level=ALL_ACADEMIC_LEVELS,
+        ).first()
+    category_total_due = Decimal(str(total_row.total_amount)) if total_row else sum(
+        (Decimal(str(schedule.amount_due)) for schedule in fee_schedules), Decimal("0.00")
+    )
+    schedule_ids = [schedule.id for schedule in fee_schedules]
+    category_total_paid = Decimal(str(
+        db.session.query(db.func.coalesce(db.func.sum(StudentPayment.amount), 0))
+        .filter(
+            StudentPayment.enrollment_id == enrollment.id,
+            StudentPayment.fee_schedule_id.in_(schedule_ids),
+        )
+        .scalar() or 0
+    ))
+    category_remaining = max(Decimal("0.00"), category_total_due - category_total_paid)
+    assigned_statuses = [link.status.label for link in enrollment.student_status_links]
+    qr = qrcode.make(enrollment.student.unique_code)
+    qr_buffer = io.BytesIO()
+    qr.save(qr_buffer, format="PNG")
+    qr_data_uri = "data:image/png;base64," + base64.b64encode(qr_buffer.getvalue()).decode("ascii")
     return render_template(
         "operations/student_payment_receipt.html",
         payment=payment,
         remaining_after=remaining_for_schedule(payment.enrollment_id, payment.fee_schedule),
+        category_total_due=category_total_due,
+        category_total_paid=category_total_paid,
+        category_remaining=category_remaining,
+        payment_status=("Soldé" if category_remaining <= 0 else "En cours" if category_total_paid > 0 else "Non payé"),
+        assigned_statuses=", ".join(assigned_statuses) if assigned_statuses else "Non Affecté",
+        cashier_name=payment.recorded_by.full_name if payment.recorded_by else "Agent comptable",
+        qr_data_uri=qr_data_uri,
         settings=EstablishmentSettings.get_singleton(),
     )

@@ -4,6 +4,8 @@ Cette archive regroupe les sources du catalogue de statuts élèves, du contrôl
 
 Dans « Rubriques et catégories de frais », un montant total peut être défini pour chaque catégorie et chaque niveau scolaire, puis réparti en tranches. Le serveur refuse toute tranche qui ferait dépasser le total; le total ne peut pas non plus être réduit sous la somme des tranches déjà configurées. Les configurations existantes sont reprises par migration en calculant leur total à partir des tranches déjà enregistrées.
 
+Le reçu imprimable suit le modèle fourni : en-tête de l'établissement et numéro de reçu, informations élève/versement avec QR code, totaux dus/versés/restants, tableau récapitulatif et zone de signature. Le mode de paiement est mémorisé (espèces, mobile money, virement, chèque ou autre); les paiements historiques restent compatibles et sont indiqués comme espèces par défaut.
+
 La migration inclut également la reprise sûre d'une tentative SQLite interrompue : elle retire `_alembic_tmp_student_statuses` uniquement si la table source est encore présente et ajoute la colonne des statuts sans reconstruire la table référencée.
 
 Avant application, sauvegardez le dossier de données et la base. Cette archive est un PATCH SOURCE : ce n'est pas un installateur Windows ni un paquet accepté par le menu « Mises à jour ». Pour l'utiliser, remplacez les fichiers correspondants dans le projet source complet, puis laissez Alembic exécuter les migrations au lancement.

@@ -86,6 +86,7 @@ def test_schooling_payment_unlocks_mandatory_student_and_balances_are_automatic(
         )
         db.session.commit()
         assert payment.receipt_number.startswith("REC-2026-")
+        assert payment.payment_method == "Espèces"
         assert remaining_for_schedule(enrollment.id, schedule) == Decimal("7500.00")
         assert financially_blocked_enrollment_ids([enrollment.id]) == set()
         assert enrollment.id in compute_period_class_results(enrollment.academic_class, period).all_rows_by_enrollment
@@ -154,14 +155,19 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
             "fee_schedule_id": schedule_id,
             "amount": "5000",
             "payment_date": "2026-11-25",
+            "payment_method": "Mobile Money",
             "due_date": "",
         },
     )
     assert response.status_code == 302
     receipt = client.get(response.headers["Location"])
     assert receipt.status_code == 200
-    assert "REÇU DE PAIEMENT" in receipt.get_data(as_text=True)
-    assert "REC-2026-" in receipt.get_data(as_text=True)
+    receipt_html = receipt.get_data(as_text=True)
+    assert "REÇU DE PAIEMENT" in receipt_html
+    assert "REC-2026-" in receipt_html
+    assert "MODE DE PAIEMENT" in receipt_html and "Mobile Money" in receipt_html
+    assert "TOTAL DÛ" in receipt_html and "TOTAL VERSÉ" in receipt_html and "RESTE À PAYER" in receipt_html
+    assert "data:image/png;base64," in receipt_html
 
 
 def test_finance_module_is_hidden_and_denied_without_network_license(app, client, configured_school):

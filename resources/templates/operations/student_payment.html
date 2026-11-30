@@ -35,6 +35,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="enrollment_id" value="{{ selected_enrollment.id }}"><input type="hidden" name="fee_schedule_id" value="{{ selected_schedule.id }}">
             <div class="col-md-4"><label class="form-label">Montant versé (FCFA)</label><input class="form-control" type="number" step="0.01" min="0.01" max="{{ remaining }}" name="amount" id="payment-amount" required value="{{ remaining }}"></div>
             <div class="col-md-4"><label class="form-label">Date du paiement</label><input class="form-control" type="date" name="payment_date" value="{{ today_iso }}" required></div>
+            <div class="col-md-4"><label class="form-label">Mode de paiement</label><select class="form-select" name="payment_method" required><option>Espèces</option><option>Mobile Money</option><option>Virement bancaire</option><option>Chèque</option><option>Autre</option></select></div>
             <div class="col-md-4"><label class="form-label">Échéance du solde (si paiement partiel)</label><input class="form-control" type="date" name="due_date" id="payment-due-date" value="{{ selected_schedule.due_date.isoformat() if selected_schedule.due_date else '' }}"></div>
             <div class="col-12"><label class="form-label">Observation (facultative)</label><input class="form-control" name="notes" maxlength="255"></div>
             <div class="col-12"><button class="btn btn-success" type="submit">{{ icon('receipt', 15) }} Enregistrer et générer le reçu</button></div>

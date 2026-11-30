@@ -1400,6 +1400,7 @@ class StudentPayment(db.Model):
     enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
     fee_schedule_id = db.Column(Integer, ForeignKey("fee_schedules.id", ondelete="RESTRICT"), nullable=False, index=True)
     amount = db.Column(Numeric(12, 2), nullable=False)
+    payment_method = db.Column(String(30), nullable=False, default="Espèces", server_default="Espèces")
     payment_date = db.Column(Date, nullable=False, index=True)
     receipt_number = db.Column(String(40), nullable=False)
     fee_category_name_snapshot = db.Column(String(100), nullable=False)

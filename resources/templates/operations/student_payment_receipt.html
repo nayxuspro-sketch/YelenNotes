@@ -1,32 +1,103 @@
 {% extends "base.html" %}
 {% block title %}Reçu {{ payment.receipt_number }}{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center gap-2 mb-3 no-print">
+<div class="receipt-actions no-print d-flex justify-content-between align-items-center gap-2 mb-3">
     <a class="btn btn-outline-secondary" href="{{ url_for('operations.student_payment_record', enrollment_id=payment.enrollment_id, schedule_id=payment.fee_schedule_id) }}">Retour aux paiements</a>
     <button class="btn btn-primary" onclick="window.print()">Imprimer le reçu</button>
 </div>
-<div class="receipt-sheet mx-auto border rounded p-4" style="max-width:760px;background:#fff">
-    <div class="text-center border-bottom pb-3 mb-3">
-        <h1 class="h3 mb-1">{{ settings.school_name or 'Établissement scolaire' }}</h1>
-        {% if settings.address %}<div>{{ settings.address }}</div>{% endif %}
-        {% if settings.phone %}<div>Tél. : {{ settings.phone }}</div>{% endif %}
-        <h2 class="h4 mt-3 mb-1">REÇU DE PAIEMENT</h2>
-        <div class="font-monospace fw-bold">N° {{ payment.receipt_number }}</div>
-    </div>
-    <div class="row g-3 mb-3">
-        <div class="col-6"><strong>Date :</strong> {{ payment.payment_date | date_fr }}</div>
-        <div class="col-6 text-end"><strong>Année scolaire :</strong> {{ payment.fee_schedule.school_year.label }}</div>
-        <div class="col-12"><strong>Élève :</strong> {{ payment.enrollment.student.full_name }} <span class="text-muted">({{ payment.enrollment.student.unique_code }})</span></div>
-        <div class="col-12"><strong>Classe :</strong> {{ payment.enrollment.academic_class.name }} — N° {{ payment.enrollment.roll_number }}</div>
-    </div>
-    <table class="table table-bordered">
-        <thead><tr><th>Catégorie</th><th>Rubrique</th><th class="text-end">Dû</th><th class="text-end">Versé</th><th class="text-end">Reste</th></tr></thead>
-        <tbody><tr><td>{{ payment.fee_category_name_snapshot }}</td><td>{{ payment.fee_name_snapshot }}</td><td class="text-end">{{ payment.amount_due_snapshot | dec_fr }} FCFA</td><td class="text-end fw-bold">{{ payment.amount | dec_fr }} FCFA</td><td class="text-end">{{ remaining_after | dec_fr }} FCFA</td></tr></tbody>
+
+<article class="payment-receipt">
+    <header class="receipt-header">
+        <div class="receipt-logo">
+            {% if settings.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l'établissement">{% endif %}
+        </div>
+        <div class="receipt-school">
+            <h1>{{ settings.school_name or 'Établissement scolaire' }}</h1>
+            {% if settings.school_code %}<div class="receipt-school-sub">N° Agrément : {{ settings.school_code }}</div>{% endif %}
+            {% if settings.ceb %}<div class="receipt-school-sub">{{ settings.ceb }}</div>{% endif %}
+            <div class="receipt-school-contact">
+                {% if settings.address %}{{ settings.address }}{% endif %}{% if settings.locality %} — {{ settings.locality }}{% endif %}
+                {% if settings.phone %} · Tél. : {{ settings.phone }}{% endif %}
+                {% if settings.email %} · {{ settings.email }}{% endif %}
+            </div>
+        </div>
+        <div class="receipt-number-box">
+            <div class="receipt-title">REÇU DE PAIEMENT</div>
+            <div class="receipt-number">Reçu N° : <strong>{{ payment.receipt_number }}</strong></div>
+            <div class="receipt-printed">Émis le {{ payment.created_at | datetime_fr }}</div>
+        </div>
+    </header>
+
+    <section class="receipt-student-panel">
+        <div class="receipt-fields">
+            <div class="receipt-field receipt-field-wide"><span>ÉLÈVE</span><strong>{{ payment.enrollment.student.full_name }}</strong></div>
+            <div class="receipt-field"><span>CLASSE</span><strong>{{ payment.enrollment.academic_class.name }}</strong></div>
+            <div class="receipt-field"><span>MODE DE PAIEMENT</span><strong>{{ payment.payment_method }}</strong></div>
+            <div class="receipt-field"><span>STATUT ÉLÈVE</span><strong>{{ assigned_statuses }}</strong></div>
+            <div class="receipt-field"><span>MATRICULE</span><strong class="receipt-code">{{ payment.enrollment.student.unique_code }}</strong></div>
+            <div class="receipt-field"><span>ANNÉE SCOLAIRE</span><strong>{{ payment.fee_schedule.school_year.label }}</strong></div>
+            <div class="receipt-field"><span>DATE DU VERSEMENT</span><strong>{{ payment.payment_date | date_fr }}</strong></div>
+            <div class="receipt-field"><span>VERSEMENT REÇU</span><strong>{{ payment.amount | dec_fr }} FCFA</strong></div>
+        </div>
+        <div class="receipt-qr-block">
+            <img src="{{ qr_data_uri }}" alt="QR code du matricule élève">
+            <span>{{ payment.enrollment.student.unique_code }}</span>
+        </div>
+    </section>
+
+    <section class="receipt-totals" aria-label="Totaux de la catégorie">
+        <div class="receipt-total-box"><span>TOTAL DÛ</span><strong>{{ category_total_due | dec_fr }} <small>FCFA</small></strong></div>
+        <div class="receipt-total-box"><span>TOTAL VERSÉ</span><strong>{{ category_total_paid | dec_fr }} <small>FCFA</small></strong></div>
+        <div class="receipt-total-box receipt-total-remaining"><span>RESTE À PAYER</span><strong>{{ category_remaining | dec_fr }} <small>FCFA</small></strong></div>
+    </section>
+
+    <table class="receipt-breakdown">
+        <thead><tr><th>RUBRIQUE</th><th>MONTANT DÛ (FCFA)</th><th>TOTAL VERSÉ (FCFA)</th><th>RESTE À PAYER (FCFA)</th><th>STATUT</th></tr></thead>
+        <tbody>
+            <tr>
+                <td>{{ payment.fee_category_name_snapshot }}{% if payment.fee_name_snapshot %} — {{ payment.fee_name_snapshot }}{% endif %}</td>
+                <td>{{ category_total_due | dec_fr }}</td>
+                <td>{{ category_total_paid | dec_fr }}</td>
+                <td>{{ category_remaining | dec_fr }}</td>
+                <td><span class="receipt-status">{{ payment_status }}</span></td>
+            </tr>
+            <tr class="receipt-grand-total"><th>TOTAL</th><th>{{ category_total_due | dec_fr }} FCFA</th><th>{{ category_total_paid | dec_fr }} FCFA</th><th>{{ category_remaining | dec_fr }} FCFA</th><th><span class="receipt-status">{{ payment_status }}</span></th></tr>
+        </tbody>
     </table>
-    {% if payment.due_date %}<p><strong>Échéance du solde restant :</strong> {{ payment.due_date | date_fr }}</p>{% endif %}
-    {% if payment.notes %}<p><strong>Observation :</strong> {{ payment.notes }}</p>{% endif %}
-    <div class="row mt-5 text-center"><div class="col-6"><div class="border-top pt-2 mx-3">Signature du payeur</div></div><div class="col-6"><div class="border-top pt-2 mx-3">Cachet et signature</div></div></div>
-    <p class="small text-muted text-center mt-4 mb-0">Reçu généré par Yelen Notes · {{ payment.created_at | datetime_fr }}</p>
-</div>
-<style>@media print { .no-print, nav, aside, footer { display:none !important; } body { background:#fff !important; } main, .container, .container-fluid { max-width:none !important; margin:0 !important; padding:0 !important; } .receipt-sheet { border:0 !important; border-radius:0 !important; } }</style>
+
+    {% if payment.due_date %}<p class="receipt-due-date"><strong>Échéance du solde restant :</strong> {{ payment.due_date | date_fr }}</p>{% endif %}
+    {% if payment.notes %}<p class="receipt-notes"><strong>Observation :</strong> {{ payment.notes }}</p>{% endif %}
+
+    <footer class="receipt-footer">
+        <div class="receipt-generated">YELEN SCHOOL — Logiciel de gestion scolaire<br>Année scolaire {{ payment.fee_schedule.school_year.label }}</div>
+        <div class="receipt-signature">
+            <span>{{ settings.locality or 'Établissement' }}, le {{ payment.payment_date | date_fr }}</span>
+            <strong>Le comptable</strong>
+            <b>{{ cashier_name }}</b>
+        </div>
+    </footer>
+</article>
+
+<style>
+.payment-receipt{box-sizing:border-box;width:min(100%,1100px);min-height:650px;margin:0 auto;padding:26px 28px;background:#fff;color:#171717;font-family:Arial,Helvetica,sans-serif;border:1px solid #d0d0d0;border-radius:8px;font-size:13px}
+.receipt-header{display:grid;grid-template-columns:92px minmax(0,1fr) 248px;gap:14px;align-items:center;padding-bottom:12px;border-bottom:5px double #222}
+.receipt-logo{display:flex;align-items:center;justify-content:center;min-height:68px}.receipt-logo img{display:block;max-width:78px;max-height:68px;object-fit:contain}
+.receipt-school{text-align:center}.receipt-school h1{margin:0 0 3px;font-size:17px;font-weight:800;letter-spacing:.55px;text-transform:uppercase}.receipt-school-sub{font-size:11px;color:#4c4c4c;line-height:1.35}.receipt-school-contact{margin-top:5px;font-size:11px;color:#444}
+.receipt-number-box{text-align:center}.receipt-title{display:inline-block;padding:6px 12px;border:2px solid #222;border-radius:5px;font-size:16px;font-weight:800;letter-spacing:.7px}.receipt-number{margin-top:6px;font-size:11px;color:#555}.receipt-printed{font-size:10px;color:#666;margin-top:2px}
+.receipt-student-panel{display:grid;grid-template-columns:minmax(0,1fr) 86px;gap:13px;margin-top:12px;padding:9px 11px;background:#f7f7f7;border:1px solid #c9c9c9;border-radius:6px}.receipt-fields{display:grid;grid-template-columns:1.3fr .8fr .9fr .85fr;column-gap:15px;row-gap:7px}.receipt-field{min-width:0;border-bottom:1px dashed #d3d3d3;padding-bottom:3px}.receipt-field span{display:block;font-size:9px;color:#666;letter-spacing:.25px}.receipt-field strong{display:block;overflow-wrap:anywhere;font-size:12px;font-weight:700}.receipt-field-wide{grid-column:span 2}.receipt-field-wide strong{font-size:14px}.receipt-code{letter-spacing:.6px}.receipt-qr-block{display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:1px dashed #ccc;padding-left:10px}.receipt-qr-block img{width:68px;height:68px;image-rendering:pixelated}.receipt-qr-block span{margin-top:2px;font-size:8px;color:#666}
+.receipt-totals{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 7px}.receipt-total-box{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:59px;padding:5px 8px;border:2px solid #bbb;border-radius:5px}.receipt-total-box span{font-size:9px;color:#555}.receipt-total-box strong{font-size:19px;line-height:1.2}.receipt-total-box small{font-size:10px;font-weight:500}.receipt-total-remaining{background:#f0f0f0}
+.receipt-breakdown{width:100%;border-collapse:collapse;font-size:11px}.receipt-breakdown th,.receipt-breakdown td{padding:4px 6px;border-bottom:1px solid #999;text-align:right}.receipt-breakdown thead th{background:#171717;color:#fff;font-size:10px}.receipt-breakdown th:first-child,.receipt-breakdown td:first-child{text-align:left}.receipt-breakdown tbody tr:first-child td{border-bottom:2px solid #444}.receipt-grand-total th{font-weight:800;border-bottom:3px double #222}.receipt-status{display:inline-block;padding:1px 8px;border:1px solid #999;border-radius:12px;background:#eee;font-size:9px;white-space:nowrap}
+.receipt-due-date,.receipt-notes{margin:8px 0 0;font-size:11px}.receipt-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:16px;padding-top:7px}.receipt-generated{font-size:10px;color:#666;line-height:1.5}.receipt-signature{display:flex;min-width:250px;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}.receipt-signature span{font-size:11px;color:#444}.receipt-signature strong{margin-top:4px;color:#253d69}.receipt-signature b{margin-top:20px;font-size:13px}
+@media(max-width:700px){.payment-receipt{padding:16px}.receipt-header{grid-template-columns:58px minmax(0,1fr);}.receipt-logo img{max-width:54px}.receipt-number-box{grid-column:1/-1}.receipt-school h1{font-size:14px}.receipt-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-field-wide{grid-column:span 2}.receipt-qr-block{width:70px}.receipt-breakdown{font-size:9px}.receipt-breakdown th,.receipt-breakdown td{padding:3px 2px}.receipt-total-box strong{font-size:15px}.receipt-footer{align-items:flex-start;flex-direction:column}.receipt-signature{align-items:flex-start;text-align:left}}
+@page{size:A4 landscape;margin:9mm}
+@media print{
+    body{background:#fff!important;color:#111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .no-print,nav,aside,footer:not(.receipt-footer),.yn-sidebar,.yn-topbar{display:none!important}
+    main,.container,.container-fluid{width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+    .payment-receipt{width:100%;max-width:none;min-height:0;margin:0;padding:0;border:0;border-radius:0;font-size:10px;overflow:visible}
+    .receipt-header{grid-template-columns:75px minmax(0,1fr) 210px;gap:8px;padding-bottom:7px}.receipt-logo img{max-width:65px;max-height:56px}.receipt-school h1{font-size:14px}.receipt-school-sub,.receipt-school-contact{font-size:9px}.receipt-title{font-size:13px;padding:4px 8px}.receipt-number,.receipt-printed{font-size:9px}
+    .receipt-student-panel{grid-template-columns:minmax(0,1fr) 76px;gap:8px;margin-top:8px;padding:6px 8px}.receipt-fields{column-gap:9px;row-gap:4px}.receipt-field span{font-size:8px}.receipt-field strong{font-size:10px}.receipt-field-wide strong{font-size:11px}.receipt-qr-block img{width:58px;height:58px}
+    .receipt-totals{gap:7px;margin:8px 0 5px}.receipt-total-box{min-height:48px}.receipt-total-box strong{font-size:16px}.receipt-breakdown{font-size:9px}.receipt-breakdown th,.receipt-breakdown td{padding:3px 5px}.receipt-breakdown thead th{font-size:9px}.receipt-footer{margin-top:10px;padding-top:4px}.receipt-generated,.receipt-signature span{font-size:9px}.receipt-signature b{margin-top:11px;font-size:11px}
+}
+</style>
 {% endblock %}
