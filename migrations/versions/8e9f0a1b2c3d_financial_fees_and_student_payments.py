@@ -25,8 +25,13 @@ def upgrade():
                 )
             op.drop_table("_alembic_tmp_student_statuses")
 
-    with op.batch_alter_table("student_statuses") as batch_op:
-        batch_op.add_column(sa.Column("is_schooling_mandatory", sa.Boolean(), nullable=False, server_default=sa.text("0")))
+    # ADD COLUMN is supported directly by SQLite and leaves the parent table
+    # in place. Batch mode rebuilds it, which fails when enrollments already
+    # reference student_statuses and SQLite foreign-key checks are enabled.
+    op.add_column(
+        "student_statuses",
+        sa.Column("is_schooling_mandatory", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+    )
 
     op.create_table(
         "finance_categories",
