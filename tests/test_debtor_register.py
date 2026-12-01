@@ -97,4 +97,14 @@ def test_debtor_register_groups_outstanding_balances_by_class_and_category(app, 
     assert "KABORE Awa" in extracted
     assert "Scolarité" in extracted
     assert "Cotisation APE" in extracted
-    assert "7 500,00" in extracted or "7 500,00" in extracted
+    words = pdf[0].get_text("words")
+    left_label = next(word for word in words if word[4] == "ÉLÈVES" and word[1] < 200 and word[0] < 400)
+    left_value = next(word for word in words if word[4] == "1" and left_label[3] < word[1] < left_label[3] + 60 and word[0] < 400)
+    right_label = next(word for word in words if word[4] == "SOLDE" and word[1] < 200 and word[0] > 400)
+    right_value = next(word for word in words if word[4] == "9" and right_label[3] < word[1] < right_label[3] + 60 and word[0] > 400)
+    # Les indicateurs sont sur des rangées distinctes avec un écart vertical net.
+    assert left_value[1] - left_label[3] >= 10
+    assert right_value[1] - right_label[3] >= 10
+    extracted_text = " ".join("\\n".join(page.get_text() for page in pdf).split())
+    assert "9 500,00 FCFA" in extracted_text or "9 500,00 FCFA" in extracted_text
+    assert "7 500,00" in extracted_text or "7 500,00" in extracted_text

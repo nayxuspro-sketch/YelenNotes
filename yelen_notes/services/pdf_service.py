@@ -326,6 +326,14 @@ def generate_debtor_register_pdf(
         textColor=colors.HexColor("#172B43"), spaceBefore=4 * mm, spaceAfter=2 * mm,
         keepWithNext=True,
     )
+    summary_label_style = ParagraphStyle(
+        "DebtorRegisterSummaryLabel", parent=styles["cell_bold_center"], fontSize=8.5, leading=12,
+        textColor=colors.HexColor("#405064"),
+    )
+    summary_value_style = ParagraphStyle(
+        "DebtorRegisterSummaryValue", parent=styles["cell_bold_center"], fontSize=16, leading=21,
+        textColor=colors.HexColor("#15283D"),
+    )
     head_style = ParagraphStyle(
         "DebtorRegisterTableHeader", parent=styles["cell_bold_center"], fontSize=8.5, leading=10,
         textColor=colors.white,
@@ -347,22 +355,28 @@ def generate_debtor_register_pdf(
         subtitle_style,
     ))
     summary = Table(
-        [[
-            Paragraph(f"<b>ÉLÈVES REDEVABLES</b><br/><font size=13>{debtor_count}</font>", styles["cell_center"]),
-            Paragraph(
-                f"<b>SOLDE TOTAL À RECOUVRER</b><br/><font size=13><b>{money(outstanding_total)} FCFA</b></font>",
-                styles["cell_center"],
-            ),
-        ]],
+        [
+            [
+                Paragraph("ÉLÈVES REDEVABLES", summary_label_style),
+                Paragraph("SOLDE TOTAL À RECOUVRER", summary_label_style),
+            ],
+            [
+                Paragraph(str(debtor_count), summary_value_style),
+                Paragraph(f"{money(outstanding_total)} FCFA", summary_value_style),
+            ],
+        ],
         colWidths=[usable_width * 0.5, usable_width * 0.5],
+        rowHeights=[9 * mm, 13 * mm],
     )
     summary.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EEF2F6")),
         ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#9AA7B4")),
         ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#C5CDD5")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 7),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 2 * mm),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3 * mm),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3 * mm),
     ]))
     story.extend([summary, Spacer(1, 4 * mm)])
 
