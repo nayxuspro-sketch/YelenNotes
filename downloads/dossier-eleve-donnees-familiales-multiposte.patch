@@ -1,0 +1,445 @@
+diff --git a/migrations/versions/d3e4f5a6b7c8_network_student_family_and_birth_details.py b/migrations/versions/d3e4f5a6b7c8_network_student_family_and_birth_details.py
+new file mode 100644
+index 0000000..d232031
+--- /dev/null
++++ b/migrations/versions/d3e4f5a6b7c8_network_student_family_and_birth_details.py
+@@ -0,0 +1,35 @@
++"""Ajoute les informations de naissance et des parents aux dossiers élèves."""
++
++from alembic import op
++import sqlalchemy as sa
++
++
++revision = "d3e4f5a6b7c8"
++down_revision = "c2d3e4f5a6b7"
++branch_labels = None
++depends_on = None
++
++
++def upgrade():
++    bind = op.get_bind()
++    inspector = sa.inspect(bind)
++    if "students" not in inspector.get_table_names():
++        return
++    existing = {column["name"] for column in inspector.get_columns("students")}
++    if "birth_place" not in existing:
++        op.add_column("students", sa.Column("birth_place", sa.String(length=120), nullable=True))
++    if "father_name" not in existing:
++        op.add_column("students", sa.Column("father_name", sa.String(length=150), nullable=True))
++    if "mother_name" not in existing:
++        op.add_column("students", sa.Column("mother_name", sa.String(length=150), nullable=True))
++
++
++def downgrade():
++    bind = op.get_bind()
++    inspector = sa.inspect(bind)
++    if "students" not in inspector.get_table_names():
++        return
++    existing = {column["name"] for column in inspector.get_columns("students")}
++    for column_name in ("mother_name", "father_name", "birth_place"):
++        if column_name in existing:
++            op.drop_column("students", column_name)
+diff --git a/resources/templates/students/detail.html b/resources/templates/students/detail.html
+index a237f1c..660f129 100644
+--- a/resources/templates/students/detail.html
++++ b/resources/templates/students/detail.html
+@@ -90,6 +90,26 @@
+                         </div>
+                     </div>
+ 
++                    {% if network_personal_data_enabled %}
++                    <div class="row g-3 mb-3">
++                        <div class="col-md-4">
++                            <label class="form-label">Lieu de naissance</label>
++                            <input type="text" name="birth_place" class="form-control" maxlength="120"
++                                   value="{{ student.birth_place or '' }}" {% if not can_edit %}disabled{% endif %}>
++                        </div>
++                        <div class="col-md-4">
++                            <label class="form-label">Nom du père</label>
++                            <input type="text" name="father_name" class="form-control" maxlength="150"
++                                   value="{{ student.father_name or '' }}" {% if not can_edit %}disabled{% endif %}>
++                        </div>
++                        <div class="col-md-4">
++                            <label class="form-label">Nom de la mère</label>
++                            <input type="text" name="mother_name" class="form-control" maxlength="150"
++                                   value="{{ student.mother_name or '' }}" {% if not can_edit %}disabled{% endif %}>
++                        </div>
++                    </div>
++                    {% endif %}
++
+                     <div class="row g-3 mb-3">
+                         <div class="col-md-6">
+                             <label class="form-label">Scolarité</label>
+diff --git a/resources/templates/students/list.html b/resources/templates/students/list.html
+index afad9f8..db33995 100644
+--- a/resources/templates/students/list.html
++++ b/resources/templates/students/list.html
+@@ -151,6 +151,20 @@
+                     <label class="form-label">Numéro (auto si vide)</label>
+                     <input type="number" name="roll_number" class="form-control form-control-sm" min="1">
+                 </div>
++                {% if network_personal_data_enabled %}
++                <div class="col-md-4">
++                    <label class="form-label">Lieu de naissance</label>
++                    <input type="text" name="birth_place" class="form-control form-control-sm" maxlength="120">
++                </div>
++                <div class="col-md-4">
++                    <label class="form-label">Nom du père</label>
++                    <input type="text" name="father_name" class="form-control form-control-sm" maxlength="150">
++                </div>
++                <div class="col-md-4">
++                    <label class="form-label">Nom de la mère</label>
++                    <input type="text" name="mother_name" class="form-control form-control-sm" maxlength="150">
++                </div>
++                {% endif %}
+                 <div class="col-12">
+                     <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
+                     <div class="d-flex flex-wrap gap-3">
+diff --git a/tests/test_network_student_personal_data.py b/tests/test_network_student_personal_data.py
+new file mode 100644
+index 0000000..e4711b6
+--- /dev/null
++++ b/tests/test_network_student_personal_data.py
+@@ -0,0 +1,55 @@
++from conftest import extract_csrf_token
++from yelen_notes.models import Student
++
++
++def _login_admin(client):
++    page = client.get("/connexion", follow_redirects=True)
++    return client.post(
++        "/connexion",
++        data={"csrf_token": extract_csrf_token(page.data), "username": "admin", "password": "AdminPass2026!"},
++        follow_redirects=True,
++    )
++
++
++def test_network_student_fields_are_shown_with_multiposte_license(
++    network_license, client, configured_school
++):
++    assert _login_admin(client).status_code == 200
++    response = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
++    assert response.status_code == 200
++    html = response.get_data(as_text=True)
++    assert 'name="birth_place"' in html
++    assert 'name="father_name"' in html
++    assert 'name="mother_name"' in html
++
++
++def test_unlicensed_student_creation_ignores_network_personal_data(client, configured_school):
++    assert _login_admin(client).status_code == 200
++    page = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
++    assert page.status_code == 200
++    html = page.get_data(as_text=True)
++    assert 'name="birth_place"' not in html
++    assert 'name="father_name"' not in html
++    assert 'name="mother_name"' not in html
++
++    response = client.post(
++        "/eleves",
++        data={
++            "csrf_token": extract_csrf_token(page.data),
++            "class_id": configured_school["cm2_id"],
++            "last_name": "TESTLICENCE",
++            "first_names": "Dossier",
++            "sex": "F",
++            "birth_date": "2015-01-15",
++            "birth_place": "Donnée non autorisée",
++            "father_name": "Parent non autorisé",
++            "mother_name": "Parent non autorisé",
++        },
++        follow_redirects=True,
++    )
++    assert response.status_code == 200
++    with client.application.app_context():
++        student = Student.query.filter_by(last_name="TESTLICENCE").one()
++        assert student.birth_place is None
++        assert student.father_name is None
++        assert student.mother_name is None
+diff --git a/tests/test_school_enrollment_certificates.py b/tests/test_school_enrollment_certificates.py
+index 3e6c1be..0c3a1ac 100644
+--- a/tests/test_school_enrollment_certificates.py
++++ b/tests/test_school_enrollment_certificates.py
+@@ -29,6 +29,9 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
+             first_names="Doriane Marie Ramia",
+             sex="F",
+             birth_date=date(2009, 6, 3),
++            birth_place="Ouagadougou",
++            father_name="Issa SEDGHO",
++            mother_name="Aïcha SEDGHO",
+         )
+         year_id = configured_school["year_id"]
+         enrollment_id = enrollment.id
+@@ -73,6 +76,9 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
+     assert "CM2 A" in text
+     assert "féminin" in text
+     assert "03/06/2009" in text
++    assert "Ouagadougou" in text
++    assert "Issa SEDGHO" in text
++    assert "Aïcha SEDGHO" in text
+     assert "DIRECTEUR DE TEST" in text
+ 
+     # Le matricule seul ne suffit pas : l'inscription doit exister dans l'année sélectionnée.
+diff --git a/yelen_notes/blueprints/operations.py b/yelen_notes/blueprints/operations.py
+index 0e32576..0a55eb8 100644
+--- a/yelen_notes/blueprints/operations.py
++++ b/yelen_notes/blueprints/operations.py
+@@ -1533,6 +1533,9 @@ def school_enrollment_certificate_pdf(enrollment_id: int):
+         signatory_name=signatory_name,
+         signatory_title=signatory_title,
+         printed_by=current_user.full_name,
++        birth_place=enrollment.student.birth_place,
++        father_name=enrollment.student.father_name,
++        mother_name=enrollment.student.mother_name,
+     )
+     record_audit_log(
+         "SCHOOL_CERTIFICATE_PDF_EXPORT",
+diff --git a/yelen_notes/blueprints/students.py b/yelen_notes/blueprints/students.py
+index a808b36..fd5a23e 100644
+--- a/yelen_notes/blueprints/students.py
++++ b/yelen_notes/blueprints/students.py
+@@ -5,7 +5,7 @@ from __future__ import annotations
+ from datetime import datetime
+ import io
+ 
+-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
++from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
+ from flask_login import current_user, login_required
+ from sqlalchemy import or_
+ from sqlalchemy.exc import IntegrityError
+@@ -59,6 +59,11 @@ from yelen_notes.services.student_service import (
+ students_bp = Blueprint("students", __name__)
+ 
+ 
++def _has_multiposte_license() -> bool:
++    evaluation = getattr(g, "runtime_license_evaluation", None)
++    return bool(evaluation and evaluation.allowed and evaluation.license_type == "MULTIPOSTE")
++
++
+ @students_bp.route("/eleves", methods=["GET", "POST"])
+ @any_permission_required("students.view", "enrollments.view", module="students")
+ def students_list():
+@@ -81,6 +86,7 @@ def students_list():
+ 
+     can_edit = user_can_create_class_students(current_user, selected_class)
+     can_edit_students = user_can_edit_class_students(current_user, selected_class)
++    network_personal_data_enabled = _has_multiposte_license()
+     student_statuses = []
+     if selected_class is not None:
+         establishment_id = selected_class.establishment_id or selected_class.school_year.establishment_id or 1
+@@ -111,6 +117,15 @@ def students_list():
+             flash("Veuillez saisir une date de naissance valide.", "danger")
+             return redirect(url_for("students.students_list", class_id=selected_class.id))
+ 
++        network_details = (
++            {
++                "birth_place": request.form.get("birth_place"),
++                "father_name": request.form.get("father_name"),
++                "mother_name": request.form.get("mother_name"),
++            }
++            if network_personal_data_enabled
++            else {}
++        )
+         try:
+             status_rows = validate_student_status_ids(
+                 request.form.getlist("student_status_ids"),
+@@ -122,6 +137,7 @@ def students_list():
+                 first_names=first_names,
+                 sex=sex,
+                 birth_date=bdate,
++                **network_details,
+                 roll_number=roll_number,
+                 unique_code=unique_code,
+                 schooling_status=schooling,
+@@ -190,6 +206,7 @@ def students_list():
+         sort_by=sort_by,
+         can_edit=can_edit,
+         can_edit_students=can_edit_students,
++        network_personal_data_enabled=network_personal_data_enabled,
+         student_statuses=student_statuses,
+     )
+ 
+@@ -294,6 +311,7 @@ def student_detail(enrollment_id: int):
+         abort(403)
+ 
+     can_edit = user_can_edit_class_students(current_user, ac)
++    network_personal_data_enabled = _has_multiposte_license()
+     can_toggle_status = (
+         has_permission(current_user, "students.delete")
+         and user_can_access_establishment(current_user, ac.establishment_id)
+@@ -359,6 +377,15 @@ def student_detail(enrollment_id: int):
+                 unique_code=request.form.get("unique_code"),
+                 schooling_status=request.form.get("schooling_status"),
+                 repeated_class_detail=request.form.get("repeated_class_detail"),
++                **(
++                    {
++                        "birth_place": request.form.get("birth_place"),
++                        "father_name": request.form.get("father_name"),
++                        "mother_name": request.form.get("mother_name"),
++                    }
++                    if network_personal_data_enabled
++                    else {}
++                ),
+                 observations=request.form.get("observations"),
+                 commit=False,
+             )
+@@ -399,6 +426,7 @@ def student_detail(enrollment_id: int):
+         prev_enrollment_id=prev_enrollment_id,
+         next_enrollment_id=next_enrollment_id,
+         student_statuses=student_statuses,
++        network_personal_data_enabled=network_personal_data_enabled,
+     )
+ 
+ 
+diff --git a/yelen_notes/models/entities.py b/yelen_notes/models/entities.py
+index f3b3163..2e6133e 100644
+--- a/yelen_notes/models/entities.py
++++ b/yelen_notes/models/entities.py
+@@ -1011,6 +1011,9 @@ class Student(db.Model):
+     first_names = db.Column(String(150), nullable=False)
+     sex = db.Column(String(1), nullable=False)
+     birth_date = db.Column(Date, nullable=False)
++    birth_place = db.Column(String(120), nullable=True)
++    father_name = db.Column(String(150), nullable=True)
++    mother_name = db.Column(String(150), nullable=True)
+     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+ 
+diff --git a/yelen_notes/services/pdf_service.py b/yelen_notes/services/pdf_service.py
+index 95a6d97..bdb9567 100644
+--- a/yelen_notes/services/pdf_service.py
++++ b/yelen_notes/services/pdf_service.py
+@@ -302,6 +302,9 @@ def generate_school_enrollment_certificate_pdf(
+     signatory_name: str,
+     signatory_title: str,
+     printed_by: str,
++    birth_place: str | None = None,
++    father_name: str | None = None,
++    mother_name: str | None = None,
+ ) -> bytes:
+     """Génère un certificat de scolarité pour une inscription active précise."""
+     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+@@ -368,10 +371,18 @@ def generate_school_enrollment_certificate_pdf(
+         "EnrollmentCertificateBody", fontName=font_reg, fontSize=13, leading=19,
+         alignment=4, textColor=colors.black,
+     )
++    birth_details = []
++    if (birth_place or "").strip():
++        birth_details.append(f"lieu de naissance : <b>{_safe(birth_place.strip())}</b>")
++    if (father_name or "").strip():
++        birth_details.append(f"père : <b>{_safe(father_name.strip())}</b>")
++    if (mother_name or "").strip():
++        birth_details.append(f"mère : <b>{_safe(mother_name.strip())}</b>")
++    birth_details_sentence = f" ({'; '.join(birth_details)})" if birth_details else ""
+     school_sentence = (
+         f"Je soussigné(e) <b>{_safe(signatory_name)}</b>, {_safe(signatory_title)} de l'établissement "
+         f"<b>{_safe(school_name)}</b>, certifie que l'élève <b>{_safe(student_name)}</b>, sexe "
+-        f"{gender_label}, {born_word} le <b>{birth_date.strftime('%d/%m/%Y')}</b>, "
++        f"{gender_label}, {born_word} le <b>{birth_date.strftime('%d/%m/%Y')}</b>{birth_details_sentence}, "
+         f"est {enrolled_word} au registre matricule sous le numéro <b>{_safe(student_code)}</b> "
+         f"et fréquente l'établissement en classe de <b>{_safe(class_name)}</b> au titre de l'année scolaire "
+         f"<b>{_safe(school_year_label)}</b>."
+diff --git a/yelen_notes/services/student_service.py b/yelen_notes/services/student_service.py
+index 59afa60..1a06e2d 100644
+--- a/yelen_notes/services/student_service.py
++++ b/yelen_notes/services/student_service.py
+@@ -8,6 +8,9 @@ from yelen_notes.extensions import db
+ from yelen_notes.models import AcademicClass, ClassEnrollment, Student, utcnow_naive
+ 
+ 
++_UNSET = object()
++
++
+ class StudentValidationError(ValueError):
+     """Erreur fonctionnelle lors de la création ou modification d'une fiche élève."""
+ 
+@@ -72,6 +75,9 @@ def create_and_enroll_student(
+     first_names: str,
+     sex: str,
+     birth_date: date,
++    birth_place: str | None = None,
++    father_name: str | None = None,
++    mother_name: str | None = None,
+     roll_number: int | None = None,
+     unique_code: str | None = None,
+     schooling_status: str | None = None,
+@@ -84,6 +90,9 @@ def create_and_enroll_student(
+     clean_last = normalize_last_name(last_name)
+     clean_first = normalize_first_names(first_names)
+     clean_sex = (sex or "").strip().upper()
++    clean_birth_place = (birth_place or "").strip()[:120] or None
++    clean_father_name = (father_name or "").strip()[:150] or None
++    clean_mother_name = (mother_name or "").strip()[:150] or None
+ 
+     if not clean_last or not clean_first:
+         raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
+@@ -124,6 +133,9 @@ def create_and_enroll_student(
+             first_names=clean_first,
+             sex=clean_sex,
+             birth_date=birth_date,
++            birth_place=clean_birth_place,
++            father_name=clean_father_name,
++            mother_name=clean_mother_name,
+         )
+         db.session.add(student)
+         db.session.flush()
+@@ -141,6 +153,13 @@ def create_and_enroll_student(
+                 f"Cet élève ({student.unique_code}) est déjà inscrit dans la classe "
+                 f"{already_same_year.academic_class.name} pour cette année scolaire."
+             )
++        # Lors d'une réinscription par matricule, les valeurs vides ne remplacent pas le dossier permanent.
++        if clean_birth_place:
++            student.birth_place = clean_birth_place
++        if clean_father_name:
++            student.father_name = clean_father_name
++        if clean_mother_name:
++            student.mother_name = clean_mother_name
+ 
+     assigned_roll = roll_number if (roll_number and roll_number > 0) else next_roll_number(academic_class.id)
+     enrollment = ClassEnrollment(
+@@ -165,6 +184,9 @@ def update_student_and_enrollment(
+     first_names: str,
+     sex: str,
+     birth_date: date,
++    birth_place: str | None | object = _UNSET,
++    father_name: str | None | object = _UNSET,
++    mother_name: str | None | object = _UNSET,
+     roll_number: int | None = None,
+     unique_code: str | None = None,
+     schooling_status: str | None = None,
+@@ -224,6 +246,15 @@ def update_student_and_enrollment(
+     new_schooling = (schooling_status or "").strip()[:120] or None
+     new_repeated = (repeated_class_detail or "").strip()[:150] or None
+     new_obs = (observations or "").strip() or None
++    new_birth_place = (
++        student.birth_place if birth_place is _UNSET else (str(birth_place or "").strip()[:120] or None)
++    )
++    new_father_name = (
++        student.father_name if father_name is _UNSET else (str(father_name or "").strip()[:150] or None)
++    )
++    new_mother_name = (
++        student.mother_name if mother_name is _UNSET else (str(mother_name or "").strip()[:150] or None)
++    )
+ 
+     changes: dict[str, dict[str, str]] = {}
+ 
+@@ -238,6 +269,9 @@ def update_student_and_enrollment(
+     _track("first_names", student.first_names, clean_first)
+     _track("sex", student.sex, clean_sex)
+     _track("birth_date", student.birth_date.isoformat(), birth_date.isoformat())
++    _track("birth_place", student.birth_place, new_birth_place)
++    _track("father_name", student.father_name, new_father_name)
++    _track("mother_name", student.mother_name, new_mother_name)
+     _track("roll_number", enrollment.roll_number, new_roll)
+     _track("schooling_status", enrollment.schooling_status, new_schooling)
+     _track("repeated_class_detail", enrollment.repeated_class_detail, new_repeated)
+@@ -249,6 +283,9 @@ def update_student_and_enrollment(
+         student.first_names = clean_first
+         student.sex = clean_sex
+         student.birth_date = birth_date
++        student.birth_place = new_birth_place
++        student.father_name = new_father_name
++        student.mother_name = new_mother_name
+         student.updated_at = utcnow_naive()
+ 
+         enrollment.roll_number = new_roll
