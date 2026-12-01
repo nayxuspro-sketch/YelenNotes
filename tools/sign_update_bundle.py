@@ -17,8 +17,32 @@ from yelen_notes.services.update_service import inspect_signable_update_zip
 from yelen_notes.services.update_signature import (
     create_signed_update_bundle,
     load_private_key,
+    load_public_key,
     public_key_id,
 )
+
+
+PASSPHRASE_ENV = "OVICLOUD_UPDATE_KEY_PASSPHRASE"
+
+
+def _read_passphrase() -> bytes:
+    """Lit la phrase secrète depuis l'environnement CI ou la demande localement."""
+    passphrase = os.environ.pop(PASSPHRASE_ENV, None)
+    if passphrase is None:
+        passphrase = getpass("Phrase secrète de la clé privée : ")
+    if not passphrase:
+        raise ValueError("La phrase secrète de la clé privée est vide.")
+    return passphrase.encode("utf-8")
+
+
+def _validate_signing_key(private_key, public_key_path: Path | None = None) -> None:
+    """Refuse de signer avec une clé qui n'est pas celle provisionnée chez les clients."""
+    trusted_path = public_key_path or ROOT / "config" / "ovicloud_update_pub.pem"
+    if not trusted_path.is_file():
+        raise ValueError("Clé publique de confiance introuvable dans config/ovicloud_update_pub.pem.")
+    trusted_key = load_public_key(trusted_path.read_bytes())
+    if public_key_id(private_key.public_key()) != public_key_id(trusted_key):
+        raise ValueError("La clé privée ne correspond pas à la clé publique de confiance des clients.")
 
 
 def main() -> int:
@@ -44,8 +68,8 @@ def main() -> int:
     try:
         payload = package_path.read_bytes()
         version, _prefix = inspect_signable_update_zip(payload)
-        passphrase = getpass("Phrase secrète de la clé privée : ").encode("utf-8")
-        private_key = load_private_key(key_path.read_bytes(), passphrase)
+        private_key = load_private_key(key_path.read_bytes(), _read_passphrase())
+        _validate_signing_key(private_key)
         signed = create_signed_update_bundle(payload, version=version, private_key=private_key)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

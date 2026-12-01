@@ -52,3 +52,26 @@ Ajoutez `-PublishOnline` seulement après la recette de prépublication. Sans ce
 - Ne diffusez pas largement tant que la recette réelle Windows n'est pas réussie.
 
 La rotation ou révocation de la clé de publication exige une mise à jour de confiance préalable. Ne retirez pas la clé de vérification de licence et ne réémettez pas les licences dans le cadre d'une mise à jour logicielle normale.
+
+## 4. Publication automatisée approuvée par GitHub Actions
+
+Le workflow `.github/workflows/publish-update.yml` automatise le build Windows, les tests, la signature et la création d'une GitHub Release. Il ne se déclenche pas sur un push ou une pull request : un responsable lance explicitement **Actions → Publish signed Windows update → Run workflow** depuis `main`, saisit le tag correspondant à `VERSION.txt` et les notes de version, puis un approbateur autorisé doit approuver l'environnement `signed-release`.
+
+### Configuration initiale par le propriétaire du dépôt
+
+1. Dans **Settings → Environments**, créer l'environnement `signed-release`.
+2. Restreindre les déploiements à la branche `main` et définir les approbateurs requis. Sans cette protection configurée, le job peut démarrer sans approbation.
+3. Dans les **secrets de cet environnement seulement** (pas dans le dépôt, les variables, les fichiers, les journaux ou les artefacts), ajouter :
+   - `OVICLOUD_UPDATE_PRIVATE_KEY_B64` : le contenu du PEM privé chiffré, encodé en Base64;
+   - `OVICLOUD_UPDATE_KEY_PASSPHRASE` : sa phrase secrète.
+4. Confirmer que `config/ovicloud_update_pub.pem` correspond à cette clé. Le signataire vérifie maintenant cette correspondance et refuse une clé différente avant de produire le paquet.
+
+Pour encoder le fichier privé sur le poste sécurisé qui le détient (la commande affiche le résultat dans ce terminal; ne le collez que dans le champ **Environment secret** correspondant, jamais dans le dépôt ou le chat) :
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('D:\CoffreHorsLigne\ovicloud-update-ed25519.pem'))
+```
+
+Une fois les changements fusionnés dans `main`, le propriétaire lance le workflow avec un tag inédit qui correspond exactement à `VERSION.txt`. GitHub attend l'approbation configurée, puis le runner Windows reconstruit l'application, exécute les tests, signe le paquet et publie la release. Le runner supprime sa copie temporaire de la clé à la fin du job. Pour un client sans Internet, le même asset signé de la release peut être remis sur support sécurisé et importé hors ligne.
+
+**Choix de sécurité :** cette option automatise la publication mais rend la clé disponible au runner GitHub pendant le job; elle est donc moins isolée qu'une signature hors ligne. Utilisez un environnement protégé, des approbateurs, une branche `main` protégée et les secrets d'environnement. Si la politique impose que la clé privée ne soit jamais utilisée sur un serveur CI, ne configurez pas ces secrets et utilisez la procédure manuelle hors ligne.

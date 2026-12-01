@@ -1,8 +1,17 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
 
-from yelen_notes.services.update_signature import load_public_key, public_key_id
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from tools.sign_update_bundle import PASSPHRASE_ENV, _read_passphrase, _validate_signing_key
+from yelen_notes.services.update_signature import (
+    load_public_key,
+    public_key_id,
+    public_key_pem,
+)
 
 
 def test_provisioned_public_key_matches_super_admin_reported_key_id():
@@ -69,3 +78,26 @@ def test_signing_tool_refuses_to_overwrite_existing_bundle(tmp_path):
     assert result.returncode == 2
     assert "existe déjà" in result.stderr
     assert output_bundle.read_bytes() == b"keep this existing release"
+
+
+def test_update_signer_reads_passphrase_from_environment_once(monkeypatch):
+    monkeypatch.setenv(PASSPHRASE_ENV, "correct horse battery staple")
+    assert _read_passphrase() == b"correct horse battery staple"
+    assert PASSPHRASE_ENV not in os.environ
+
+
+def test_update_signer_rejects_key_not_trusted_by_clients(tmp_path):
+    private_key = Ed25519PrivateKey.generate()
+    trusted_file = tmp_path / "trusted-public.pem"
+    trusted_file.write_bytes(public_key_pem(Ed25519PrivateKey.generate().public_key()))
+
+    with pytest.raises(ValueError, match="ne correspond pas"):
+        _validate_signing_key(private_key, trusted_file)
+
+
+def test_update_signer_accepts_only_the_provisioned_key_pair(tmp_path):
+    private_key = Ed25519PrivateKey.generate()
+    trusted_file = tmp_path / "trusted-public.pem"
+    trusted_file.write_bytes(public_key_pem(private_key.public_key()))
+
+    _validate_signing_key(private_key, trusted_file)
