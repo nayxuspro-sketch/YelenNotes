@@ -7,17 +7,19 @@ Conçu pour une lisibilité optimale à l'impression noir et blanc comme couleur
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Sequence
 from xml.sax.saxutils import escape
 
 import fitz
+import qrcode
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, A5, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as reportlab_canvas
@@ -284,6 +286,131 @@ def _footer_canvas_callback(canvas, doc):
     canvas.drawString(12 * mm, 8 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
     canvas.drawRightString(w - 12 * mm, 8 * mm, f"Page {doc.page}")
     canvas.restoreState()
+
+
+def generate_non_debtor_certificate_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    *,
+    school_year_label: str,
+    student_name: str,
+    student_code: str,
+    class_name: str,
+    issue_date: date,
+    signatory_name: str,
+    signatory_title: str,
+) -> bytes:
+    """Génère une attestation A4 uniquement après validation du solde de scolarité."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A4
+    pdf = reportlab_canvas.Canvas(buffer, pagesize=A4, pageCompression=1)
+    pdf.setTitle(f"Attestation de non-redevance - {student_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+    left = 40 * mm
+    right = page_width - left
+    usable_width = right - left
+
+    # En-tête institutionnel inspiré du modèle fourni.
+    header_bottom = page_height - 58 * mm
+    header_height = 43 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.setLineWidth(0.8)
+    pdf.roundRect(left, header_bottom, usable_width, header_height, 5 * mm, stroke=1, fill=0)
+
+    logo_flow = _make_logo_flowable(settings, paths, max_mm=25)
+    if logo_flow != "":
+        logo_x = left + 6 * mm
+        logo_y = header_bottom + 8 * mm
+        logo_flow.drawWidth = min(logo_flow.drawWidth, 25 * mm)
+        logo_flow.drawHeight = min(logo_flow.drawHeight, 25 * mm)
+        logo_flow.drawOn(pdf, logo_x, logo_y)
+
+    header_center_x = (left + right) / 2
+    school_name = settings.school_name or "Établissement scolaire"
+    school_style = ParagraphStyle(
+        "NonDebtorSchoolName", fontName=font_bold, fontSize=15, leading=18,
+        alignment=1, textColor=colors.black,
+    )
+    school_para = Paragraph(_safe(school_name.upper()), school_style)
+    _, school_height = school_para.wrap(usable_width - 55 * mm, 24 * mm)
+    school_para.drawOn(pdf, left + 42 * mm, header_bottom + header_height - school_height - 4 * mm)
+
+    motto = (settings.motto or "").strip()
+    motto_style = ParagraphStyle(
+        "NonDebtorMotto", fontName=font_reg, fontSize=11, leading=14, alignment=1,
+    )
+    if motto:
+        motto_para = Paragraph(_safe(motto.upper()), motto_style)
+        _, motto_height = motto_para.wrap(usable_width - 55 * mm, 12 * mm)
+        motto_para.drawOn(pdf, left + 42 * mm, header_bottom + 15 * mm)
+
+    contact = " · ".join(part for part in (f"Tél. : {settings.phone}" if settings.phone else "", settings.email or "") if part)
+    if contact:
+        pdf.setFont(font_bold, 10)
+        pdf.drawCentredString(header_center_x + (15 * mm if logo_flow != "" else 0), header_bottom + 7 * mm, contact)
+
+    title_y = header_bottom - 18 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.roundRect(left, title_y, usable_width, 14 * mm, 5 * mm, stroke=1, fill=0)
+    pdf.setFont(font_bold, 16)
+    pdf.drawCentredString(header_center_x, title_y + 4.5 * mm, "ATTESTATION DE NON-REDEVANCE")
+
+    year_style = ParagraphStyle(
+        "NonDebtorYear", fontName=font_bold, fontSize=13, leading=16, alignment=1,
+    )
+    year_para = Paragraph(f"Année scolaire : {_safe(school_year_label)}", year_style)
+    _, year_height = year_para.wrap(usable_width, 12 * mm)
+    year_y = title_y - 11 * mm
+    year_para.drawOn(pdf, left, year_y - year_height)
+
+    body_style = ParagraphStyle(
+        "NonDebtorBody", fontName=font_reg, fontSize=13, leading=19, alignment=4,
+        textColor=colors.black,
+    )
+    body_text = (
+        "Je soussigné(e) <b>" + _safe(signatory_name) + "</b>, " + _safe(signatory_title)
+        + " de l'établissement <b>" + _safe(school_name) + "</b>, atteste que l'élève "
+        + "<b>" + _safe(student_name) + "</b>, matricule <b>" + _safe(student_code)
+        + "</b>, en classe de <b>" + _safe(class_name)
+        + "</b>, n'est redevable d'aucun frais de scolarité envers l'établissement au titre de l'année scolaire "
+        + "<b>" + _safe(school_year_label) + "</b>."
+    )
+    body = Paragraph(body_text, body_style)
+    body_top = year_y - year_height - 11 * mm
+    _, body_height = body.wrap(usable_width, 95 * mm)
+    body.drawOn(pdf, left, body_top - body_height)
+
+    closing = Paragraph(
+        "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.",
+        body_style,
+    )
+    _, closing_height = closing.wrap(usable_width, 24 * mm)
+    closing_y = body_top - body_height - 8 * mm
+    closing.drawOn(pdf, left, closing_y - closing_height)
+
+    locality = (settings.locality or "").strip()
+    place = f"Fait à {locality}, le {issue_date.strftime('%d/%m/%Y')}" if locality else f"Fait le {issue_date.strftime('%d/%m/%Y')}"
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(header_center_x, closing_y - closing_height - 17 * mm, place)
+
+    signature_y = 95 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.line(header_center_x - 35 * mm, signature_y + 5 * mm, header_center_x + 35 * mm, signature_y + 5 * mm)
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(header_center_x, signature_y, signatory_title)
+    pdf.setFont(font_bold, 11)
+    pdf.drawCentredString(header_center_x, signature_y - 17 * mm, signatory_name)
+
+    qr = qrcode.make(student_code)
+    qr_buffer = io.BytesIO()
+    qr.save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    qr_size = 23 * mm
+    pdf.drawImage(ImageReader(qr_buffer), right - qr_size, 25 * mm, width=qr_size, height=qr_size, mask="auto")
+
+    pdf.save()
+    return buffer.getvalue()
 
 
 def generate_payment_reminders_pdf(

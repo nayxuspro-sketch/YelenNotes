@@ -87,6 +87,54 @@ def remaining_for_schedule(enrollment_id: int, schedule: FeeSchedule) -> Decimal
     return max(Decimal("0.00"), Decimal(str(schedule.amount_due)) - total_paid_for_schedule(enrollment_id, schedule.id))
 
 
+def schooling_balance_for_enrollment(enrollment: ClassEnrollment) -> dict[str, Decimal | int] | None:
+    """Solde des seuls frais dont la catégorie est explicitement marquée « scolarité ».
+
+    Un résultat None signifie qu'aucune rubrique de scolarité n'est configurée pour
+    le niveau et l'année; cette absence de configuration ne vaut pas preuve de non-redevance.
+    """
+    establishment_id = (
+        enrollment.academic_class.establishment_id
+        or enrollment.academic_class.school_year.establishment_id
+        or 1
+    )
+    level = (enrollment.academic_class.level_label or "").strip()
+    schedules = (
+        FeeSchedule.query.join(FinanceCategory, FinanceCategory.id == FeeSchedule.category_id)
+        .filter(
+            FeeSchedule.establishment_id == establishment_id,
+            FeeSchedule.school_year_id == enrollment.academic_class.school_year_id,
+            FinanceCategory.establishment_id == establishment_id,
+            FinanceCategory.is_schooling.is_(True),
+            or_(
+                FeeSchedule.academic_level.is_(None),
+                FeeSchedule.academic_level == "",
+                FeeSchedule.academic_level == level,
+            ),
+        )
+        .order_by(FeeSchedule.id)
+        .all()
+    )
+    if not schedules:
+        return None
+
+    due_total = Decimal("0.00")
+    paid_total = Decimal("0.00")
+    remaining_total = Decimal("0.00")
+    for schedule in schedules:
+        due = Decimal(str(schedule.amount_due))
+        paid = total_paid_for_schedule(enrollment.id, schedule.id)
+        due_total += due
+        paid_total += paid
+        remaining_total += max(Decimal("0.00"), due - paid)
+    return {
+        "due": due_total,
+        "paid": paid_total,
+        "remaining": remaining_total,
+        "schedule_count": len(schedules),
+    }
+
+
 def applicable_fee_schedules(enrollment: ClassEnrollment) -> list[FeeSchedule]:
     """Renvoie les rubriques actives de l'année et du niveau de l'inscription."""
     level = (enrollment.academic_class.level_label or "").strip()

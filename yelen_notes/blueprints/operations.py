@@ -71,6 +71,7 @@ from yelen_notes.services.finance_service import (
     remaining_for_schedule,
     total_paid_for_schedule,
     normalize_fee_level,
+    schooling_balance_for_enrollment,
 )
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
@@ -80,6 +81,7 @@ from yelen_notes.services.pdf_service import (
     generate_annual_bulletins_pdf,
     generate_debtor_register_pdf,
     generate_payment_reminders_pdf,
+    generate_non_debtor_certificate_pdf,
     generate_periodic_bulletins_pdf,
 )
 from yelen_notes.services.family_sms_service import (
@@ -1270,6 +1272,144 @@ def payment_reminders():
         due_date=due_raw,
         signatory_name=(request.args.get("signatory_name") or current_user.full_name or "L'Intendant").strip(),
         valid_dates=valid_dates,
+    )
+
+
+@operations_bp.route("/comptabilite/attestations-non-redevance")
+@permission_required("accounting.view", module="accounting")
+def non_debtor_certificates():
+    """Liste les inscriptions actives dont les frais de scolarité applicables sont soldés."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+
+    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
+    if not school_years:
+        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+    requested_year_id = request.args.get("school_year_id", type=int)
+    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
+    if selected_year is None:
+        selected_year = get_selected_school_year()
+        if selected_year not in school_years:
+            selected_year = school_years[0]
+
+    classes = (
+        AcademicClass.query.filter_by(school_year_id=selected_year.id)
+        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
+        .order_by(AcademicClass.display_order, AcademicClass.name)
+        .all()
+    )
+    requested_class_id = request.args.get("class_id", type=int)
+    selected_class = next((item for item in classes if item.id == requested_class_id), None)
+
+    issue_date_raw = request.args.get("issue_date", "")
+    try:
+        issue_date = datetime.strptime(issue_date_raw, "%Y-%m-%d").date() if issue_date_raw else date.today()
+        valid_issue_date = True
+    except ValueError:
+        issue_date = date.today()
+        valid_issue_date = False
+        flash("La date d'émission de l'attestation est invalide.", "danger")
+
+    signatory_name = (request.args.get("signatory_name") or current_user.full_name or "").strip()
+    signatory_title = (request.args.get("signatory_title") or "Responsable financier").strip()
+    eligible_enrollments = []
+    if selected_class is not None and valid_issue_date:
+        enrollments = (
+            ClassEnrollment.query.filter_by(class_id=selected_class.id, is_active=True)
+            .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
+            .all()
+        )
+        for enrollment in enrollments:
+            balance = schooling_balance_for_enrollment(enrollment)
+            # Refuse les attestations en absence de rubrique configurée : zéro configuré n'est pas une preuve de paiement.
+            if balance and balance["due"] > 0 and balance["remaining"] <= 0:
+                eligible_enrollments.append({"enrollment": enrollment, "balance": balance})
+
+    return render_template(
+        "operations/non_debtor_certificates.html",
+        school_years=school_years,
+        selected_year=selected_year,
+        classes=classes,
+        selected_class=selected_class,
+        eligible_enrollments=eligible_enrollments,
+        issue_date=issue_date_raw or date.today().isoformat(),
+        signatory_name=signatory_name,
+        signatory_title=signatory_title,
+        valid_issue_date=valid_issue_date,
+    )
+
+
+@operations_bp.route("/comptabilite/attestation-non-redevance/<int:enrollment_id>/pdf")
+@permission_required("accounting.view", module="accounting")
+def non_debtor_certificate_pdf(enrollment_id: int):
+    """Génère une attestation seulement après revérification immédiate du solde de scolarité."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+    enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
+    academic_class = enrollment.academic_class
+    school_year = academic_class.school_year
+    if (
+        not enrollment.is_active
+        or (academic_class.establishment_id or school_year.establishment_id or 1) != est_id
+        or request.args.get("school_year_id", type=int) != school_year.id
+        or request.args.get("class_id", type=int) != academic_class.id
+    ):
+        abort(404)
+
+    balance = schooling_balance_for_enrollment(enrollment)
+    if balance is None or balance["due"] <= 0 or balance["remaining"] > 0:
+        record_audit_log(
+            "NON_DEBT_CERTIFICATE_REFUSED",
+            f"Attestation de non-redevance refusée pour {enrollment.student.full_name} : solde de scolarité non soldé ou non configuré",
+            module="accounting",
+            establishment_id=est_id,
+            target_type="ClassEnrollment",
+            target_id=enrollment.id,
+            status="REFUSED",
+            commit=True,
+        )
+        abort(403, description="Attestation impossible : le solde de scolarité n'est pas entièrement réglé.")
+
+    issue_date_raw = request.args.get("issue_date", "")
+    try:
+        issue_date = datetime.strptime(issue_date_raw, "%Y-%m-%d").date() if issue_date_raw else date.today()
+    except ValueError:
+        abort(400, description="La date d'émission de l'attestation est invalide.")
+    signatory_name = (request.args.get("signatory_name") or current_user.full_name or "").strip()
+    signatory_title = (request.args.get("signatory_title") or "Responsable financier").strip()
+    if not signatory_name or not signatory_title:
+        abort(400, description="Renseignez le nom et la fonction du signataire.")
+
+    pdf_bytes = generate_non_debtor_certificate_pdf(
+        EstablishmentSettings.get_singleton(),
+        current_app.config["RUNTIME_PATHS"],
+        school_year_label=school_year.label,
+        student_name=enrollment.student.full_name,
+        student_code=enrollment.student.unique_code,
+        class_name=academic_class.name,
+        issue_date=issue_date,
+        signatory_name=signatory_name,
+        signatory_title=signatory_title,
+    )
+    record_audit_log(
+        "NON_DEBT_CERTIFICATE_PDF_EXPORT",
+        f"Génération de l'attestation de non-redevance pour {enrollment.student.full_name} ({school_year.label})",
+        module="accounting",
+        establishment_id=est_id,
+        target_type="ClassEnrollment",
+        target_id=enrollment.id,
+        commit=True,
+    )
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"attestation_non_redevabilite_{enrollment.student.unique_code}.pdf",
     )
 
 
