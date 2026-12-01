@@ -288,6 +288,131 @@ def _footer_canvas_callback(canvas, doc):
     canvas.restoreState()
 
 
+def generate_school_enrollment_certificate_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    *,
+    school_year_label: str,
+    student_name: str,
+    student_code: str,
+    student_sex: str,
+    birth_date: date,
+    class_name: str,
+    issue_date: date,
+    signatory_name: str,
+    signatory_title: str,
+    printed_by: str,
+) -> bytes:
+    """Génère un certificat de scolarité pour une inscription active précise."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A4
+    pdf = reportlab_canvas.Canvas(buffer, pagesize=A4, pageCompression=1)
+    pdf.setTitle(f"Certificat de scolarité - {student_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+    left = 40 * mm
+    right = page_width - left
+    usable_width = right - left
+    center_x = (left + right) / 2
+
+    header_bottom = page_height - 58 * mm
+    header_height = 43 * mm
+    pdf.setStrokeColor(colors.black)
+    pdf.setLineWidth(1.5)
+    pdf.roundRect(left, header_bottom, usable_width, header_height, 4 * mm, stroke=1, fill=0)
+    logo_flow = _make_logo_flowable(settings, paths, max_mm=25)
+    if logo_flow != "":
+        logo_flow.drawOn(pdf, left + 6 * mm, header_bottom + 8 * mm)
+
+    school_name = settings.school_name or "Établissement scolaire"
+    school_style = ParagraphStyle(
+        "EnrollmentCertificateSchool", fontName=font_bold, fontSize=15, leading=18,
+        alignment=1, textColor=colors.black,
+    )
+    school_para = Paragraph(_safe(school_name.upper()), school_style)
+    _, school_height = school_para.wrap(usable_width - 55 * mm, 24 * mm)
+    school_para.drawOn(pdf, left + 42 * mm, header_bottom + header_height - school_height - 4 * mm)
+
+    motto = (settings.motto or "").strip()
+    if motto:
+        motto_style = ParagraphStyle(
+            "EnrollmentCertificateMotto", fontName=font_reg, fontSize=11, leading=14, alignment=1,
+        )
+        motto_para = Paragraph(_safe(motto.upper()), motto_style)
+        _, motto_height = motto_para.wrap(usable_width - 55 * mm, 12 * mm)
+        motto_para.drawOn(pdf, left + 42 * mm, header_bottom + 15 * mm)
+    if settings.phone:
+        pdf.setFont(font_bold, 10)
+        pdf.drawCentredString(center_x + 15 * mm, header_bottom + 7 * mm, f"Tél. : {settings.phone}")
+
+    title_y = header_bottom - 18 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.setLineWidth(0.8)
+    pdf.roundRect(left, title_y, usable_width, 14 * mm, 5 * mm, stroke=1, fill=0)
+    pdf.setFont(font_bold, 16)
+    pdf.drawCentredString(center_x, title_y + 4.5 * mm, "CERTIFICAT DE SCOLARITÉ")
+
+    year_style = ParagraphStyle(
+        "EnrollmentCertificateYear", fontName=font_bold, fontSize=13, leading=16, alignment=1,
+    )
+    year_para = Paragraph(f"ANNÉE SCOLAIRE {_safe(school_year_label)}", year_style)
+    _, year_height = year_para.wrap(usable_width, 12 * mm)
+    year_y = title_y - 11 * mm
+    year_para.drawOn(pdf, left, year_y - year_height)
+
+    feminine = (student_sex or "").upper() == "F"
+    gender_label = "féminin" if feminine else "masculin"
+    enrolled_word = "inscrite" if feminine else "inscrit"
+    born_word = "née" if feminine else "né"
+    body_style = ParagraphStyle(
+        "EnrollmentCertificateBody", fontName=font_reg, fontSize=13, leading=19,
+        alignment=4, textColor=colors.black,
+    )
+    school_sentence = (
+        f"Je soussigné(e) <b>{_safe(signatory_name)}</b>, {_safe(signatory_title)} de l'établissement "
+        f"<b>{_safe(school_name)}</b>, certifie que l'élève <b>{_safe(student_name)}</b>, sexe "
+        f"{gender_label}, {born_word} le <b>{birth_date.strftime('%d/%m/%Y')}</b>, "
+        f"est {enrolled_word} au registre matricule sous le numéro <b>{_safe(student_code)}</b> "
+        f"et fréquente l'établissement en classe de <b>{_safe(class_name)}</b> au titre de l'année scolaire "
+        f"<b>{_safe(school_year_label)}</b>."
+    )
+    body = Paragraph(school_sentence, body_style)
+    body_top = year_y - year_height - 11 * mm
+    _, body_height = body.wrap(usable_width, 95 * mm)
+    body.drawOn(pdf, left, body_top - body_height)
+
+    closing = Paragraph(
+        "En foi de quoi, le présent certificat lui est délivré pour servir et valoir ce que de droit.",
+        body_style,
+    )
+    _, closing_height = closing.wrap(usable_width, 24 * mm)
+    closing_y = body_top - body_height - 8 * mm
+    closing.drawOn(pdf, left, closing_y - closing_height)
+
+    locality = (settings.locality or "").strip()
+    place = f"Fait à {locality}, le {issue_date.strftime('%d/%m/%Y')}" if locality else f"Fait le {issue_date.strftime('%d/%m/%Y')}"
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(center_x, closing_y - closing_height - 17 * mm, place)
+
+    signature_y = 95 * mm
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(center_x, signature_y + 15 * mm, signatory_title)
+    pdf.setFont(font_bold, 11)
+    pdf.drawCentredString(center_x, signature_y - 2 * mm, signatory_name)
+
+    qr = qrcode.make(student_code)
+    qr_buffer = io.BytesIO()
+    qr.save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    qr_size = 27 * mm
+    pdf.drawImage(ImageReader(qr_buffer), left + 3 * mm, 24 * mm, width=qr_size, height=qr_size, mask="auto")
+    pdf.setFont(font_reg, 8)
+    pdf.drawString(left, 12 * mm, f"Imprimé par : {printed_by}")
+
+    pdf.save()
+    return buffer.getvalue()
+
+
 def generate_non_debtor_certificate_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,
