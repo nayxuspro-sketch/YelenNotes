@@ -1011,6 +1011,9 @@ class Student(db.Model):
     first_names = db.Column(String(150), nullable=False)
     sex = db.Column(String(1), nullable=False)
     birth_date = db.Column(Date, nullable=False)
+    birth_place = db.Column(String(120), nullable=True)
+    father_name = db.Column(String(150), nullable=True)
+    mother_name = db.Column(String(150), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 

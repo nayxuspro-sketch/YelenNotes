@@ -29,6 +29,9 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
             first_names="Doriane Marie Ramia",
             sex="F",
             birth_date=date(2009, 6, 3),
+            birth_place="Ouagadougou",
+            father_name="Issa SEDGHO",
+            mother_name="Aïcha SEDGHO",
         )
         year_id = configured_school["year_id"]
         enrollment_id = enrollment.id
@@ -73,6 +76,9 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
     assert "CM2 A" in text
     assert "féminin" in text
     assert "03/06/2009" in text
+    assert "Ouagadougou" in text
+    assert "Issa SEDGHO" in text
+    assert "Aïcha SEDGHO" in text
     assert "DIRECTEUR DE TEST" in text
 
     # Le matricule seul ne suffit pas : l'inscription doit exister dans l'année sélectionnée.

@@ -151,6 +151,20 @@
                     <label class="form-label">Numéro (auto si vide)</label>
                     <input type="number" name="roll_number" class="form-control form-control-sm" min="1">
                 </div>
+                {% if network_personal_data_enabled %}
+                <div class="col-md-4">
+                    <label class="form-label">Lieu de naissance</label>
+                    <input type="text" name="birth_place" class="form-control form-control-sm" maxlength="120">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Nom du père</label>
+                    <input type="text" name="father_name" class="form-control form-control-sm" maxlength="150">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Nom de la mère</label>
+                    <input type="text" name="mother_name" class="form-control form-control-sm" maxlength="150">
+                </div>
+                {% endif %}
                 <div class="col-12">
                     <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
                     <div class="d-flex flex-wrap gap-3">

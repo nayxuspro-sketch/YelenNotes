@@ -90,6 +90,26 @@
                         </div>
                     </div>
 
+                    {% if network_personal_data_enabled %}
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Lieu de naissance</label>
+                            <input type="text" name="birth_place" class="form-control" maxlength="120"
+                                   value="{{ student.birth_place or '' }}" {% if not can_edit %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Nom du père</label>
+                            <input type="text" name="father_name" class="form-control" maxlength="150"
+                                   value="{{ student.father_name or '' }}" {% if not can_edit %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Nom de la mère</label>
+                            <input type="text" name="mother_name" class="form-control" maxlength="150"
+                                   value="{{ student.mother_name or '' }}" {% if not can_edit %}disabled{% endif %}>
+                        </div>
+                    </div>
+                    {% endif %}
+
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label">Scolarité</label>

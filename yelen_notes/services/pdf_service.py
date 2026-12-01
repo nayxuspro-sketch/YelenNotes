@@ -302,6 +302,9 @@ def generate_school_enrollment_certificate_pdf(
     signatory_name: str,
     signatory_title: str,
     printed_by: str,
+    birth_place: str | None = None,
+    father_name: str | None = None,
+    mother_name: str | None = None,
 ) -> bytes:
     """Génère un certificat de scolarité pour une inscription active précise."""
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
@@ -368,10 +371,18 @@ def generate_school_enrollment_certificate_pdf(
         "EnrollmentCertificateBody", fontName=font_reg, fontSize=13, leading=19,
         alignment=4, textColor=colors.black,
     )
+    birth_details = []
+    if (birth_place or "").strip():
+        birth_details.append(f"lieu de naissance : <b>{_safe(birth_place.strip())}</b>")
+    if (father_name or "").strip():
+        birth_details.append(f"père : <b>{_safe(father_name.strip())}</b>")
+    if (mother_name or "").strip():
+        birth_details.append(f"mère : <b>{_safe(mother_name.strip())}</b>")
+    birth_details_sentence = f" ({'; '.join(birth_details)})" if birth_details else ""
     school_sentence = (
         f"Je soussigné(e) <b>{_safe(signatory_name)}</b>, {_safe(signatory_title)} de l'établissement "
         f"<b>{_safe(school_name)}</b>, certifie que l'élève <b>{_safe(student_name)}</b>, sexe "
-        f"{gender_label}, {born_word} le <b>{birth_date.strftime('%d/%m/%Y')}</b>, "
+        f"{gender_label}, {born_word} le <b>{birth_date.strftime('%d/%m/%Y')}</b>{birth_details_sentence}, "
         f"est {enrolled_word} au registre matricule sous le numéro <b>{_safe(student_code)}</b> "
         f"et fréquente l'établissement en classe de <b>{_safe(class_name)}</b> au titre de l'année scolaire "
         f"<b>{_safe(school_year_label)}</b>."

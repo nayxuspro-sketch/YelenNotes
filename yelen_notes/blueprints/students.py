@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import io
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -59,6 +59,11 @@ from yelen_notes.services.student_service import (
 students_bp = Blueprint("students", __name__)
 
 
+def _has_multiposte_license() -> bool:
+    evaluation = getattr(g, "runtime_license_evaluation", None)
+    return bool(evaluation and evaluation.allowed and evaluation.license_type == "MULTIPOSTE")
+
+
 @students_bp.route("/eleves", methods=["GET", "POST"])
 @any_permission_required("students.view", "enrollments.view", module="students")
 def students_list():
@@ -81,6 +86,7 @@ def students_list():
 
     can_edit = user_can_create_class_students(current_user, selected_class)
     can_edit_students = user_can_edit_class_students(current_user, selected_class)
+    network_personal_data_enabled = _has_multiposte_license()
     student_statuses = []
     if selected_class is not None:
         establishment_id = selected_class.establishment_id or selected_class.school_year.establishment_id or 1
@@ -111,6 +117,15 @@ def students_list():
             flash("Veuillez saisir une date de naissance valide.", "danger")
             return redirect(url_for("students.students_list", class_id=selected_class.id))
 
+        network_details = (
+            {
+                "birth_place": request.form.get("birth_place"),
+                "father_name": request.form.get("father_name"),
+                "mother_name": request.form.get("mother_name"),
+            }
+            if network_personal_data_enabled
+            else {}
+        )
         try:
             status_rows = validate_student_status_ids(
                 request.form.getlist("student_status_ids"),
@@ -122,6 +137,7 @@ def students_list():
                 first_names=first_names,
                 sex=sex,
                 birth_date=bdate,
+                **network_details,
                 roll_number=roll_number,
                 unique_code=unique_code,
                 schooling_status=schooling,
@@ -190,6 +206,7 @@ def students_list():
         sort_by=sort_by,
         can_edit=can_edit,
         can_edit_students=can_edit_students,
+        network_personal_data_enabled=network_personal_data_enabled,
         student_statuses=student_statuses,
     )
 
@@ -294,6 +311,7 @@ def student_detail(enrollment_id: int):
         abort(403)
 
     can_edit = user_can_edit_class_students(current_user, ac)
+    network_personal_data_enabled = _has_multiposte_license()
     can_toggle_status = (
         has_permission(current_user, "students.delete")
         and user_can_access_establishment(current_user, ac.establishment_id)
@@ -359,6 +377,15 @@ def student_detail(enrollment_id: int):
                 unique_code=request.form.get("unique_code"),
                 schooling_status=request.form.get("schooling_status"),
                 repeated_class_detail=request.form.get("repeated_class_detail"),
+                **(
+                    {
+                        "birth_place": request.form.get("birth_place"),
+                        "father_name": request.form.get("father_name"),
+                        "mother_name": request.form.get("mother_name"),
+                    }
+                    if network_personal_data_enabled
+                    else {}
+                ),
                 observations=request.form.get("observations"),
                 commit=False,
             )
@@ -399,6 +426,7 @@ def student_detail(enrollment_id: int):
         prev_enrollment_id=prev_enrollment_id,
         next_enrollment_id=next_enrollment_id,
         student_statuses=student_statuses,
+        network_personal_data_enabled=network_personal_data_enabled,
     )
 
 
