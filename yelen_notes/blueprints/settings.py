@@ -94,6 +94,7 @@ def establishment():
 
         settings.country = (request.form.get("country") or "Burkina Faso").strip()[:100]
         settings.motto = (request.form.get("motto") or "").strip()[:200]
+        settings.establishment_motto = (request.form.get("establishment_motto") or "").strip()[:200]
         settings.ceb = (request.form.get("ceb") or "").strip()[:150]
         settings.school_name = (request.form.get("school_name") or "").strip()[:200]
         settings.school_code = (request.form.get("school_code") or "").strip()[:50] or None

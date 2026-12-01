@@ -2,7 +2,7 @@ from datetime import date
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, SchoolYear
+from yelen_notes.models import AcademicClass, EstablishmentSettings, SchoolYear
 from yelen_notes.services.student_service import create_and_enroll_student
 
 
@@ -33,6 +33,10 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
             father_name="Issa SEDGHO",
             mother_name="Aïcha SEDGHO",
         )
+        settings = EstablishmentSettings.get_singleton()
+        settings.motto = "DEVise nationale à ne pas imprimer"
+        settings.establishment_motto = "Excellence, Discipline, Réussite"
+        db.session.commit()
         year_id = configured_school["year_id"]
         enrollment_id = enrollment.id
         matricule = enrollment.student.unique_code
@@ -68,7 +72,10 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
 
     pdf = fitz.open(stream=response.data, filetype="pdf")
     assert len(pdf) == 1
-    text = " ".join(pdf[0].get_text().split())
+    page = pdf[0]
+    assert abs(page.rect.width - 419.53) < 1
+    assert abs(page.rect.height - 595.28) < 1
+    text = " ".join(page.get_text().split())
     assert "CERTIFICAT DE SCOLARITÉ" in text
     assert "ANNÉE SCOLAIRE 2026-2027" in text
     assert "SEDGHO Doriane Marie Ramia" in text
@@ -79,7 +86,29 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
     assert "Ouagadougou" in text
     assert "Issa SEDGHO" in text
     assert "Aïcha SEDGHO" in text
+    assert "EXCELLENCE, DISCIPLINE, RÉUSSITE" in text
+    assert "DEVISE NATIONALE À NE PAS IMPRIMER" not in text
     assert "DIRECTEUR DE TEST" in text
+
+    location_word = next(word for word in page.get_text("words") if word[4].startswith("Fait"))
+    assert location_word[0] > page.rect.width / 2
+    words = page.get_text("words")
+    title_word = next(word for word in words if word[4] == "études" and word[1] > location_word[1])
+    signer_word = next(word for word in words if word[4] == "DIRECTEUR" and word[1] > title_word[1])
+    assert location_word[1] < title_word[1] < signer_word[1]
+
+    import zxingcpp
+    from PIL import Image
+
+    rendered = page.get_pixmap(matrix=fitz.Matrix(3, 3), alpha=False)
+    rendered_image = Image.frombytes("RGB", (rendered.width, rendered.height), rendered.samples)
+    qr_codes = zxingcpp.read_barcodes(rendered_image, formats=zxingcpp.BarcodeFormat.QRCode)
+    assert len(qr_codes) == 1
+    assert qr_codes[0].text == (
+        f"Matricule : {matricule}\n"
+        "Nom et prénom : SEDGHO Doriane Marie Ramia\n"
+        "Classe : CM2 A"
+    )
 
     # Le matricule seul ne suffit pas : l'inscription doit exister dans l'année sélectionnée.
     other_year_page = client.get(
