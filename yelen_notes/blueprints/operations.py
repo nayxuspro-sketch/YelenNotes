@@ -79,6 +79,7 @@ from yelen_notes.services.calculation_service import (
 from yelen_notes.services.pdf_service import (
     generate_annual_bulletins_pdf,
     generate_debtor_register_pdf,
+    generate_payment_reminders_pdf,
     generate_periodic_bulletins_pdf,
 )
 from yelen_notes.services.family_sms_service import (
@@ -1086,6 +1087,189 @@ def debtor_register():
         due_total=due_total,
         paid_total=paid_total,
         outstanding_total=outstanding_total,
+    )
+
+
+@operations_bp.route("/comptabilite/relances")
+@permission_required("accounting.view", module="accounting")
+def payment_reminders():
+    """Prépare l'aperçu et le PDF de relances des élèves avec un solde positif dans une catégorie."""
+    _require_network_finance_license()
+    est_id = get_current_establishment_id(current_user)
+    if not user_can_access_establishment(current_user, est_id):
+        abort(403)
+
+    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
+    if not school_years:
+        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
+        return redirect(url_for("operations.accounting_manage"))
+    requested_year_id = request.args.get("school_year_id", type=int)
+    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
+    if selected_year is None:
+        selected_year = get_selected_school_year()
+        if selected_year not in school_years:
+            selected_year = school_years[0]
+
+    categories = (
+        FinanceCategory.query.join(FeeSchedule, FeeSchedule.category_id == FinanceCategory.id)
+        .filter(
+            FinanceCategory.establishment_id == est_id,
+            FeeSchedule.establishment_id == est_id,
+            FeeSchedule.school_year_id == selected_year.id,
+        )
+        .distinct()
+        .order_by(FinanceCategory.name)
+        .all()
+    )
+    requested_category_id = request.args.get("category_id", type=int)
+    selected_category = next((item for item in categories if item.id == requested_category_id), None)
+
+    classes = (
+        AcademicClass.query.filter_by(school_year_id=selected_year.id)
+        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
+        .order_by(AcademicClass.display_order, AcademicClass.name)
+        .all()
+    )
+    requested_class_id = request.args.get("class_id", type=int)
+    selected_class = next((item for item in classes if item.id == requested_class_id), None)
+
+    issue_raw = request.args.get("issue_date", "")
+    due_raw = request.args.get("due_date", "")
+    issue_date = date.today()
+    due_date = None
+    valid_dates = True
+    try:
+        if issue_raw:
+            issue_date = datetime.strptime(issue_raw, "%Y-%m-%d").date()
+        if due_raw:
+            due_date = datetime.strptime(due_raw, "%Y-%m-%d").date()
+    except ValueError:
+        valid_dates = False
+        flash("La date de relance ou la date limite n'est pas valide.", "danger")
+    if due_date and due_date < issue_date:
+        valid_dates = False
+        flash("La date limite de paiement ne peut pas précéder la date de relance.", "danger")
+
+    reminders = []
+    if selected_category is not None:
+        enrollment_query = (
+            ClassEnrollment.query.join(AcademicClass, AcademicClass.id == ClassEnrollment.class_id)
+            .filter(
+                AcademicClass.school_year_id == selected_year.id,
+                db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id,
+                ClassEnrollment.is_active.is_(True),
+            )
+        )
+        if selected_class is not None:
+            enrollment_query = enrollment_query.filter(ClassEnrollment.class_id == selected_class.id)
+        enrollments = enrollment_query.order_by(
+            AcademicClass.display_order,
+            AcademicClass.name,
+            ClassEnrollment.roll_number,
+            ClassEnrollment.id,
+        ).all()
+
+        schedules = (
+            FeeSchedule.query.filter_by(
+                establishment_id=est_id,
+                school_year_id=selected_year.id,
+                category_id=selected_category.id,
+            )
+            .order_by(FeeSchedule.name, FeeSchedule.id)
+            .all()
+        )
+        schedule_ids = [schedule.id for schedule in schedules]
+        enrollment_ids = [item.id for item in enrollments]
+        paid_map = {}
+        if schedule_ids and enrollment_ids:
+            paid_rows = (
+                db.session.query(
+                    StudentPayment.enrollment_id,
+                    StudentPayment.fee_schedule_id,
+                    db.func.sum(StudentPayment.amount),
+                )
+                .filter(
+                    StudentPayment.establishment_id == est_id,
+                    StudentPayment.enrollment_id.in_(enrollment_ids),
+                    StudentPayment.fee_schedule_id.in_(schedule_ids),
+                )
+                .group_by(StudentPayment.enrollment_id, StudentPayment.fee_schedule_id)
+                .all()
+            )
+            paid_map = {
+                (enrollment_id, schedule_id): Decimal(str(amount or 0))
+                for enrollment_id, schedule_id, amount in paid_rows
+            }
+
+        for enrollment in enrollments:
+            level = (enrollment.academic_class.level_label or "").strip()
+            applicable = [schedule for schedule in schedules if schedule.academic_level in (None, "", level)]
+            due_amount = Decimal("0.00")
+            paid_amount = Decimal("0.00")
+            remaining_amount = Decimal("0.00")
+            for schedule in applicable:
+                due = Decimal(str(schedule.amount_due))
+                paid = paid_map.get((enrollment.id, schedule.id), Decimal("0.00"))
+                due_amount += due
+                paid_amount += paid
+                remaining_amount += max(Decimal("0.00"), due - paid)
+            if remaining_amount > 0:
+                reminders.append({
+                    "student_name": enrollment.student.full_name,
+                    "student_code": enrollment.student.unique_code,
+                    "class_name": enrollment.academic_class.name,
+                    "roll_number": enrollment.roll_number,
+                    "due": due_amount,
+                    "paid": paid_amount,
+                    "remaining": remaining_amount,
+                })
+
+    if request.args.get("format") == "pdf":
+        if selected_category is None:
+            flash("Sélectionnez une catégorie de paiement pour produire les relances.", "warning")
+        elif not valid_dates:
+            pass
+        elif not reminders:
+            flash("Aucun élève redevable dans cette catégorie avec les filtres sélectionnés.", "info")
+        else:
+            signatory_name = (request.args.get("signatory_name") or current_user.full_name or "L'Intendant").strip()
+            pdf_bytes = generate_payment_reminders_pdf(
+                EstablishmentSettings.get_singleton(),
+                current_app.config["RUNTIME_PATHS"],
+                selected_year.label,
+                selected_category.name,
+                reminders,
+                issue_date,
+                due_date,
+                signatory_name,
+            )
+            record_audit_log(
+                "PAYMENT_REMINDERS_PDF_EXPORT",
+                f"Génération PDF de {len(reminders)} relance(s) — {selected_category.name} ({selected_year.label})",
+                module="accounting",
+                establishment_id=est_id,
+                commit=True,
+            )
+            return send_file(
+                io.BytesIO(pdf_bytes),
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name="relances_paiement.pdf",
+            )
+
+    return render_template(
+        "operations/payment_reminders.html",
+        school_years=school_years,
+        selected_year=selected_year,
+        categories=categories,
+        selected_category=selected_category,
+        classes=classes,
+        selected_class=selected_class,
+        reminders=reminders,
+        issue_date=issue_raw or date.today().isoformat(),
+        due_date=due_raw,
+        signatory_name=(request.args.get("signatory_name") or current_user.full_name or "L'Intendant").strip(),
+        valid_dates=valid_dates,
     )
 
 

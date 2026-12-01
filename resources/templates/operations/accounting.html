@@ -12,6 +12,7 @@
         <a href="{{ url_for('operations.finance_schedules_manage') }}" class="btn btn-sm btn-outline-primary">Rubriques et catégories de frais</a>
         <a href="{{ url_for('operations.student_payment_report') }}" class="btn btn-sm btn-outline-primary">État des paiements</a>
         <a href="{{ url_for('operations.debtor_register') }}" class="btn btn-sm btn-outline-primary">Fiche des redevables</a>
+        <a href="{{ url_for('operations.payment_reminders') }}" class="btn btn-sm btn-outline-primary">Relances de paiement</a>
         {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Enregistrer un paiement élève</a>{% endif %}
         {% if can_export %}
         <a href="{{ url_for('operations.accounting_export_csv') }}" class="btn btn-sm btn-outline-secondary">

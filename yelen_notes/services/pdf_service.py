@@ -8,17 +8,19 @@ from __future__ import annotations
 
 import io
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Callable, Sequence
 from xml.sax.saxutils import escape
 
 import fitz
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4, A5, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas as reportlab_canvas
 from reportlab.platypus import (
     Image as RLImage,
     KeepTogether,
@@ -282,6 +284,119 @@ def _footer_canvas_callback(canvas, doc):
     canvas.drawString(12 * mm, 8 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
     canvas.drawRightString(w - 12 * mm, 8 * mm, f"Page {doc.page}")
     canvas.restoreState()
+
+
+def generate_payment_reminders_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    category_name: str,
+    reminders: Sequence[dict[str, Any]],
+    issue_date,
+    due_date,
+    signatory_name: str,
+) -> bytes:
+    """Crée des coupons de relance individuels, trois par feuille A5, découpables."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A5
+    pdf = reportlab_canvas.Canvas(buffer, pagesize=A5, pageCompression=1)
+    pdf.setTitle(f"Relances de paiement - {category_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+
+    margin = 28
+    content_x = margin
+    content_width = page_width - 2 * margin
+    slot_height = (page_height - 2 * margin) / 3
+    issue_label = issue_date.strftime("%d/%m/%Y")
+    due_phrase = f"au plus tard le <b>{due_date.strftime('%d/%m/%Y')}</b>" if due_date else "dans les meilleurs délais"
+    body_style = ParagraphStyle(
+        "PaymentReminderBody", fontName=font_reg, fontSize=9.5, leading=13.5,
+        textColor=colors.HexColor("#171717"), alignment=4,
+    )
+    balance_style = ParagraphStyle(
+        "PaymentReminderBalance", fontName=font_bold, fontSize=10.5, leading=13,
+        textColor=colors.black,
+    )
+    header_style = ParagraphStyle(
+        "PaymentReminderHeader", fontName=font_bold, fontSize=8, leading=10,
+        textColor=colors.black, alignment=1,
+    )
+
+    def format_amount(amount) -> str:
+        rendered = format(Decimal(str(amount)).quantize(Decimal("0.01")), ",.2f")
+        rendered = rendered.replace(",", "\u202f").replace(".", ",")
+        return rendered[:-3] if rendered.endswith(",00") else rendered
+
+    def draw_scissors(y: float) -> None:
+        pdf.saveState()
+        pdf.setStrokeColor(colors.HexColor("#333333"))
+        pdf.setLineWidth(0.6)
+        pdf.setDash(2, 2)
+        pdf.line(content_x, y, page_width - margin, y)
+        pdf.setDash()
+        center_x = page_width / 2
+        pdf.setFillColor(colors.white)
+        pdf.circle(center_x, y, 6, stroke=0, fill=1)
+        pdf.setLineWidth(0.8)
+        pdf.circle(center_x - 2, y + 2, 1.6, stroke=1, fill=0)
+        pdf.circle(center_x + 2, y - 2, 1.6, stroke=1, fill=0)
+        pdf.line(center_x - 1, y + 1, center_x + 4, y + 5)
+        pdf.line(center_x + 1, y - 1, center_x - 4, y - 5)
+        pdf.restoreState()
+
+    for index, item in enumerate(reminders):
+        within_page = index % 3
+        top = page_height - margin - within_page * slot_height
+        bottom = top - slot_height
+        header_y = top - 29
+        pdf.setStrokeColor(colors.HexColor("#222222"))
+        pdf.setLineWidth(0.8)
+        pdf.rect(content_x, header_y, content_width, 18, stroke=1, fill=0)
+        header = Paragraph(
+            f"RAPPEL DE PAIEMENT EN DATE DU {issue_label} &nbsp;(MLE: {_safe(item['student_code'])})",
+            header_style,
+        )
+        _, header_height = header.wrap(content_width - 12, 15)
+        header.drawOn(pdf, content_x + 6, header_y + (18 - header_height) / 2)
+
+        body = Paragraph(
+            "Chers parents, nous vous rappelons de passer à l'établissement régler les frais "
+            f"de <b>{_safe(category_name.upper())}</b> pour l'année scolaire "
+            f"<b>{_safe(school_year_label)}</b> de votre enfant "
+            f"<b>{_safe(item['student_name'])}</b> en classe de "
+            f"<b>{_safe(item['class_name'])}</b>, {due_phrase}.",
+            body_style,
+        )
+        body_top = header_y - 11
+        body_bottom_limit = bottom + 59
+        _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
+        if body_height > body_top - body_bottom_limit:
+            # Names/categories can be long; tighten leading/font slightly, never shrink the whole page.
+            compact_style = ParagraphStyle(
+                "PaymentReminderBodyCompact", parent=body_style, fontSize=8.7, leading=11.5
+            )
+            body = Paragraph(body.text, compact_style)
+            _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
+        body.drawOn(pdf, content_x, body_top - body_height)
+
+        balance_y = body_top - body_height - 16
+        balance = Paragraph(f"Reste à payer : {format_amount(item['remaining'])} FCFA.", balance_style)
+        balance.wrap(content_width * 0.7, 14)
+        balance.drawOn(pdf, content_x, balance_y)
+        pdf.setFont(font_reg, 9)
+        pdf.drawRightString(page_width - margin, balance_y + 1, "L'Intendant")
+        pdf.setFont(font_bold, 9)
+        pdf.drawRightString(page_width - margin, bottom + 34, (signatory_name or "").strip())
+        pdf.drawCentredString(page_width / 2, bottom + 18, "MERCI DE VOTRE COLLABORATION !")
+
+        if within_page < 2 and index < len(reminders) - 1:
+            draw_scissors(bottom)
+        if within_page == 2 or index == len(reminders) - 1:
+            pdf.showPage()
+
+    pdf.save()
+    return buffer.getvalue()
 
 
 def generate_debtor_register_pdf(
