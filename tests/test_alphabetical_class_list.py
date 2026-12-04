@@ -43,6 +43,8 @@ def test_alphabetical_list_and_gender_age_statistics(app, client, configured_sch
     html = response.get_data(as_text=True)
     assert "Liste alphabétique des élèves" in html
     assert "Liste alphabétique par classe" in html
+    assert ".alphabetical-page .roster-paper{background:#fff!important;color:#173047!important}" in html
+    assert ".alphabetical-page .roster-table tbody td{font-size:11px!important}" in html
     visible_text = re.sub(r"<[^>]+>", " ", html)
     assert visible_text.index("BADO") < visible_text.index("ZONGO")
     assert "KABORE Fanta" not in html
