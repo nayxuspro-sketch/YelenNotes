@@ -27,8 +27,8 @@
             </div>
             <div class="card-body">
                 <p class="small text-muted">
-                    Génère une archive ZIP cohérente contenant <code>ecole.db</code>, le logo de l'établissement
-                    et une empreinte cryptographique vérifiable prête à être copiée sur clé USB.
+                    Génère une sauvegarde SQLite cohérente sur le serveur. Pour l'emporter sur USB, utilisez l'export chiffré
+                    <code>.ovb</code> de l'historique; tout emplacement direct ou automatique externe doit être un volume BitLocker.
                 </p>
                 <form method="post" action="{{ url_for('admin.trigger_manual_backup') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -37,7 +37,7 @@
                         <input type="text" name="notes" class="form-control form-control-sm" placeholder="ex. Fin du 1er trimestre avant impression des bulletins">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Emplacement spécifique ponctuel (ex. <code>E:\SauvegardesYelen</code>, laisser vide par défaut)</label>
+                        <label class="form-label">Destination directe facultative (volume BitLocker obligatoire)</label>
                         <input type="text" name="custom_destination" class="form-control form-control-sm" placeholder="{{ settings.backup_directory or paths.backups_dir }}">
                     </div>
                     <button type="submit" class="btn btn-primary">
@@ -77,6 +77,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Répertoire des sauvegardes (vide = <code>{{ paths.backups_dir }}</code>)</label>
+                        <div class="form-text">Les ZIP automatiques et directs ne sont pas chiffrés; utilisez un dossier protégé par ACL sur disque BitLocker.</div>
                         <input type="text" name="backup_directory" class="form-control form-control-sm"
                                value="{{ settings.backup_directory or '' }}" {% if not is_admin %}disabled{% endif %}>
                     </div>
@@ -130,9 +131,11 @@
                     </td>
                     <td class="text-end">
                         <div class="d-inline-flex gap-1">
-                            <a href="{{ url_for('admin.download_backup', record_id=rec.id) }}" class="btn btn-sm btn-outline-primary">
-                                {{ icon('download', 13) }} Télécharger (USB)
-                            </a>
+                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                    data-bs-toggle="modal" data-bs-target="#encryptedBackupModal"
+                                    data-export-url="{{ url_for('admin.download_backup', record_id=rec.id) }}">
+                                {{ icon('lock', 13) }} Export chiffré (USB)
+                            </button>
                             <form method="post" action="{{ url_for('admin.verify_existing_backup', record_id=rec.id) }}" class="m-0">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">Vérifier</button>
@@ -152,6 +155,53 @@
     </div>
 </div>
 
+<div class="modal fade" id="encryptedBackupModal" tabindex="-1" aria-labelledby="encryptedBackupModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form id="encryptedBackupForm" method="post">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="encryptedBackupModalTitle">Exporter une copie chiffrée</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <p class="small text-muted">AES-256-GCM protège le fichier <code>.ovb</code> (limite : 64 Mio par archive). La phrase secrète n'est ni enregistrée ni transmise dans l'URL; conservez-la séparément du fichier.</p>
+                    <div class="mb-3">
+                        <label class="form-label" for="backupExportPassphrase">Phrase secrète (16 caractères minimum)</label>
+                        <input class="form-control" type="password" id="backupExportPassphrase" name="backup_encryption_passphrase" minlength="16" maxlength="128" autocomplete="new-password" required>
+                    </div>
+                    <div>
+                        <label class="form-label" for="backupExportConfirmation">Confirmer la phrase secrète</label>
+                        <input class="form-control" type="password" id="backupExportConfirmation" name="backup_encryption_confirmation" minlength="16" maxlength="128" autocomplete="new-password" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Chiffrer et télécharger</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+(() => {
+    const modal = document.getElementById("encryptedBackupModal");
+    const form = document.getElementById("encryptedBackupForm");
+    const passphrase = document.getElementById("backupExportPassphrase");
+    const confirmation = document.getElementById("backupExportConfirmation");
+    const validateConfirmation = () => {
+        confirmation.setCustomValidity(passphrase.value === confirmation.value ? "" : "Les phrases secrètes ne correspondent pas.");
+    };
+    passphrase.addEventListener("input", validateConfirmation);
+    confirmation.addEventListener("input", validateConfirmation);
+    modal.addEventListener("show.bs.modal", (event) => {
+        form.action = event.relatedTarget.getAttribute("data-export-url");
+        form.reset();
+        confirmation.setCustomValidity("");
+    });
+})();
+</script>
+
 {% if is_admin %}
 <!-- Restauration contrôlée avec confirmation explicite -->
 <div class="card" style="border-color: var(--yn-danger-border);">
@@ -162,29 +212,33 @@
     <div class="card-body">
         <div class="alert alert-warning small">
             <strong>Attention :</strong> la restauration remplace les données actuelles par celles de l'archive choisie.
-            Par mesure de sécurité, {{ app_name }} vérifie d'abord l'intégrité de l'archive, crée automatiquement une sauvegarde
-            <code>PRE_RESTORE</code> de la base actuelle, puis contrôle l'intégrité après restauration.
+            Les fichiers <code>.ovb</code> sont déchiffrés localement avec la phrase secrète fournie; les anciens <code>.zip</code> restent acceptés.
+            {{ app_name }} vérifie l'archive avant de créer la sauvegarde <code>PRE_RESTORE</code>, puis contrôle l'intégrité après restauration.
         </div>
         <form method="post" action="{{ url_for('admin.restore_backup') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="col-md-4">
+            <div class="col-lg-3">
                 <label class="form-label">Choisir une sauvegarde de l'historique</label>
                 <select name="record_id" class="form-select form-select-sm">
-                    <option value="">— Ou importer un fichier .zip ci-contre —</option>
+                    <option value="">— Ou importer un fichier .zip / .ovb ci-contre —</option>
                     {% for rec in records %}
                     <option value="{{ rec.id }}">{{ rec.created_at | datetime_fr }} — {{ rec.filename }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Ou importer une archive externe (.zip clé USB)</label>
-                <input type="file" name="backup_zip" class="form-control form-control-sm" accept=".zip">
+            <div class="col-lg-3">
+                <label class="form-label">Importer une archive (.zip historique ou .ovb chiffrée)</label>
+                <input type="file" name="backup_zip" class="form-control form-control-sm" accept=".zip,.ovb">
             </div>
-            <div class="col-md-2">
+            <div class="col-lg-3">
+                <label class="form-label">Phrase secrète (.ovb uniquement)</label>
+                <input type="password" name="backup_decryption_passphrase" class="form-control form-control-sm" minlength="16" maxlength="128" autocomplete="current-password">
+            </div>
+            <div class="col-lg-3">
                 <label class="form-label text-danger">Tapez RESTAURER *</label>
                 <input type="text" name="confirm_word" class="form-control form-control-sm" required placeholder="RESTAURER">
             </div>
-            <div class="col-md-2">
+            <div class="col-12">
                 <button type="submit" class="btn btn-sm btn-danger w-100">Restaurer</button>
             </div>
         </form>

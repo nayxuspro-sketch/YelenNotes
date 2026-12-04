@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Planificateur multigrade{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Planificateur multigrade</h1>
+        <p class="text-muted mb-0">Organisez les temps communs, l'accompagnement de l'enseignant et le travail autonome de chaque niveau.</p>
+    </div>
+</div>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end mb-4">
+            <div class="col-12 col-md-6 col-lg-4">
+                <label class="form-label" for="year-id">Année scolaire</label>
+                <select class="form-select" id="year-id" name="year_id" onchange="this.form.submit()">
+                    {% for year in all_years %}
+                    <option value="{{ year.id }}" {% if selected_year and year.id == selected_year.id %}selected{% endif %}>{{ year.label }}{% if year.is_closed %} — clôturée{% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <noscript><div class="col-auto"><button class="btn btn-outline-secondary" type="submit">Afficher</button></div></noscript>
+        </form>
+
+        {% if can_create and selected_year %}
+        <h2 class="h5">Créer une journée multigrade</h2>
+        <p class="small text-muted">Choisissez au moins deux classes actives de la même année. Vous pourrez ensuite ajouter les plages horaires et différencier le travail par niveau.</p>
+        <form method="post" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <div class="col-12 col-lg-5">
+                <label class="form-label" for="plan-title">Titre du plan</label>
+                <input class="form-control" id="plan-title" name="title" maxlength="140" required placeholder="Ex. Journée de lecture et calcul">
+            </div>
+            <div class="col-12 col-md-5 col-lg-3">
+                <label class="form-label" for="plan-date">Date</label>
+                <input class="form-control" id="plan-date" type="date" name="plan_date" value="{{ today }}" required>
+            </div>
+            <div class="col-12">
+                <fieldset>
+                    <legend class="form-label">Classes / niveaux réunis</legend>
+                    <div class="row g-2">
+                        {% for cls in available_classes %}
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <label class="form-check border rounded p-2 ps-5 h-100" for="plan-class-{{ cls.id }}">
+                                <input class="form-check-input" type="checkbox" id="plan-class-{{ cls.id }}" name="class_ids" value="{{ cls.id }}">
+                                <span class="fw-semibold">{{ cls.level_label or cls.name }}</span>
+                                {% if cls.level_label and cls.name != cls.level_label %}<span class="text-muted"> · {{ cls.name }}</span>{% endif %}
+                                <span class="d-block small text-muted">{{ cls.titulaire_name }}</span>
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            </div>
+            <div class="col-12"><button class="btn btn-primary" type="submit">Créer le plan</button></div>
+        </form>
+        {% elif selected_year and selected_year.is_closed %}
+        <div class="alert alert-info mb-0">Cette année est clôturée. Les plans restent consultables, mais aucun nouveau plan ne peut y être créé.</div>
+        {% elif available_classes|length < 2 %}
+        <div class="alert alert-info mb-0">Il faut au moins deux classes actives que vous êtes autorisé à gérer pour créer un plan multigrade. Pour un enseignant, vérifiez ses affectations aux classes.</div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card">
+    <div class="card-header fw-semibold">Plans enregistrés{% if selected_year %} — {{ selected_year.label }}{% endif %}</div>
+    <div class="card-body">
+        {% if plans %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Date</th><th>Plan</th><th>Niveaux réunis</th><th>Blocs</th><th>Créé par</th><th></th></tr></thead>
+                <tbody>
+                {% for plan in plans %}
+                <tr>
+                    <td class="text-nowrap">{{ plan.plan_date | date_fr }}</td>
+                    <td class="fw-semibold">{{ plan.title }}</td>
+                    <td>{% for link in plan.class_links %}<span class="badge text-bg-light border me-1">{{ link.academic_class.level_label or link.academic_class.name }}</span>{% endfor %}</td>
+                    <td>{{ plan.sessions|length }}</td>
+                    <td>{{ plan.creator.full_name }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('multigrade.plan_detail', plan_id=plan.id) }}">Ouvrir</a></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucun plan multigrade pour cette année dans votre périmètre.</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

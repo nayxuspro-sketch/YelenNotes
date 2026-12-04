@@ -11,6 +11,7 @@ from flask_login import current_user, logout_user
 from sqlalchemy import or_
 
 from yelen_notes.extensions import db
+from yelen_notes.security.password_policy import password_policy_error
 from yelen_notes.models import (
     ROLE_ADMIN,
     ROLE_SUPER_ADMIN,
@@ -54,10 +55,25 @@ from yelen_notes.security.rbac_service import (
 
 
 def get_client_ip() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
+    """Adresse établie par WSGI/ProxyFix, jamais par un en-tête client brut.
+
+    ProxyFix n'est activé que si un nombre de proxies approuvés est configuré;
+    sinon `X-Forwarded-For` reste une entrée non fiable et est ignorée.
+    """
     return (request.remote_addr or "local")[:64]
+
+
+def clear_login_attempts_for_username(username: str) -> None:
+    """Efface les compteurs temporaires d'un compte après récupération vérifiée."""
+    state = current_app.extensions.get("ovicloud_login_rate_state")
+    if not state:
+        return
+    events, lock = state["events"], state["lock"]
+    suffix = f":{(username or '').strip().lower()}"
+    with lock:
+        for key in list(events):
+            if key.startswith("account:") and key.endswith(suffix):
+                events.pop(key, None)
 
 
 def _infer_audit_module(action: str) -> str:
@@ -546,6 +562,18 @@ def enforce_session_security() -> Any:
         flash(f"Votre accès est temporairement suspendu jusqu'au {until_str}.", "warning")
         return redirect(url_for("auth.login"))
 
+    # Les cookies de session Flask sont signés, pas stockés côté serveur. Cette
+    # empreinte d'état invalide les anciennes sessions après une mise à jour du
+    # compte (mot de passe, rôle, activation), sans y placer le hash du mot de passe.
+    user_state = f"{current_user.id}:{current_user.auth_version}"
+    if session.get("user_state") != user_state:
+        logout_user()
+        session.clear()
+        if is_ajax_or_json_request():
+            return jsonify({"ok": False, "error": "Session renouvelée; veuillez vous reconnecter."}), 401
+        flash("Votre compte a été modifié. Veuillez vous reconnecter.", "warning")
+        return redirect(url_for("auth.login"))
+
     settings = EstablishmentSettings.get_singleton()
     timeout_minutes = max(5, settings.session_timeout_minutes or 30)
     now_ts = int(utcnow_naive().timestamp())
@@ -576,8 +604,9 @@ def reset_or_create_admin_account(username: str, new_password: str, full_name: s
     clean_username = username.strip().lower()
     if len(clean_username) < 3:
         raise ValueError("L'identifiant administrateur doit contenir au moins 3 caractères.")
-    if len(new_password) < 8:
-        raise ValueError("Le mot de passe administrateur doit contenir au moins 8 caractères.")
+    password_error = password_policy_error(new_password)
+    if password_error:
+        raise ValueError(password_error)
 
     user = User.query.filter_by(username=clean_username).first()
     created = False
@@ -606,6 +635,7 @@ def reset_or_create_admin_account(username: str, new_password: str, full_name: s
         db.session.add(UserRole(user_id=user.id, role_id=sa_role.id))
 
     user.set_password(new_password)
+    clear_login_attempts_for_username(clean_username)
     db.session.flush()
     invalidate_rbac_cache()
     record_audit_log(
@@ -627,6 +657,7 @@ __all__ = [
     "create_custom_permission",
     "create_role",
     "delete_role",
+    "clear_login_attempts_for_username",
     "enforce_session_security",
     "ensure_rbac_initialized",
     "ensure_user_role_synced",

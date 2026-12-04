@@ -26,6 +26,7 @@ from yelen_notes.models import (
     GradingScaleItem,
     SchoolYear,
     Subject,
+    TeacherClassAssignment,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -69,6 +70,7 @@ def classes_list():
     if selected_year and not user_can_access_establishment(current_user, selected_year.establishment_id):
         abort(403)
     can_edit = has_permission(current_user, "classes.create")
+    can_update_classes = has_permission(current_user, "classes.update")
 
     if request.method == "POST":
         if not can_edit or selected_year is None:
@@ -106,11 +108,20 @@ def classes_list():
         )
         db.session.add(ac)
         db.session.flush()
+        if is_strictly_scoped_teacher(current_user):
+            # Le créateur enseignant devient titulaire de sa nouvelle classe, dans son établissement.
+            db.session.add(
+                TeacherClassAssignment(
+                    user_id=current_user.id,
+                    class_id=ac.id,
+                    can_edit_grades=True,
+                )
+            )
 
         copied_count = 0
         if copy_subjects_from_id:
             source_cls = db.session.get(AcademicClass, copy_subjects_from_id)
-            if source_cls is not None and user_can_access_establishment(current_user, source_cls.establishment_id):
+            if source_cls is not None and user_can_view_class(current_user, source_cls.id):
                 for subj in source_cls.subjects:
                     db.session.add(
                         Subject(
@@ -160,7 +171,38 @@ def classes_list():
         classes=classes,
         all_existing_classes=all_existing_classes,
         can_edit=can_edit,
+        can_update_classes=can_update_classes,
     )
+
+
+@academics_bp.route("/classes/<int:class_id>/titulaire", methods=["POST"])
+@permission_required("classes.update", module="classes")
+def change_class_titulaire(class_id: int):
+    """Met à jour le nom du titulaire affiché sur les documents de la classe."""
+    ac = db.get_or_404(AcademicClass, class_id)
+    if not user_can_access_establishment(current_user, ac.establishment_id or ac.school_year.establishment_id):
+        abort(403)
+    if ac.school_year.is_closed:
+        flash("L'année scolaire est clôturée : le titulaire historisé ne peut plus être modifié.", "danger")
+        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
+
+    titulaire_name = (request.form.get("titulaire_name") or "").strip()
+    if not titulaire_name:
+        flash("Le nom du titulaire est obligatoire.", "danger")
+        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
+
+    previous_name = ac.titulaire_name
+    ac.titulaire_name = titulaire_name[:150]
+    record_audit_log(
+        "CLASS_TITULAR_UPDATE",
+        f"Changement du titulaire de la classe '{ac.name}' : '{previous_name}' -> '{ac.titulaire_name}'",
+        module="classes",
+        target_type="AcademicClass",
+        target_id=ac.id,
+        commit=True,
+    )
+    flash(f"Titulaire de « {ac.name} » mis à jour.", "success")
+    return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
 
 @academics_bp.route("/classes/<int:class_id>/modifier", methods=["POST"])

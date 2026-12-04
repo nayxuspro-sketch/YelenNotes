@@ -61,6 +61,20 @@ def get_resources_dir(program_root: Path | None = None) -> Path:
     return direct
 
 
+def get_migrations_dir(program_root: Path | None = None) -> Path:
+    """Localise les migrations en source, dans un paquet ONEDIR ou sous le répertoire PyInstaller."""
+    root = program_root or get_program_root()
+    candidates = [root / "migrations", root / "_internal" / "migrations"]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "migrations")
+    for candidate in candidates:
+        if (candidate / "env.py").is_file():
+            return candidate
+    # Chemin de repli déterministe afin que l'appelant puisse produire un diagnostic explicite.
+    return root / "migrations"
+
+
 def load_ini_config(program_root: Path | None = None) -> configparser.ConfigParser:
     """Charge config/yelen_notes.ini s'il existe."""
     root = program_root or get_program_root()

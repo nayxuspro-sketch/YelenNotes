@@ -5,9 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 import io
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
@@ -18,6 +19,7 @@ from yelen_notes.models import (
     ClassEnrollment,
     SchoolYear,
     Student,
+    StudentStatus,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -37,6 +39,14 @@ from yelen_notes.services.excel_service import (
     generate_student_import_template,
     import_students_from_excel,
 )
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
+from yelen_notes.services.student_status_service import (
+    StudentStatusError,
+    ensure_default_student_statuses,
+    normalize_student_status_label,
+    replace_enrollment_student_statuses,
+    validate_student_status_ids,
+)
 from yelen_notes.services.student_service import (
     StudentValidationError,
     create_and_enroll_student,
@@ -47,6 +57,11 @@ from yelen_notes.services.student_service import (
 )
 
 students_bp = Blueprint("students", __name__)
+
+
+def _has_multiposte_license() -> bool:
+    evaluation = getattr(g, "runtime_license_evaluation", None)
+    return bool(evaluation and evaluation.allowed and evaluation.license_type == "MULTIPOSTE")
 
 
 @students_bp.route("/eleves", methods=["GET", "POST"])
@@ -71,6 +86,11 @@ def students_list():
 
     can_edit = user_can_create_class_students(current_user, selected_class)
     can_edit_students = user_can_edit_class_students(current_user, selected_class)
+    network_personal_data_enabled = _has_multiposte_license()
+    student_statuses = []
+    if selected_class is not None:
+        establishment_id = selected_class.establishment_id or selected_class.school_year.establishment_id or 1
+        student_statuses = ensure_default_student_statuses(establishment_id)
 
     if request.method == "POST":
         if not can_edit or selected_class is None:
@@ -97,13 +117,27 @@ def students_list():
             flash("Veuillez saisir une date de naissance valide.", "danger")
             return redirect(url_for("students.students_list", class_id=selected_class.id))
 
+        network_details = (
+            {
+                "birth_place": request.form.get("birth_place"),
+                "father_name": request.form.get("father_name"),
+                "mother_name": request.form.get("mother_name"),
+            }
+            if network_personal_data_enabled
+            else {}
+        )
         try:
+            status_rows = validate_student_status_ids(
+                request.form.getlist("student_status_ids"),
+                selected_class.establishment_id or selected_class.school_year.establishment_id or 1,
+            )
             enr = create_and_enroll_student(
                 academic_class=selected_class,
                 last_name=last_name,
                 first_names=first_names,
                 sex=sex,
                 birth_date=bdate,
+                **network_details,
                 roll_number=roll_number,
                 unique_code=unique_code,
                 schooling_status=schooling,
@@ -113,6 +147,7 @@ def students_list():
                 commit=False,
             )
             db.session.flush()
+            replace_enrollment_student_statuses(enr.id, status_rows)
             record_audit_log(
                 "STUDENT_CREATE",
                 f"Inscription de l'élève {enr.student.full_name} dans {selected_class.name}",
@@ -121,7 +156,7 @@ def students_list():
                 commit=True,
             )
             flash(f"Élève « {enr.student.full_name} » inscrit(e) au N° {enr.roll_number}.", "success")
-        except StudentValidationError as exc:
+        except (StudentValidationError, StudentStatusError) as exc:
             db.session.rollback()
             flash(str(exc), "danger")
 
@@ -171,6 +206,92 @@ def students_list():
         sort_by=sort_by,
         can_edit=can_edit,
         can_edit_students=can_edit_students,
+        network_personal_data_enabled=network_personal_data_enabled,
+        student_statuses=student_statuses,
+    )
+
+
+@students_bp.route("/eleves/statuts", methods=["GET", "POST"])
+@any_permission_required("students.view", "enrollments.view", module="students")
+def student_statuses_manage():
+    if is_strictly_scoped_parent(current_user):
+        abort(403)
+    selected_year = get_selected_school_year()
+    accessible_classes = (
+        get_accessible_classes_query(current_user, selected_year.id).all()
+        if selected_year
+        else []
+    )
+    class_id = request.args.get("class_id", type=int) or request.form.get("class_id", type=int)
+    selected_class = next((cls for cls in accessible_classes if cls.id == class_id), None)
+    if selected_class is None and accessible_classes:
+        selected_class = accessible_classes[0]
+    if selected_class is None:
+        flash("Aucune classe accessible pour gérer les statuts d'élèves.", "warning")
+        return redirect(url_for("students.students_list"))
+    if not user_can_edit_class_students(current_user, selected_class):
+        abort(403)
+
+    establishment_id = selected_class.establishment_id or selected_class.school_year.establishment_id or 1
+    student_statuses = ensure_default_student_statuses(establishment_id)
+    if request.method == "POST":
+        action = request.form.get("action", "add")
+        status_id = request.form.get("status_id", type=int)
+        try:
+            if action == "add":
+                label = normalize_student_status_label(request.form.get("label"))
+                if StudentStatus.query.filter(
+                    StudentStatus.establishment_id == establishment_id,
+                    db.func.lower(StudentStatus.label) == label.lower(),
+                ).first():
+                    raise StudentStatusError("Ce statut existe déjà dans le catalogue.")
+                next_order = max((status.display_order for status in student_statuses), default=0) + 1
+                db.session.add(
+                    StudentStatus(
+                        establishment_id=establishment_id,
+                        label=label,
+                        display_order=next_order,
+                        is_schooling_mandatory=request.form.get("is_schooling_mandatory") == "1",
+                    )
+                )
+                db.session.commit()
+                flash(f"Statut « {label} » ajouté.", "success")
+            elif action in {"rename", "toggle"}:
+                status = StudentStatus.query.filter_by(id=status_id, establishment_id=establishment_id).first()
+                if status is None:
+                    raise StudentStatusError("Statut introuvable dans cet établissement.")
+                if action == "rename":
+                    label = normalize_student_status_label(request.form.get("label"))
+                    duplicate = StudentStatus.query.filter(
+                        StudentStatus.establishment_id == establishment_id,
+                        db.func.lower(StudentStatus.label) == label.lower(),
+                        StudentStatus.id != status.id,
+                    ).first()
+                    if duplicate:
+                        raise StudentStatusError("Ce statut existe déjà dans le catalogue.")
+                    status.label = label
+                    status.is_schooling_mandatory = request.form.get("is_schooling_mandatory") == "1"
+                    db.session.commit()
+                    flash("Statut et règle de scolarité obligatoire mis à jour.", "success")
+                else:
+                    status.is_active = not status.is_active
+                    db.session.commit()
+                    flash("Statut activé." if status.is_active else "Statut désactivé.", "success")
+            else:
+                raise StudentStatusError("Action de gestion inconnue.")
+        except (StudentStatusError, IntegrityError) as exc:
+            db.session.rollback()
+            flash(str(exc) if isinstance(exc, StudentStatusError) else "Ce statut existe déjà.", "danger")
+        return redirect(url_for("students.student_statuses_manage", class_id=selected_class.id))
+
+    student_statuses = StudentStatus.query.filter_by(establishment_id=establishment_id).order_by(
+        StudentStatus.display_order, StudentStatus.id
+    ).all()
+    return render_template(
+        "students/statuses.html",
+        student_statuses=student_statuses,
+        selected_class=selected_class,
+        accessible_classes=accessible_classes,
     )
 
 
@@ -190,12 +311,16 @@ def student_detail(enrollment_id: int):
         abort(403)
 
     can_edit = user_can_edit_class_students(current_user, ac)
+    network_personal_data_enabled = _has_multiposte_license()
     can_toggle_status = (
         has_permission(current_user, "students.delete")
         and user_can_access_establishment(current_user, ac.establishment_id)
         and not ac.school_year.is_closed
     )
     student = enrollment.student
+    student_statuses = ensure_default_student_statuses(
+        ac.establishment_id or ac.school_year.establishment_id or 1
+    )
 
     # Navigation rapide précédent / suivant dans la classe (uniquement si accès à la liste de classe)
     ordered_class_ids = (
@@ -235,7 +360,13 @@ def student_detail(enrollment_id: int):
             flash("Veuillez saisir une date de naissance valide.", "danger")
             return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
 
+        current_status_ids = {status.id for status in enrollment.student_statuses}
         try:
+            selected_statuses = validate_student_status_ids(
+                request.form.getlist("student_status_ids"),
+                ac.establishment_id or ac.school_year.establishment_id or 1,
+                previously_assigned_ids=current_status_ids,
+            )
             changes = update_student_and_enrollment(
                 enrollment=enrollment,
                 last_name=request.form.get("last_name") or "",
@@ -246,14 +377,24 @@ def student_detail(enrollment_id: int):
                 unique_code=request.form.get("unique_code"),
                 schooling_status=request.form.get("schooling_status"),
                 repeated_class_detail=request.form.get("repeated_class_detail"),
+                **(
+                    {
+                        "birth_place": request.form.get("birth_place"),
+                        "father_name": request.form.get("father_name"),
+                        "mother_name": request.form.get("mother_name"),
+                    }
+                    if network_personal_data_enabled
+                    else {}
+                ),
                 observations=request.form.get("observations"),
                 commit=False,
             )
-        except StudentValidationError as exc:
+        except (StudentValidationError, StudentStatusError) as exc:
             db.session.rollback()
             flash(str(exc), "danger")
             return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
 
+        replace_enrollment_student_statuses(enrollment.id, selected_statuses)
         record_audit_log(
             "STUDENT_UPDATE",
             f"Modification de l'identité/fiche de l'élève {student.full_name} ({ac.name})",
@@ -284,6 +425,8 @@ def student_detail(enrollment_id: int):
         can_toggle_status=can_toggle_status,
         prev_enrollment_id=prev_enrollment_id,
         next_enrollment_id=next_enrollment_id,
+        student_statuses=student_statuses,
+        network_personal_data_enabled=network_personal_data_enabled,
     )
 
 
@@ -477,7 +620,12 @@ def export_excel(class_id: int):
         abort(403)
 
     include_inactive = request.args.get("inactive", "1") == "1"
-    data = export_students_to_excel(ac, include_inactive=include_inactive)
+    blocked_ids = financially_blocked_enrollment_ids([enr.id for enr in ac.enrollments])
+    data = export_students_to_excel(
+        ac,
+        include_inactive=include_inactive,
+        exclude_enrollment_ids=blocked_ids,
+    )
     safe_cls = ac.name.replace(" ", "_")
     return send_file(
         io.BytesIO(data),
@@ -495,13 +643,19 @@ def year_transition():
         for c in AcademicClass.query.join(SchoolYear)
         .order_by(SchoolYear.label.desc(), AcademicClass.display_order, AcademicClass.name)
         .all()
-        if user_can_access_establishment(current_user, c.establishment_id)
+        if user_can_view_class(current_user, c.id)
     ]
     source_class_id = request.args.get("source_class_id", type=int) or request.form.get("source_class_id", type=int)
     target_class_id = request.args.get("target_class_id", type=int) or request.form.get("target_class_id", type=int)
 
     source_class = db.session.get(AcademicClass, source_class_id) if source_class_id else None
     target_class = db.session.get(AcademicClass, target_class_id) if target_class_id else None
+
+    # La liste filtrée côté interface n'est pas un contrôle d'autorisation pour des IDs forgés.
+    if source_class is not None and not user_can_view_class(current_user, source_class.id):
+        abort(403)
+    if target_class is not None and not user_can_view_class(current_user, target_class.id):
+        abort(403)
 
     if request.method == "POST" and source_class and target_class:
         if target_class.school_year.is_closed:

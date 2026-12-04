@@ -9,6 +9,7 @@ import io
 from flask import (
     Blueprint,
     abort,
+    current_app,
     flash,
     redirect,
     render_template,
@@ -21,6 +22,11 @@ from flask_login import current_user, login_required
 from sqlalchemy import or_
 
 from yelen_notes.extensions import db
+from yelen_notes.services.audit_integrity import (
+    AuditIntegrityError,
+    build_audit_chain_export,
+    derive_audit_export_key,
+)
 from yelen_notes.models import (
     ALL_PERMISSION_ACTIONS,
     PERMISSION_ACTION_LABELS,
@@ -378,6 +384,19 @@ def inspect_user_permissions(user_id: int):
 @any_permission_required("rbac.manage", "users.manage", module="rbac")
 def update_user_roles_and_scope(user_id: int):
     target_user = db.get_or_404(User, user_id)
+    auth_version_before = target_user.auth_version
+    old_establishment_id = target_user.establishment_id
+    old_establishment_scopes = {
+        scope.establishment_id
+        for scope in UserEstablishmentScope.query.filter_by(user_id=target_user.id).all()
+    }
+    old_class_scopes = {
+        (assignment.class_id, assignment.can_edit_grades)
+        for assignment in TeacherClassAssignment.query.filter_by(user_id=target_user.id).all()
+    }
+    old_student_scopes = {
+        link.student_id for link in ParentStudentLink.query.filter_by(user_id=target_user.id).all()
+    }
     role_ids = [int(rid) for rid in request.form.getlist("role_ids[]") if rid.isdigit()]
 
     try:
@@ -417,6 +436,26 @@ def update_user_roles_and_scope(user_id: int):
                 st_obj = db.session.get(Student, sid)
                 if st_obj and user_can_access_establishment(current_user, st_obj.establishment_id):
                     db.session.add(ParentStudentLink(user_id=target_user.id, student_id=sid))
+
+        new_establishment_scopes = {
+            scope.establishment_id
+            for scope in UserEstablishmentScope.query.filter_by(user_id=target_user.id).all()
+        }
+        new_class_scopes = {
+            (assignment.class_id, assignment.can_edit_grades)
+            for assignment in TeacherClassAssignment.query.filter_by(user_id=target_user.id).all()
+        }
+        new_student_scopes = {
+            link.student_id for link in ParentStudentLink.query.filter_by(user_id=target_user.id).all()
+        }
+        scope_changed = (
+            target_user.establishment_id != old_establishment_id
+            or new_establishment_scopes != old_establishment_scopes
+            or new_class_scopes != old_class_scopes
+            or new_student_scopes != old_student_scopes
+        )
+        if scope_changed and target_user.auth_version == auth_version_before:
+            target_user.auth_version = max(1, target_user.auth_version or 0) + 1
 
         invalidate_rbac_cache()
         record_audit_log(
@@ -648,4 +687,39 @@ def export_audit_logs_csv():
         mimetype="text/csv; charset=utf-8",
         as_attachment=True,
         download_name="journal_audit_yelen_notes.csv",
+    )
+
+
+@rbac_bp.route("/journaux/exporter-integrite")
+@permission_required("audit.export", module="audit")
+def export_audit_logs_integrity():
+    """Exporte un instantané JSONL chaîné, authentifié avec le secret de l'application."""
+    record_audit_log(
+        "AUDIT_LOG_EXPORT_INTEGRITY",
+        "Export JSONL du journal d'audit avec chaîne HMAC",
+        module="audit",
+        commit=True,
+    )
+    query = AuditLog.query
+    allowed_ests = get_user_accessible_establishment_ids(current_user)
+    if allowed_ests is not None:
+        query = query.filter(
+            or_(AuditLog.establishment_id.in_(allowed_ests), AuditLog.establishment_id.is_(None))
+        )
+    logs = query.order_by(AuditLog.id.desc()).limit(20_000).all()
+    logs.reverse()
+
+    try:
+        key = derive_audit_export_key(current_app.config["SECRET_KEY"])
+        payload = build_audit_chain_export(logs, key)
+    except AuditIntegrityError:
+        current_app.logger.exception("Impossible de construire l'export d'audit intègre.")
+        abort(500)
+
+    return send_file(
+        io.BytesIO(payload),
+        mimetype="application/x-ndjson",
+        as_attachment=True,
+        download_name="journal_audit_yelen_notes_integrite.jsonl",
+        max_age=0,
     )

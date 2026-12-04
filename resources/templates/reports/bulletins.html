@@ -8,6 +8,12 @@
         <h1 class="yn-page-title mb-1">Bulletins scolaires périodiques et annuels (A4 PDF)</h1>
         <p class="text-muted small mb-0">Aperçu fidèle avant impression et édition individuelle, par sélection ou pour toute la classe.</p>
     </div>
+    {% if can_manage_bulletin_keys %}
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports.bulletin_signature_public_key_download') }}">{{ icon('shield-check', 14) }} Exporter la clé publique pour la CEB</a>
+        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('reports.bulletin_verify_offline') }}">{{ icon('shield-check', 14) }} Vérifier un bulletin hors ligne</a>
+    </div>
+    {% endif %}
 </div>
 
 <!-- Sélection Classe / Type de bulletin / Période -->
@@ -140,6 +146,36 @@
         {% set target_id = preview_enrollment_id or (res.active_rows[0].enrollment.id if res.active_rows else None) %}
         {% set prev_row = res.all_rows_by_enrollment.get(target_id) if target_id else None %}
         {% if prev_row %}
+        {% if can_generate_bulletin_audio and prev_row.enrollment.is_active %}
+        <section class="card mb-3 no-print" aria-labelledby="bulletin-audio-heading">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                    <div>
+                        <h2 id="bulletin-audio-heading" class="h6 mb-1">Résumé vocal du bulletin</h2>
+                        <p class="small text-muted mb-0">Relis et corrige ce résumé avant de générer l’audio.</p>
+                    </div>
+                    <span class="badge text-bg-light">Traitement local</span>
+                </div>
+                <form method="post" action="{{ url_for('reports.bulletin_audio') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+                    <input type="hidden" name="enrollment_id" value="{{ prev_row.enrollment.id }}">
+                    <input type="hidden" name="scope" value="{{ scope }}">
+                    {% if selected_period %}<input type="hidden" name="period_id" value="{{ selected_period.id }}">{% endif %}
+                    <label class="visually-hidden" for="bulletin-audio-summary">Résumé à lire à voix haute</label>
+                    <textarea id="bulletin-audio-summary" name="summary"
+                              class="form-control form-control-sm mb-2" rows="4"
+                              maxlength="1500" required>{{ audio_summary }}</textarea>
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        {{ icon('volume-2', 14) }} Générer et télécharger le WAV
+                    </button>
+                </form>
+                <p class="small text-muted mt-2 mb-0">
+                    Utilise une voix française installée sur Windows. Le fichier audio est généré à la demande et n’est pas archivé par OviCloud Notes. Les observations pédagogiques ne sont pas ajoutées automatiquement.
+                </p>
+            </div>
+        </section>
+        {% endif %}
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2 no-print">
             <span class="fw-semibold small">Aperçu officiel A4 — {{ prev_row.enrollment.student.full_name }}</span>
             <div class="d-flex gap-1">

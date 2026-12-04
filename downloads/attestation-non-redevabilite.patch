@@ -1,0 +1,595 @@
+diff --git a/resources/templates/operations/accounting.html b/resources/templates/operations/accounting.html
+index 1661dc5..cfd692b 100644
+--- a/resources/templates/operations/accounting.html
++++ b/resources/templates/operations/accounting.html
+@@ -13,6 +13,7 @@
+         <a href="{{ url_for('operations.student_payment_report') }}" class="btn btn-sm btn-outline-primary">État des paiements</a>
+         <a href="{{ url_for('operations.debtor_register') }}" class="btn btn-sm btn-outline-primary">Fiche des redevables</a>
+         <a href="{{ url_for('operations.payment_reminders') }}" class="btn btn-sm btn-outline-primary">Relances de paiement</a>
++        <a href="{{ url_for('operations.non_debtor_certificates') }}" class="btn btn-sm btn-outline-primary">Attestations de non-redevance</a>
+         {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Enregistrer un paiement élève</a>{% endif %}
+         {% if can_export %}
+         <a href="{{ url_for('operations.accounting_export_csv') }}" class="btn btn-sm btn-outline-secondary">
+diff --git a/resources/templates/operations/non_debtor_certificates.html b/resources/templates/operations/non_debtor_certificates.html
+new file mode 100644
+index 0000000..bf85a71
+--- /dev/null
++++ b/resources/templates/operations/non_debtor_certificates.html
+@@ -0,0 +1,81 @@
++{% extends "base.html" %}
++{% from "components/ui.html" import icon %}
++{% block title %}Attestations de non-redevance{% endblock %}
++{% block content %}
++<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
++    <div>
++        <h1 class="yn-page-title mb-1">Attestations de non-redevance</h1>
++        <p class="text-muted small mb-0">Seuls les élèves inscrits pour lesquels toutes les rubriques de scolarité applicables sont soldées peuvent recevoir une attestation.</p>
++    </div>
++    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
++</div>
++
++<form method="get" action="{{ url_for('operations.non_debtor_certificates') }}" class="card mb-4">
++    <div class="card-header fw-semibold">Sélection de l'année et de la classe</div>
++    <div class="card-body row g-3 align-items-end">
++        <div class="col-md-3">
++            <label class="form-label" for="certificate-year">Année scolaire</label>
++            <select class="form-select" id="certificate-year" name="school_year_id" required onchange="this.form.submit()">
++                {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
++            </select>
++        </div>
++        <div class="col-md-3">
++            <label class="form-label" for="certificate-class">Classe</label>
++            <select class="form-select" id="certificate-class" name="class_id" required>
++                <option value="">Choisir une classe…</option>
++                {% for academic_class in classes %}<option value="{{ academic_class.id }}" {% if selected_class and selected_class.id == academic_class.id %}selected{% endif %}>{{ academic_class.name }}{% if academic_class.level_label %} · {{ academic_class.level_label }}{% endif %}</option>{% endfor %}
++            </select>
++        </div>
++        <div class="col-md-2">
++            <label class="form-label" for="issue-date">Date d'émission</label>
++            <input class="form-control" type="date" id="issue-date" name="issue_date" value="{{ issue_date }}" required>
++        </div>
++        <div class="col-md-2">
++            <label class="form-label" for="signatory-name">Nom du signataire</label>
++            <input class="form-control" type="text" id="signatory-name" name="signatory_name" value="{{ signatory_name }}" maxlength="120" required>
++        </div>
++        <div class="col-md-2">
++            <label class="form-label" for="signatory-title">Fonction</label>
++            <input class="form-control" type="text" id="signatory-title" name="signatory_title" value="{{ signatory_title }}" maxlength="100" required>
++        </div>
++        <div class="col-12 d-flex justify-content-end">
++            <button class="btn btn-outline-primary" type="submit">Afficher les élèves éligibles</button>
++        </div>
++        {% if not valid_issue_date %}<div class="col-12"><div class="alert alert-danger mb-0">La date saisie est invalide.</div></div>{% endif %}
++    </div>
++</form>
++
++{% if selected_class %}
++<div class="card">
++    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
++        <span class="fw-semibold">Élèves éligibles · {{ selected_class.name }} · {{ selected_year.label }}</span>
++        <span class="badge text-bg-success">{{ eligible_enrollments | length }} élève(s)</span>
++    </div>
++    <div class="table-responsive">
++        <table class="table table-hover align-middle mb-0">
++            <thead><tr><th>N°</th><th>Élève</th><th>Matricule</th><th class="text-end">Scolarité réglée (FCFA)</th><th class="text-end">Attestation</th></tr></thead>
++            <tbody>
++            {% for item in eligible_enrollments %}
++            {% set enrollment = item.enrollment %}
++            <tr>
++                <td>{{ enrollment.roll_number }}</td>
++                <td class="fw-semibold">{{ enrollment.student.full_name }}</td>
++                <td>{{ enrollment.student.unique_code }}</td>
++                <td class="text-end">{{ item.balance.due | dec_fr }}</td>
++                <td class="text-end">
++                    <a class="btn btn-sm btn-primary" href="{{ url_for('operations.non_debtor_certificate_pdf', enrollment_id=enrollment.id, school_year_id=selected_year.id, class_id=selected_class.id, issue_date=issue_date, signatory_name=signatory_name, signatory_title=signatory_title) }}">
++                        {{ icon('download', 14) }} Télécharger / imprimer
++                    </a>
++                </td>
++            </tr>
++            {% else %}
++            <tr><td colspan="5" class="text-center text-muted py-4">Aucun élève éligible dans cette classe. Les frais de scolarité doivent être configurés et entièrement réglés.</td></tr>
++            {% endfor %}
++            </tbody>
++        </table>
++    </div>
++</div>
++{% else %}
++<div class="alert alert-info">Choisissez une classe pour afficher les élèves dont les frais de scolarité sont entièrement réglés.</div>
++{% endif %}
++{% endblock %}
+diff --git a/tests/test_non_debtor_certificates.py b/tests/test_non_debtor_certificates.py
+new file mode 100644
+index 0000000..31ce4a5
+--- /dev/null
++++ b/tests/test_non_debtor_certificates.py
+@@ -0,0 +1,109 @@
++from datetime import date
++from decimal import Decimal
++
++from conftest import extract_csrf_token
++from yelen_notes.extensions import db
++from yelen_notes.models import AcademicClass, FeeSchedule, FinanceCategory
++from yelen_notes.services.finance_service import record_student_payment
++from yelen_notes.services.student_service import create_and_enroll_student
++
++
++def _login_admin(client):
++    page = client.get("/connexion", follow_redirects=True)
++    return client.post(
++        "/connexion",
++        data={"csrf_token": extract_csrf_token(page.data), "username": "admin", "password": "AdminPass2026!"},
++        follow_redirects=True,
++    )
++
++
++def test_only_fully_paid_schooling_students_can_receive_certificate(
++    app, client, configured_school, monkeypatch
++):
++    import yelen_notes.blueprints.operations as operations
++
++    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
++    with app.app_context():
++        cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
++        ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
++        paid_enrollment = create_and_enroll_student(
++            academic_class=cm2, last_name="KABORE", first_names="Lucienne", sex="F",
++            birth_date=date(2015, 4, 12),
++        )
++        unpaid_enrollment = create_and_enroll_student(
++            academic_class=cm2, last_name="SAWADOGO", first_names="Moussa", sex="M",
++            birth_date=date(2015, 7, 8),
++        )
++        other_class_enrollment = create_and_enroll_student(
++            academic_class=ce1, last_name="TRAORE", first_names="Awa", sex="F",
++            birth_date=date(2016, 3, 4),
++        )
++        tuition = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
++        ape = FinanceCategory(establishment_id=1, name="Cotisation APE")
++        db.session.add_all([tuition, ape])
++        db.session.flush()
++        tuition_cm2 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=tuition.id,
++            name="Scolarité annuelle CM2", academic_level="CM2", amount_due=Decimal("30000"),
++        )
++        tuition_ce1 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=tuition.id,
++            name="Scolarité annuelle CE1", academic_level="CE1", amount_due=Decimal("25000"),
++        )
++        ape_cm2 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=ape.id,
++            name="Cotisation APE annuelle", academic_level="CM2", amount_due=Decimal("5000"),
++        )
++        db.session.add_all([tuition_cm2, tuition_ce1, ape_cm2])
++        db.session.flush()
++        record_student_payment(
++            enrollment=paid_enrollment, schedule=tuition_cm2, amount=Decimal("30000"),
++            payment_date=date(2026, 11, 20), due_date=None,
++        )
++        # Une dette APE n'empêche pas l'attestation portant uniquement sur la scolarité.
++        record_student_payment(
++            enrollment=paid_enrollment, schedule=ape_cm2, amount=Decimal("1000"),
++            payment_date=date(2026, 11, 20), due_date=date(2026, 12, 31),
++        )
++        record_student_payment(
++            enrollment=other_class_enrollment, schedule=tuition_ce1, amount=Decimal("25000"),
++            payment_date=date(2026, 11, 20), due_date=None,
++        )
++        db.session.commit()
++        year_id = configured_school["year_id"]
++        cm2_id = cm2.id
++        paid_id = paid_enrollment.id
++        unpaid_id = unpaid_enrollment.id
++
++    assert _login_admin(client).status_code == 200
++    query = (
++        f"school_year_id={year_id}&class_id={cm2_id}&issue_date=2026-11-30"
++        "&signatory_name=MALO%20DIANE%20SITA&signatory_title=La%20Comptable"
++    )
++    listing = client.get(f"/comptabilite/attestations-non-redevance?{query}")
++    assert listing.status_code == 200
++    listing_html = listing.get_data(as_text=True)
++    assert "KABORE Lucienne" in listing_html
++    assert "SAWADOGO Moussa" not in listing_html
++    assert "TRAORE Awa" not in listing_html
++    assert "Scolarité réglée" in listing_html
++
++    certificate = client.get(
++        f"/comptabilite/attestation-non-redevance/{paid_id}/pdf?{query}"
++    )
++    assert certificate.status_code == 200
++    assert certificate.mimetype == "application/pdf"
++    import fitz
++
++    pdf = fitz.open(stream=certificate.data, filetype="pdf")
++    assert len(pdf) == 1
++    text = " ".join(pdf[0].get_text().split())
++    assert "ATTESTATION DE NON-REDEVANCE" in text
++    assert "KABORE Lucienne" in text
++    assert "2026-2027" in text
++    assert "30/11/2026" in text
++    assert "La Comptable" in text
++    assert "n'est redevable d'aucun frais de scolarité" in text
++
++    refused = client.get(f"/comptabilite/attestation-non-redevance/{unpaid_id}/pdf?{query}")
++    assert refused.status_code == 403
+diff --git a/yelen_notes/blueprints/operations.py b/yelen_notes/blueprints/operations.py
+index 33ddcd3..4eed321 100644
+--- a/yelen_notes/blueprints/operations.py
++++ b/yelen_notes/blueprints/operations.py
+@@ -71,6 +71,7 @@ from yelen_notes.services.finance_service import (
+     remaining_for_schedule,
+     total_paid_for_schedule,
+     normalize_fee_level,
++    schooling_balance_for_enrollment,
+ )
+ from yelen_notes.services.calculation_service import (
+     compute_annual_class_results,
+@@ -80,6 +81,7 @@ from yelen_notes.services.pdf_service import (
+     generate_annual_bulletins_pdf,
+     generate_debtor_register_pdf,
+     generate_payment_reminders_pdf,
++    generate_non_debtor_certificate_pdf,
+     generate_periodic_bulletins_pdf,
+ )
+ from yelen_notes.services.family_sms_service import (
+@@ -1273,6 +1275,144 @@ def payment_reminders():
+     )
+ 
+ 
++@operations_bp.route("/comptabilite/attestations-non-redevance")
++@permission_required("accounting.view", module="accounting")
++def non_debtor_certificates():
++    """Liste les inscriptions actives dont les frais de scolarité applicables sont soldés."""
++    _require_network_finance_license()
++    est_id = get_current_establishment_id(current_user)
++    if not user_can_access_establishment(current_user, est_id):
++        abort(403)
++
++    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
++    if not school_years:
++        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
++        return redirect(url_for("operations.accounting_manage"))
++    requested_year_id = request.args.get("school_year_id", type=int)
++    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
++    if selected_year is None:
++        selected_year = get_selected_school_year()
++        if selected_year not in school_years:
++            selected_year = school_years[0]
++
++    classes = (
++        AcademicClass.query.filter_by(school_year_id=selected_year.id)
++        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
++        .order_by(AcademicClass.display_order, AcademicClass.name)
++        .all()
++    )
++    requested_class_id = request.args.get("class_id", type=int)
++    selected_class = next((item for item in classes if item.id == requested_class_id), None)
++
++    issue_date_raw = request.args.get("issue_date", "")
++    try:
++        issue_date = datetime.strptime(issue_date_raw, "%Y-%m-%d").date() if issue_date_raw else date.today()
++        valid_issue_date = True
++    except ValueError:
++        issue_date = date.today()
++        valid_issue_date = False
++        flash("La date d'émission de l'attestation est invalide.", "danger")
++
++    signatory_name = (request.args.get("signatory_name") or current_user.full_name or "").strip()
++    signatory_title = (request.args.get("signatory_title") or "Responsable financier").strip()
++    eligible_enrollments = []
++    if selected_class is not None and valid_issue_date:
++        enrollments = (
++            ClassEnrollment.query.filter_by(class_id=selected_class.id, is_active=True)
++            .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
++            .all()
++        )
++        for enrollment in enrollments:
++            balance = schooling_balance_for_enrollment(enrollment)
++            # Refuse les attestations en absence de rubrique configurée : zéro configuré n'est pas une preuve de paiement.
++            if balance and balance["due"] > 0 and balance["remaining"] <= 0:
++                eligible_enrollments.append({"enrollment": enrollment, "balance": balance})
++
++    return render_template(
++        "operations/non_debtor_certificates.html",
++        school_years=school_years,
++        selected_year=selected_year,
++        classes=classes,
++        selected_class=selected_class,
++        eligible_enrollments=eligible_enrollments,
++        issue_date=issue_date_raw or date.today().isoformat(),
++        signatory_name=signatory_name,
++        signatory_title=signatory_title,
++        valid_issue_date=valid_issue_date,
++    )
++
++
++@operations_bp.route("/comptabilite/attestation-non-redevance/<int:enrollment_id>/pdf")
++@permission_required("accounting.view", module="accounting")
++def non_debtor_certificate_pdf(enrollment_id: int):
++    """Génère une attestation seulement après revérification immédiate du solde de scolarité."""
++    _require_network_finance_license()
++    est_id = get_current_establishment_id(current_user)
++    if not user_can_access_establishment(current_user, est_id):
++        abort(403)
++    enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
++    academic_class = enrollment.academic_class
++    school_year = academic_class.school_year
++    if (
++        not enrollment.is_active
++        or (academic_class.establishment_id or school_year.establishment_id or 1) != est_id
++        or request.args.get("school_year_id", type=int) != school_year.id
++        or request.args.get("class_id", type=int) != academic_class.id
++    ):
++        abort(404)
++
++    balance = schooling_balance_for_enrollment(enrollment)
++    if balance is None or balance["due"] <= 0 or balance["remaining"] > 0:
++        record_audit_log(
++            "NON_DEBT_CERTIFICATE_REFUSED",
++            f"Attestation de non-redevance refusée pour {enrollment.student.full_name} : solde de scolarité non soldé ou non configuré",
++            module="accounting",
++            establishment_id=est_id,
++            target_type="ClassEnrollment",
++            target_id=enrollment.id,
++            status="REFUSED",
++            commit=True,
++        )
++        abort(403, description="Attestation impossible : le solde de scolarité n'est pas entièrement réglé.")
++
++    issue_date_raw = request.args.get("issue_date", "")
++    try:
++        issue_date = datetime.strptime(issue_date_raw, "%Y-%m-%d").date() if issue_date_raw else date.today()
++    except ValueError:
++        abort(400, description="La date d'émission de l'attestation est invalide.")
++    signatory_name = (request.args.get("signatory_name") or current_user.full_name or "").strip()
++    signatory_title = (request.args.get("signatory_title") or "Responsable financier").strip()
++    if not signatory_name or not signatory_title:
++        abort(400, description="Renseignez le nom et la fonction du signataire.")
++
++    pdf_bytes = generate_non_debtor_certificate_pdf(
++        EstablishmentSettings.get_singleton(),
++        current_app.config["RUNTIME_PATHS"],
++        school_year_label=school_year.label,
++        student_name=enrollment.student.full_name,
++        student_code=enrollment.student.unique_code,
++        class_name=academic_class.name,
++        issue_date=issue_date,
++        signatory_name=signatory_name,
++        signatory_title=signatory_title,
++    )
++    record_audit_log(
++        "NON_DEBT_CERTIFICATE_PDF_EXPORT",
++        f"Génération de l'attestation de non-redevance pour {enrollment.student.full_name} ({school_year.label})",
++        module="accounting",
++        establishment_id=est_id,
++        target_type="ClassEnrollment",
++        target_id=enrollment.id,
++        commit=True,
++    )
++    return send_file(
++        io.BytesIO(pdf_bytes),
++        mimetype="application/pdf",
++        as_attachment=True,
++        download_name=f"attestation_non_redevabilite_{enrollment.student.unique_code}.pdf",
++    )
++
++
+ @operations_bp.route("/comptabilite/exporter")
+ @permission_required("accounting.export", module="accounting")
+ def accounting_export_csv():
+diff --git a/yelen_notes/services/finance_service.py b/yelen_notes/services/finance_service.py
+index 135f99f..46e0932 100644
+--- a/yelen_notes/services/finance_service.py
++++ b/yelen_notes/services/finance_service.py
+@@ -87,6 +87,54 @@ def remaining_for_schedule(enrollment_id: int, schedule: FeeSchedule) -> Decimal
+     return max(Decimal("0.00"), Decimal(str(schedule.amount_due)) - total_paid_for_schedule(enrollment_id, schedule.id))
+ 
+ 
++def schooling_balance_for_enrollment(enrollment: ClassEnrollment) -> dict[str, Decimal | int] | None:
++    """Solde des seuls frais dont la catégorie est explicitement marquée « scolarité ».
++
++    Un résultat None signifie qu'aucune rubrique de scolarité n'est configurée pour
++    le niveau et l'année; cette absence de configuration ne vaut pas preuve de non-redevance.
++    """
++    establishment_id = (
++        enrollment.academic_class.establishment_id
++        or enrollment.academic_class.school_year.establishment_id
++        or 1
++    )
++    level = (enrollment.academic_class.level_label or "").strip()
++    schedules = (
++        FeeSchedule.query.join(FinanceCategory, FinanceCategory.id == FeeSchedule.category_id)
++        .filter(
++            FeeSchedule.establishment_id == establishment_id,
++            FeeSchedule.school_year_id == enrollment.academic_class.school_year_id,
++            FinanceCategory.establishment_id == establishment_id,
++            FinanceCategory.is_schooling.is_(True),
++            or_(
++                FeeSchedule.academic_level.is_(None),
++                FeeSchedule.academic_level == "",
++                FeeSchedule.academic_level == level,
++            ),
++        )
++        .order_by(FeeSchedule.id)
++        .all()
++    )
++    if not schedules:
++        return None
++
++    due_total = Decimal("0.00")
++    paid_total = Decimal("0.00")
++    remaining_total = Decimal("0.00")
++    for schedule in schedules:
++        due = Decimal(str(schedule.amount_due))
++        paid = total_paid_for_schedule(enrollment.id, schedule.id)
++        due_total += due
++        paid_total += paid
++        remaining_total += max(Decimal("0.00"), due - paid)
++    return {
++        "due": due_total,
++        "paid": paid_total,
++        "remaining": remaining_total,
++        "schedule_count": len(schedules),
++    }
++
++
+ def applicable_fee_schedules(enrollment: ClassEnrollment) -> list[FeeSchedule]:
+     """Renvoie les rubriques actives de l'année et du niveau de l'inscription."""
+     level = (enrollment.academic_class.level_label or "").strip()
+diff --git a/yelen_notes/services/pdf_service.py b/yelen_notes/services/pdf_service.py
+index 5ac4dde..bc7176d 100644
+--- a/yelen_notes/services/pdf_service.py
++++ b/yelen_notes/services/pdf_service.py
+@@ -7,17 +7,19 @@ Conçu pour une lisibilité optimale à l'impression noir et blanc comme couleur
+ from __future__ import annotations
+ 
+ import io
+-from datetime import datetime
++from datetime import date, datetime
+ from decimal import Decimal
+ from pathlib import Path
+ from typing import Any, Callable, Sequence
+ from xml.sax.saxutils import escape
+ 
+ import fitz
++import qrcode
+ from reportlab.lib import colors
+ from reportlab.lib.pagesizes import A4, A5, landscape
+ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+ from reportlab.lib.units import mm
++from reportlab.lib.utils import ImageReader
+ from reportlab.pdfbase import pdfmetrics
+ from reportlab.pdfbase.ttfonts import TTFont
+ from reportlab.pdfgen import canvas as reportlab_canvas
+@@ -286,6 +288,131 @@ def _footer_canvas_callback(canvas, doc):
+     canvas.restoreState()
+ 
+ 
++def generate_non_debtor_certificate_pdf(
++    settings: EstablishmentSettings,
++    paths: RuntimePaths,
++    *,
++    school_year_label: str,
++    student_name: str,
++    student_code: str,
++    class_name: str,
++    issue_date: date,
++    signatory_name: str,
++    signatory_title: str,
++) -> bytes:
++    """Génère une attestation A4 uniquement après validation du solde de scolarité."""
++    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
++    buffer = io.BytesIO()
++    page_width, page_height = A4
++    pdf = reportlab_canvas.Canvas(buffer, pagesize=A4, pageCompression=1)
++    pdf.setTitle(f"Attestation de non-redevance - {student_name} - {school_year_label}")
++    pdf.setAuthor(settings.school_name or APP_NAME)
++    left = 40 * mm
++    right = page_width - left
++    usable_width = right - left
++
++    # En-tête institutionnel inspiré du modèle fourni.
++    header_bottom = page_height - 58 * mm
++    header_height = 43 * mm
++    pdf.setStrokeColor(colors.HexColor("#555555"))
++    pdf.setLineWidth(0.8)
++    pdf.roundRect(left, header_bottom, usable_width, header_height, 5 * mm, stroke=1, fill=0)
++
++    logo_flow = _make_logo_flowable(settings, paths, max_mm=25)
++    if logo_flow != "":
++        logo_x = left + 6 * mm
++        logo_y = header_bottom + 8 * mm
++        logo_flow.drawWidth = min(logo_flow.drawWidth, 25 * mm)
++        logo_flow.drawHeight = min(logo_flow.drawHeight, 25 * mm)
++        logo_flow.drawOn(pdf, logo_x, logo_y)
++
++    header_center_x = (left + right) / 2
++    school_name = settings.school_name or "Établissement scolaire"
++    school_style = ParagraphStyle(
++        "NonDebtorSchoolName", fontName=font_bold, fontSize=15, leading=18,
++        alignment=1, textColor=colors.black,
++    )
++    school_para = Paragraph(_safe(school_name.upper()), school_style)
++    _, school_height = school_para.wrap(usable_width - 55 * mm, 24 * mm)
++    school_para.drawOn(pdf, left + 42 * mm, header_bottom + header_height - school_height - 4 * mm)
++
++    motto = (settings.motto or "").strip()
++    motto_style = ParagraphStyle(
++        "NonDebtorMotto", fontName=font_reg, fontSize=11, leading=14, alignment=1,
++    )
++    if motto:
++        motto_para = Paragraph(_safe(motto.upper()), motto_style)
++        _, motto_height = motto_para.wrap(usable_width - 55 * mm, 12 * mm)
++        motto_para.drawOn(pdf, left + 42 * mm, header_bottom + 15 * mm)
++
++    contact = " · ".join(part for part in (f"Tél. : {settings.phone}" if settings.phone else "", settings.email or "") if part)
++    if contact:
++        pdf.setFont(font_bold, 10)
++        pdf.drawCentredString(header_center_x + (15 * mm if logo_flow != "" else 0), header_bottom + 7 * mm, contact)
++
++    title_y = header_bottom - 18 * mm
++    pdf.setStrokeColor(colors.HexColor("#555555"))
++    pdf.roundRect(left, title_y, usable_width, 14 * mm, 5 * mm, stroke=1, fill=0)
++    pdf.setFont(font_bold, 16)
++    pdf.drawCentredString(header_center_x, title_y + 4.5 * mm, "ATTESTATION DE NON-REDEVANCE")
++
++    year_style = ParagraphStyle(
++        "NonDebtorYear", fontName=font_bold, fontSize=13, leading=16, alignment=1,
++    )
++    year_para = Paragraph(f"Année scolaire : {_safe(school_year_label)}", year_style)
++    _, year_height = year_para.wrap(usable_width, 12 * mm)
++    year_y = title_y - 11 * mm
++    year_para.drawOn(pdf, left, year_y - year_height)
++
++    body_style = ParagraphStyle(
++        "NonDebtorBody", fontName=font_reg, fontSize=13, leading=19, alignment=4,
++        textColor=colors.black,
++    )
++    body_text = (
++        "Je soussigné(e) <b>" + _safe(signatory_name) + "</b>, " + _safe(signatory_title)
++        + " de l'établissement <b>" + _safe(school_name) + "</b>, atteste que l'élève "
++        + "<b>" + _safe(student_name) + "</b>, matricule <b>" + _safe(student_code)
++        + "</b>, en classe de <b>" + _safe(class_name)
++        + "</b>, n'est redevable d'aucun frais de scolarité envers l'établissement au titre de l'année scolaire "
++        + "<b>" + _safe(school_year_label) + "</b>."
++    )
++    body = Paragraph(body_text, body_style)
++    body_top = year_y - year_height - 11 * mm
++    _, body_height = body.wrap(usable_width, 95 * mm)
++    body.drawOn(pdf, left, body_top - body_height)
++
++    closing = Paragraph(
++        "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.",
++        body_style,
++    )
++    _, closing_height = closing.wrap(usable_width, 24 * mm)
++    closing_y = body_top - body_height - 8 * mm
++    closing.drawOn(pdf, left, closing_y - closing_height)
++
++    locality = (settings.locality or "").strip()
++    place = f"Fait à {locality}, le {issue_date.strftime('%d/%m/%Y')}" if locality else f"Fait le {issue_date.strftime('%d/%m/%Y')}"
++    pdf.setFont(font_reg, 11)
++    pdf.drawCentredString(header_center_x, closing_y - closing_height - 17 * mm, place)
++
++    signature_y = 95 * mm
++    pdf.setStrokeColor(colors.HexColor("#555555"))
++    pdf.line(header_center_x - 35 * mm, signature_y + 5 * mm, header_center_x + 35 * mm, signature_y + 5 * mm)
++    pdf.setFont(font_reg, 11)
++    pdf.drawCentredString(header_center_x, signature_y, signatory_title)
++    pdf.setFont(font_bold, 11)
++    pdf.drawCentredString(header_center_x, signature_y - 17 * mm, signatory_name)
++
++    qr = qrcode.make(student_code)
++    qr_buffer = io.BytesIO()
++    qr.save(qr_buffer, format="PNG")
++    qr_buffer.seek(0)
++    qr_size = 23 * mm
++    pdf.drawImage(ImageReader(qr_buffer), right - qr_size, 25 * mm, width=qr_size, height=qr_size, mask="auto")
++
++    pdf.save()
++    return buffer.getvalue()
++
++
+ def generate_payment_reminders_pdf(
+     settings: EstablishmentSettings,
+     paths: RuntimePaths,

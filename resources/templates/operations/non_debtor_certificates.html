@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Attestations de non-redevance{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Attestations de non-redevance</h1>
+        <p class="text-muted small mb-0">Seuls les élèves inscrits pour lesquels toutes les rubriques de scolarité applicables sont soldées peuvent recevoir une attestation.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+</div>
+
+<form method="get" action="{{ url_for('operations.non_debtor_certificates') }}" class="card mb-4">
+    <div class="card-header fw-semibold">Sélection de l'année et de la classe</div>
+    <div class="card-body row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label" for="certificate-year">Année scolaire</label>
+            <select class="form-select" id="certificate-year" name="school_year_id" required onchange="this.form.submit()">
+                {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="certificate-class">Classe</label>
+            <select class="form-select" id="certificate-class" name="class_id" required>
+                <option value="">Choisir une classe…</option>
+                {% for academic_class in classes %}<option value="{{ academic_class.id }}" {% if selected_class and selected_class.id == academic_class.id %}selected{% endif %}>{{ academic_class.name }}{% if academic_class.level_label %} · {{ academic_class.level_label }}{% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="issue-date">Date d'émission</label>
+            <input class="form-control" type="date" id="issue-date" name="issue_date" value="{{ issue_date }}" required>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="signatory-name">Nom du signataire</label>
+            <input class="form-control" type="text" id="signatory-name" name="signatory_name" value="{{ signatory_name }}" maxlength="120" required>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="signatory-title">Fonction</label>
+            <input class="form-control" type="text" id="signatory-title" name="signatory_title" value="{{ signatory_title }}" maxlength="100" required>
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-outline-primary" type="submit">Afficher les élèves éligibles</button>
+        </div>
+        {% if not valid_issue_date %}<div class="col-12"><div class="alert alert-danger mb-0">La date saisie est invalide.</div></div>{% endif %}
+    </div>
+</form>
+
+{% if selected_class %}
+<div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">Élèves éligibles · {{ selected_class.name }} · {{ selected_year.label }}</span>
+        <span class="badge text-bg-success">{{ eligible_enrollments | length }} élève(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>N°</th><th>Élève</th><th>Matricule</th><th class="text-end">Scolarité réglée (FCFA)</th><th class="text-end">Attestation</th></tr></thead>
+            <tbody>
+            {% for item in eligible_enrollments %}
+            {% set enrollment = item.enrollment %}
+            <tr>
+                <td>{{ enrollment.roll_number }}</td>
+                <td class="fw-semibold">{{ enrollment.student.full_name }}</td>
+                <td>{{ enrollment.student.unique_code }}</td>
+                <td class="text-end">{{ item.balance.due | dec_fr }}</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-primary" href="{{ url_for('operations.non_debtor_certificate_pdf', enrollment_id=enrollment.id, school_year_id=selected_year.id, class_id=selected_class.id, issue_date=issue_date, signatory_name=signatory_name, signatory_title=signatory_title) }}">
+                        {{ icon('download', 14) }} Télécharger / imprimer
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">Aucun élève éligible dans cette classe. Les frais de scolarité doivent être configurés et entièrement réglés.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info">Choisissez une classe pour afficher les élèves dont les frais de scolarité sont entièrement réglés.</div>
+{% endif %}
+{% endblock %}

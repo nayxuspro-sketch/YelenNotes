@@ -204,8 +204,14 @@ def manage_licenses():
     last_created_id = session.pop("last_issued_license_id", None)
     last_created = db.session.get(IssuedLicense, int(last_created_id)) if last_created_id else None
 
-    mono_count = sum(1 for item in issued_list if item.license_type == LICENSE_MONOPOSTE and not item.is_revoked)
-    multi_count = sum(1 for item in issued_list if item.license_type == LICENSE_MULTIPOSTE and not item.is_revoked)
+    mono_count = sum(
+        1 for item in issued_list
+        if item.license_type == LICENSE_MONOPOSTE and not item.is_revoked and not item.is_expired
+    )
+    multi_count = sum(
+        1 for item in issued_list
+        if item.license_type == LICENSE_MULTIPOSTE and not item.is_revoked and not item.is_expired
+    )
 
     return render_template(
         "admin/licenses.html",

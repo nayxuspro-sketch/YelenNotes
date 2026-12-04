@@ -33,6 +33,13 @@
                                    value="{{ settings.motto }}" {% if not can_edit %}disabled{% endif %}>
                         </div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="establishment_motto">Devise de l'établissement</label>
+                        <input type="text" id="establishment_motto" name="establishment_motto" class="form-control"
+                               value="{{ settings.establishment_motto or '' }}" maxlength="200"
+                               placeholder="Ex. Excellence, Discipline, Réussite" {% if not can_edit %}disabled{% endif %}>
+                        <div class="form-text">Cette devise figurera sur le certificat de scolarité.</div>
+                    </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">

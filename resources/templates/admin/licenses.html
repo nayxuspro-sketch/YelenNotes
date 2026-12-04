@@ -83,7 +83,7 @@
         <div class="row g-2 small mb-2">
             <div class="col-md-4"><strong>Établissement :</strong> {{ last_created.beneficiary_name }}</div>
             <div class="col-md-5"><strong>Empreinte liée :</strong> <code class="yn-tabular">{{ last_created.machine_fingerprint }}</code></div>
-            <div class="col-md-3"><strong>Validité :</strong> {{ last_created.expires_at | date_fr if last_created.expires_at else 'Perpétuelle' }}</div>
+            <div class="col-md-3"><strong>Validité :</strong> {{ last_created.expires_at | date_fr if last_created.expires_at else 'Perpétuelle' }}{% if last_created.days_remaining is not none %}<br><strong>Jours restants :</strong> {{ last_created.days_remaining if last_created.days_remaining >= 0 else 'Expirée' }}{% endif %}</div>
         </div>
         <div class="input-group input-group-sm">
             <input type="text" id="last-license-token" class="form-control font-monospace" value="{{ last_created.license_token }}" readonly>
@@ -318,6 +318,7 @@
                     <th>Établissement bénéficiaire</th>
                     <th>Empreinte matérielle liée</th>
                     <th>Validité</th>
+                    <th>Jours restants</th>
                     <th>Statut</th>
                     <th class="text-end" data-no-sort>Actions</th>
                 </tr>
@@ -345,6 +346,13 @@
                         <div class="text-muted">
                             Exp. : {{ item.expires_at | date_fr if item.expires_at else 'Perpétuelle' }}
                         </div>
+                    </td>
+                    <td class="small yn-tabular">
+                        {% if item.is_revoked %}<span class="text-muted">Révoquée</span>
+                        {% elif item.days_remaining is none %}<span class="text-muted">Sans échéance</span>
+                        {% elif item.days_remaining < 0 %}<span class="text-danger">Expirée depuis {{ -item.days_remaining }} j</span>
+                        {% elif item.expiry_warning_due %}<span class="badge text-bg-warning">{{ item.days_remaining }} j restants</span>
+                        {% else %}<strong>{{ item.days_remaining }} j</strong>{% endif %}
                     </td>
                     <td>
                         {% if item.is_revoked %}

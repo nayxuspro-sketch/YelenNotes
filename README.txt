@@ -1,6 +1,6 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.5.0
+Écoles primaires du Burkina Faso — Version 1.5.1
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.

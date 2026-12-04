@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}{{ plan.title }} — Plan multigrade{% endblock %}
+{% block content %}
+<style>
+@media print {
+    .no-print, nav, aside, .yn-sidebar, .yn-topbar, footer { display: none !important; }
+    .container, .container-fluid { width: 100% !important; max-width: none !important; }
+    body { background: #fff !important; font-size: 11pt; }
+    .card { border: 1px solid #777 !important; box-shadow: none !important; break-inside: avoid; }
+    .table { font-size: 10pt; }
+    a { color: #000 !important; text-decoration: none !important; }
+}
+</style>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4 no-print">
+    <div>
+        <a class="small" href="{{ url_for('multigrade.planner_home', year_id=plan.school_year_id) }}">← Retour aux plans</a>
+        <h1 class="yn-page-title mb-1 mt-2">{{ plan.title }}</h1>
+        <p class="text-muted mb-0">{{ plan.plan_date | date_fr }} · {{ plan.school_year.label }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-primary" type="button" onclick="window.print()">{{ icon('printer', 16) }} Imprimer</button>
+        {% if can_manage %}
+        <form method="post" onsubmit="return confirm('Supprimer ce plan et tous ses blocs ?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="delete_plan">
+            <button class="btn btn-outline-danger" type="submit">Supprimer le plan</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <h2 class="h5">Niveaux réunis</h2>
+        <div class="d-flex flex-wrap gap-2">
+            {% for cls in plan_classes %}
+            <span class="badge text-bg-light border py-2 px-3">{{ cls.level_label or cls.name }}{% if cls.level_label and cls.name != cls.level_label %} · {{ cls.name }}{% endif %}</span>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{% if can_manage %}
+<section class="card mb-4 no-print">
+    <div class="card-header fw-semibold">Ajouter une séquence / rotation</div>
+    <div class="card-body">
+        <p class="small text-muted">Une séquence peut combiner un temps commun, un accompagnement direct d'un niveau et des tâches différentes pour les autres groupes. Les horaires qui se chevauchent sont refusés.</p>
+        <form method="post" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="add_session">
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="start-time">Début</label>
+                <input class="form-control" id="start-time" type="time" name="start_time" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label" for="end-time">Fin</label>
+                <input class="form-control" id="end-time" type="time" name="end_time" required>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="session-subject">Matière / domaine</label>
+                <input class="form-control" id="session-subject" name="subject" maxlength="100" required placeholder="Lecture, calcul…">
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="focus-class">Groupe accompagné par l'enseignant</label>
+                <select class="form-select" id="focus-class" name="teacher_focus_class_id">
+                    <option value="">Aucun / temps collectif</option>
+                    {% for cls in plan_classes %}
+                    <option value="{{ cls.id }}">{{ cls.level_label or cls.name }} · {{ cls.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="shared-activity">Activité commune (facultatif)</label>
+                <textarea class="form-control" id="shared-activity" name="shared_activity" rows="2" maxlength="2000" placeholder="Mise en situation ou consigne commune à tous les niveaux"></textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="teacher-activity">Activité guidée par l'enseignant (requise si un groupe est sélectionné)</label>
+                <textarea class="form-control" id="teacher-activity" name="teacher_activity" rows="2" maxlength="2000" placeholder="Explication, démonstration ou exercice dirigé avec le groupe sélectionné"></textarea>
+            </div>
+            <div class="col-12"><h3 class="h6 mb-0">Travail prévu par niveau</h3></div>
+            {% for cls in plan_classes %}
+            <div class="col-12 col-lg-6">
+                <label class="form-label" for="activity-{{ cls.id }}">{{ cls.level_label or cls.name }}{% if cls.level_label and cls.name != cls.level_label %} · {{ cls.name }}{% endif %}</label>
+                <textarea class="form-control" id="activity-{{ cls.id }}" name="activity_{{ cls.id }}" rows="2" maxlength="2000" placeholder="Travail autonome ou tâche adaptée à ce niveau"></textarea>
+            </div>
+            {% endfor %}
+            <div class="col-12"><button class="btn btn-primary" type="submit">Ajouter la séquence</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section class="card">
+    <div class="card-header fw-semibold">Déroulement de la journée</div>
+    <div class="card-body">
+        {% if plan.sessions %}
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
+                <thead><tr><th style="min-width:120px">Horaire</th><th style="min-width:160px">Matière / temps commun</th><th style="min-width:200px">Groupe guidé</th>{% for cls in plan_classes %}<th style="min-width:200px">{{ cls.level_label or cls.name }}</th>{% endfor %}{% if can_manage %}<th class="no-print">Action</th>{% endif %}</tr></thead>
+                <tbody>
+                {% for session in plan.sessions %}
+                <tr>
+                    <td class="fw-semibold text-nowrap">{{ session.start_time }}–{{ session.end_time }}</td>
+                    <td><strong>{{ session.subject }}</strong>{% if session.shared_activity %}<div class="small mt-1" style="white-space: pre-line">{{ session.shared_activity }}</div>{% endif %}</td>
+                    <td>{% if session.teacher_focus_class %}<strong>{{ session.teacher_focus_class.level_label or session.teacher_focus_class.name }}</strong>{% endif %}{% if session.teacher_activity %}<div class="small">{{ session.teacher_activity }}</div>{% endif %}{% if not session.teacher_focus_class and not session.teacher_activity %}<span class="text-muted">—</span>{% endif %}</td>
+                    {% for cls in plan_classes %}
+                    <td class="small">
+                        {% for item in session.group_activities if item.class_id == cls.id %}{{ item.activity }}{% else %}<span class="text-muted">—</span>{% endfor %}
+                    </td>
+                    {% endfor %}
+                    {% if can_manage %}
+                    <td class="no-print">
+                        <details class="mb-2">
+                            <summary class="small">Modifier</summary>
+                            <form method="post" class="border rounded p-2 mt-2" style="min-width:280px">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="update_session">
+                                <input type="hidden" name="session_id" value="{{ session.id }}">
+                                <label class="form-label small" for="edit-start-{{ session.id }}">Horaire</label>
+                                <div class="d-flex gap-1 mb-2"><input class="form-control form-control-sm" id="edit-start-{{ session.id }}" type="time" name="start_time" value="{{ session.start_time }}" required><input class="form-control form-control-sm" type="time" name="end_time" value="{{ session.end_time }}" required></div>
+                                <label class="form-label small" for="edit-subject-{{ session.id }}">Matière</label>
+                                <input class="form-control form-control-sm mb-2" id="edit-subject-{{ session.id }}" name="subject" maxlength="100" value="{{ session.subject }}" required>
+                                <label class="form-label small" for="edit-shared-{{ session.id }}">Activité commune</label>
+                                <textarea class="form-control form-control-sm mb-2" id="edit-shared-{{ session.id }}" name="shared_activity" rows="2" maxlength="2000">{{ session.shared_activity or '' }}</textarea>
+                                <label class="form-label small" for="edit-focus-{{ session.id }}">Groupe accompagné</label>
+                                <select class="form-select form-select-sm mb-2" id="edit-focus-{{ session.id }}" name="teacher_focus_class_id"><option value="">Aucun / temps collectif</option>{% for cls in plan_classes %}<option value="{{ cls.id }}" {% if session.teacher_focus_class_id == cls.id %}selected{% endif %}>{{ cls.level_label or cls.name }}</option>{% endfor %}</select>
+                                <label class="form-label small" for="edit-guided-{{ session.id }}">Activité guidée</label>
+                                <textarea class="form-control form-control-sm mb-2" id="edit-guided-{{ session.id }}" name="teacher_activity" rows="2" maxlength="2000">{{ session.teacher_activity or '' }}</textarea>
+                                {% for cls in plan_classes %}
+                                {% set existing_activity = namespace(value='') %}{% for item in session.group_activities if item.class_id == cls.id %}{% set existing_activity.value = item.activity %}{% endfor %}
+                                <label class="form-label small" for="edit-activity-{{ session.id }}-{{ cls.id }}">{{ cls.level_label or cls.name }}</label>
+                                <textarea class="form-control form-control-sm mb-2" id="edit-activity-{{ session.id }}-{{ cls.id }}" name="activity_{{ cls.id }}" rows="2" maxlength="2000">{{ existing_activity.value }}</textarea>
+                                {% endfor %}
+                                <button class="btn btn-sm btn-primary" type="submit">Enregistrer</button>
+                            </form>
+                        </details>
+                        <form method="post" onsubmit="return confirm('Supprimer cette séquence ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="delete_session"><input type="hidden" name="session_id" value="{{ session.id }}"><button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button></form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucune séquence n'a encore été ajoutée{% if can_manage %}. Utilisez le formulaire ci-dessus pour construire la rotation.{% else %}.{% endif %}</p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

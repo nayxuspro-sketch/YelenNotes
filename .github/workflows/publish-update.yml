@@ -1,0 +1,173 @@
+name: Publish signed Windows update
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag matching VERSION.txt, for example v1.5.2
+        required: true
+        type: string
+      release_notes:
+        description: Release notes shown to client administrators
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-windows-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 150
+    environment:
+      name: signed-release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release request
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
+            throw 'Le tag doit respecter le format vX.Y.Z.'
+          }
+          $version = (Get-Content -LiteralPath 'VERSION.txt' -Raw).Trim()
+          if ($env:RELEASE_TAG -ne "v$version") {
+            throw "Le tag demandé ne correspond pas à VERSION.txt (v$version)."
+          }
+          if ((git branch --show-current).Trim() -ne 'main') {
+            throw 'Le workflow doit être exécuté depuis main.'
+          }
+          if (git status --porcelain) {
+            throw 'Le checkout doit être propre.'
+          }
+          if (-not (Test-Path -LiteralPath 'config/ovicloud_update_pub.pem' -PathType Leaf)) {
+            throw 'La clé publique de confiance manque au dépôt.'
+          }
+          $localTag = git tag --list $env:RELEASE_TAG
+          if ($localTag) { throw "Le tag $env:RELEASE_TAG existe déjà localement." }
+          $remoteTag = git ls-remote --tags origin "refs/tags/$($env:RELEASE_TAG)" "refs/tags/$($env:RELEASE_TAG)^{}"
+          if ($LASTEXITCODE -ne 0) { throw 'Impossible de vérifier les tags distants.' }
+          if ($remoteTag) { throw "Le tag $env:RELEASE_TAG existe déjà sur origin." }
+
+      - name: Write release notes to runner temp
+        shell: pwsh
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          $notesPath = Join-Path $env:RUNNER_TEMP 'ovicloud-release-notes.txt'
+          [System.IO.File]::WriteAllText(
+            $notesPath,
+            $env:RELEASE_NOTES,
+            [System.Text.UTF8Encoding]::new($false)
+          )
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_ENV,
+            "RELEASE_NOTES_PATH=$notesPath`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Build Windows payload and run tests (no signing secrets)
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packaging\bootstrap_windows.ps1 -Action build -NoPause
+          if ($LASTEXITCODE -ne 0) { throw 'Le build ONEDIR a échoué.' }
+          $python = Join-Path $PWD '.venv_build\Scripts\python.exe'
+          if (-not (Test-Path -LiteralPath $python)) { throw 'Python du build introuvable.' }
+          & $python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { throw 'Les tests doivent tous passer avant la signature.' }
+          $dist = Join-Path $PWD 'dist\YELEN-NOTES'
+          $payload = Join-Path $env:RUNNER_TEMP "ovicloud-payload-$($env:RELEASE_TAG.Substring(1)).zip"
+          & $python (Join-Path $PWD 'tools\build_frozen_update_zip.py') $dist $payload
+          if ($LASTEXITCODE -ne 0) { throw 'Création ou validation du payload ONEDIR échouée.' }
+          [System.IO.File]::AppendAllText(
+            $env:GITHUB_ENV,
+            "UPDATE_PAYLOAD_PATH=$payload`n",
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Sign payload (protected environment secrets only)
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          UPDATE_PRIVATE_KEY_B64: ${{ secrets.OVICLOUD_UPDATE_PRIVATE_KEY_B64 }}
+          OVICLOUD_UPDATE_KEY_PASSPHRASE: ${{ secrets.OVICLOUD_UPDATE_KEY_PASSPHRASE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $keyPath = Join-Path $env:RUNNER_TEMP 'ovicloud-update-signing-key.pem'
+          $bundlePath = Join-Path $env:RUNNER_TEMP "ovicloud-update-$($env:RELEASE_TAG).zip"
+          try {
+            if ([string]::IsNullOrWhiteSpace($env:UPDATE_PRIVATE_KEY_B64)) {
+              throw 'Secret d’environnement OVICLOUD_UPDATE_PRIVATE_KEY_B64 manquant.'
+            }
+            if ([string]::IsNullOrWhiteSpace($env:OVICLOUD_UPDATE_KEY_PASSPHRASE)) {
+              throw 'Secret d’environnement OVICLOUD_UPDATE_KEY_PASSPHRASE manquant.'
+            }
+            try {
+              $bytes = [Convert]::FromBase64String($env:UPDATE_PRIVATE_KEY_B64)
+            } catch {
+              throw 'Le secret de clé doit être le fichier PEM chiffré encodé en Base64.'
+            }
+            [System.IO.File]::WriteAllBytes($keyPath, $bytes)
+            Remove-Item Env:UPDATE_PRIVATE_KEY_B64 -ErrorAction SilentlyContinue
+            $acl = New-Object System.Security.AccessControl.FileSecurity
+            $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+            $acl.SetOwner($identity)
+            $acl.SetAccessRuleProtection($true, $false)
+            $rule = [System.Security.AccessControl.FileSystemAccessRule]::new(
+              $identity,
+              [System.Security.AccessControl.FileSystemRights]::FullControl,
+              [System.Security.AccessControl.AccessControlType]::Allow
+            )
+            [void]$acl.AddAccessRule($rule)
+            Set-Acl -LiteralPath $keyPath -AclObject $acl
+
+            $python = Join-Path $PWD '.venv_build\Scripts\python.exe'
+            & $python (Join-Path $PWD 'tools\sign_update_bundle.py') `
+              $env:UPDATE_PAYLOAD_PATH $bundlePath --private-key $keyPath
+            if ($LASTEXITCODE -ne 0) { throw 'La signature Ed25519 a échoué.' }
+            Remove-Item Env:OVICLOUD_UPDATE_KEY_PASSPHRASE -ErrorAction SilentlyContinue
+            [System.IO.File]::AppendAllText(
+              $env:GITHUB_ENV,
+              "SIGNED_BUNDLE_PATH=$bundlePath`n",
+              [System.Text.UTF8Encoding]::new($false)
+            )
+          } finally {
+            Remove-Item Env:OVICLOUD_UPDATE_KEY_PASSPHRASE -ErrorAction SilentlyContinue
+            Remove-Item Env:UPDATE_PRIVATE_KEY_B64 -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $keyPath) { Remove-Item -LiteralPath $keyPath -Force }
+          }
+
+      - name: Publish GitHub release (token only)
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & gh auth status
+          if ($LASTEXITCODE -ne 0) { throw 'Authentification GitHub CLI indisponible.' }
+          $commit = (git rev-parse HEAD).Trim()
+          & gh release create $env:RELEASE_TAG $env:SIGNED_BUNDLE_PATH `
+            --repo nayxuspro-sketch/YelenNotes `
+            --target $commit `
+            --title "OviCloud Notes $($env:RELEASE_TAG)" `
+            --notes-file $env:RELEASE_NOTES_PATH
+          if ($LASTEXITCODE -ne 0) { throw 'La publication de la GitHub Release a échoué.' }

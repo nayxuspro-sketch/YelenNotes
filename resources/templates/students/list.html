@@ -101,6 +101,9 @@
     {% endif %}
 
     {% if can_edit_students %}
+    <a href="{{ url_for('students.student_statuses_manage', class_id=selected_class.id) }}" class="btn btn-sm btn-outline-info">
+        {{ icon('tags', 15) }} Gérer les statuts
+    </a>
     <a href="{{ url_for('students.students_bulk_edit', class_id=selected_class.id) }}" class="btn btn-sm btn-outline-secondary">
         {{ icon('pen-line', 15) }} Modifier en tableau rapide
     </a>
@@ -147,6 +150,35 @@
                 <div class="col-md-2">
                     <label class="form-label">Numéro (auto si vide)</label>
                     <input type="number" name="roll_number" class="form-control form-control-sm" min="1">
+                </div>
+                {% if network_personal_data_enabled %}
+                <div class="col-md-4">
+                    <label class="form-label">Lieu de naissance</label>
+                    <input type="text" name="birth_place" class="form-control form-control-sm" maxlength="120">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Nom du père</label>
+                    <input type="text" name="father_name" class="form-control form-control-sm" maxlength="150">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Nom de la mère</label>
+                    <input type="text" name="mother_name" class="form-control form-control-sm" maxlength="150">
+                </div>
+                {% endif %}
+                <div class="col-12">
+                    <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
+                    <div class="d-flex flex-wrap gap-3">
+                        {% for student_status in student_statuses if student_status.is_active %}
+                        <label class="form-check form-check-inline mb-0">
+                            <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}">
+                            <span class="form-check-label">
+                                {{ student_status.label }}
+                                {% if student_status.is_schooling_mandatory %}<span class="badge text-bg-warning ms-1">Scolarité obligatoire</span>{% endif %}
+                            </span>
+                        </label>
+                        {% endfor %}
+                        <a class="small align-self-center" href="{{ url_for('students.student_statuses_manage', class_id=selected_class.id) }}">Gérer les statuts</a>
+                    </div>
                 </div>
                 <div class="col-md-3">
                     <label class="form-label">Scolarité</label>
@@ -210,7 +242,8 @@
                     <th class="text-center yn-sortable">Âge</th>
                     <th>Scolarité</th>
                     <th>Classe redoublée</th>
-                    <th class="text-center yn-sortable">Statut</th>
+                    <th>Statut Élève</th>
+                    <th class="text-center yn-sortable">Inscription</th>
                     <th class="text-end">Dossier</th>
                 </tr>
             </thead>
@@ -230,6 +263,11 @@
                     <td class="text-center yn-tabular">{{ enr.student.age_at(ref_date) }} ans</td>
                     <td class="small">{{ enr.schooling_status or '—' }}</td>
                     <td class="small">{{ enr.repeated_class_detail or '—' }}</td>
+                    <td class="small">
+                        {% for student_status in enr.student_statuses %}
+                            <span class="badge text-bg-info me-1">{{ student_status.label }}</span>
+                        {% else %}—{% endfor %}
+                    </td>
                     <td class="text-center">
                         {% if enr.is_active %}
                             <span class="badge text-bg-success">Actif</span>
@@ -245,7 +283,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="10">
+                    <td colspan="11">
                         {{ empty_state('users', 'Aucun élève trouvé', 'Aucun élève ne correspond aux critères sélectionnés pour cette classe.') }}
                     </td>
                 </tr>

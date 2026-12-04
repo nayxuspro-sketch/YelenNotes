@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Vérifier un bulletin{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Vérification hors ligne d’un bulletin</h1>
+        <p class="text-muted small mb-0">Aucun document ni aucune donnée scolaire n’est transmis sur Internet.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('reports.bulletins_center') }}">Retour aux bulletins</a>
+</div>
+
+<div class="alert alert-info">
+    Utilisez la clé publique reçue de l’école par un canal de confiance distinct du bulletin. Une clé trouvée uniquement dans le QR ne suffit pas à authentifier l’établissement.
+</div>
+
+<section class="card mb-4">
+    <div class="card-header">Vérifier le PDF et toutes ses pages</div>
+    <div class="card-body">
+        <form method="post" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label" for="bulletin_pdf">Bulletin PDF signé</label>
+                <input class="form-control" type="file" id="bulletin_pdf" name="bulletin_pdf" accept="application/pdf,.pdf" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label" for="trusted_public_key">Clé publique Ed25519 approuvée (.pem)</label>
+                <input class="form-control" type="file" id="trusted_public_key" name="trusted_public_key" accept=".pem,.pub" required>
+            </div>
+            <button class="btn btn-primary" type="submit">{{ icon('shield-check', 15) }} Vérifier localement</button>
+        </form>
+    </div>
+</section>
+
+{% if error_message %}
+<div class="alert alert-danger" role="alert"><strong>Vérification refusée :</strong> {{ error_message }}</div>
+{% endif %}
+{% if verification %}
+<div class="alert alert-success" role="status">
+    <h2 class="h5">Signature valide — contenu intact</h2>
+    <p class="mb-1">Émetteur indiqué dans la signature : <strong>{{ verification.issuer|join(', ') }}</strong></p>
+    <p class="mb-1">Bulletins vérifiés : <strong>{{ verification.bulletin_count }}</strong> · Pages vérifiées : <strong>{{ verification.page_count }}</strong></p>
+    <p class="small mb-0">Empreinte de la clé approuvée : <code>{{ verification.key_id }}</code></p>
+</div>
+{% endif %}
+{% endblock %}

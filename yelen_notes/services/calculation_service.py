@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP
 from typing import Iterable
 
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
 from yelen_notes.models import (
     ABSENCE_NEUTRALIZE,
     ABSENCE_UNRANKED,
@@ -400,6 +401,8 @@ def compute_period_class_results(
         .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
         .all()
     )
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in enrollments])
+    enrollments = [enrollment for enrollment in enrollments if enrollment.id not in blocked_ids]
     enrollment_ids = [e.id for e in enrollments]
     subject_ids = [s.id for s in subjects]
 
@@ -846,6 +849,8 @@ def compute_annual_class_results(
         .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
         .all()
     )
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in enrollments])
+    enrollments = [enrollment for enrollment in enrollments if enrollment.id not in blocked_ids]
     enrollment_ids = [e.id for e in enrollments]
     annual_obs_map: dict[int, StudentPeriodObservation] = {}
     if enrollment_ids:

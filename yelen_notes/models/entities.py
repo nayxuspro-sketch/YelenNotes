@@ -343,6 +343,93 @@ class ParentStudentLink(db.Model):
 
     user = db.relationship("User", back_populates="parent_links")
     student = db.relationship("Student")
+    sms_preference = db.relationship(
+        "FamilySmsPreference",
+        back_populates="parent_link",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+
+
+class FamilySmsPreference(db.Model):
+    """Coordonnées et choix explicite de SMS pour un parent et un enfant."""
+
+    __tablename__ = "family_sms_preferences"
+    __table_args__ = (
+        UniqueConstraint("parent_student_link_id", name="uq_family_sms_parent_student"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    parent_student_link_id = db.Column(
+        Integer,
+        ForeignKey("parent_student_links.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    phone_number = db.Column(String(24), nullable=True)
+    allow_results = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    allow_absences = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    consent_source = db.Column(String(24), nullable=False, default="PARENT_PORTAL", server_default="PARENT_PORTAL")
+    consent_updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    parent_link = db.relationship("ParentStudentLink", back_populates="sms_preference")
+
+
+class FamilySmsOutbox(db.Model):
+    """SMS minimal préparé hors ligne; aucun transport n'est actif tant qu'un téléphone n'est pas configuré."""
+
+    __tablename__ = "family_sms_outbox"
+    __table_args__ = (
+        UniqueConstraint("dedupe_key", name="uq_family_sms_outbox_dedupe"),
+        CheckConstraint(
+            "status IN ('PENDING_REVIEW', 'CANCELLED', 'SENDING', 'SUBMITTED', 'FAILED', 'UNKNOWN')",
+            name="ck_family_sms_outbox_status",
+        ),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    parent_student_link_id = db.Column(
+        Integer,
+        ForeignKey("parent_student_links.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    student_id = db.Column(Integer, ForeignKey("students.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = db.Column(String(20), nullable=False, index=True)
+    source_key = db.Column(String(120), nullable=False)
+    dedupe_key = db.Column(String(64), nullable=False)
+    destination_phone = db.Column(String(24), nullable=False)
+    message_text = db.Column(String(160), nullable=False)
+    status = db.Column(String(24), nullable=False, default="PENDING_REVIEW", server_default="PENDING_REVIEW", index=True)
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive, index=True)
+    cancelled_at = db.Column(DateTime, nullable=True)
+    submitted_at = db.Column(DateTime, nullable=True)
+    gateway_message_id = db.Column(String(120), nullable=True)
+    last_error = db.Column(String(400), nullable=True)
+
+    parent_link = db.relationship("ParentStudentLink")
+    student = db.relationship("Student")
+    establishment = db.relationship("Establishment")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+
+class FamilySmsGatewayConfig(db.Model):
+    """Configuration locale du serveur SMSGate pour un établissement; le secret est chiffré."""
+
+    __tablename__ = "family_sms_gateway_configs"
+    __table_args__ = (UniqueConstraint("establishment_id", name="uq_family_sms_gateway_establishment"),)
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    base_url = db.Column(String(255), nullable=False)
+    username = db.Column(String(128), nullable=False)
+    password_ciphertext = db.Column(Text, nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
 
 
 class User(UserMixin, db.Model):
@@ -373,6 +460,7 @@ class User(UserMixin, db.Model):
     suspended_until = db.Column(DateTime, nullable=True)
     suspension_reason = db.Column(String(255), nullable=True)
     must_change_password = db.Column(Boolean, nullable=False, default=False)
+    auth_version = db.Column(Integer, nullable=False, default=1, server_default="1")
     failed_login_count = db.Column(Integer, nullable=False, default=0)
     locked_until = db.Column(DateTime, nullable=True)
     last_login_at = db.Column(DateTime, nullable=True)
@@ -422,6 +510,7 @@ class User(UserMixin, db.Model):
 
     def set_password(self, raw_password: str) -> None:
         self.password_hash = generate_password_hash(raw_password, method="scrypt")
+        self.auth_version = (self.auth_version or 0) + 1
 
     def check_password(self, raw_password: str) -> bool:
         return check_password_hash(self.password_hash, raw_password)
@@ -497,6 +586,7 @@ class EstablishmentSettings(db.Model):
         nullable=False,
         default="La Patrie ou la Mort, nous Vaincrons",
     )
+    establishment_motto = db.Column(String(200), nullable=False, default="")
     ceb = db.Column(String(150), nullable=False, default="")
     school_name = db.Column(String(200), nullable=False, default="")
     school_code = db.Column(String(50), nullable=True)
@@ -662,6 +752,80 @@ class TeacherClassAssignment(db.Model):
 
     user = db.relationship("User", back_populates="class_assignments")
     academic_class = db.relationship("AcademicClass", back_populates="teacher_assignments")
+
+
+class MultigradePlan(db.Model):
+    """Planning journalier de rotations pour plusieurs classes/niveaux réunis."""
+
+    __tablename__ = "multigrade_plans"
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title = db.Column(String(140), nullable=False)
+    plan_date = db.Column(Date, nullable=False, index=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    school_year = db.relationship("SchoolYear")
+    creator = db.relationship("User")
+    class_links = db.relationship("MultigradePlanClass", back_populates="plan", cascade="all, delete-orphan", order_by="MultigradePlanClass.display_order")
+    sessions = db.relationship("MultigradePlanSession", back_populates="plan", cascade="all, delete-orphan", order_by="MultigradePlanSession.display_order")
+
+
+class MultigradePlanClass(db.Model):
+    """Niveau/classe participant au plan multigrade."""
+
+    __tablename__ = "multigrade_plan_classes"
+    __table_args__ = (UniqueConstraint("plan_id", "class_id", name="uq_multigrade_plan_class"),)
+
+    id = db.Column(Integer, primary_key=True)
+    plan_id = db.Column(Integer, ForeignKey("multigrade_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    display_order = db.Column(Integer, nullable=False, default=1)
+
+    plan = db.relationship("MultigradePlan", back_populates="class_links")
+    academic_class = db.relationship("AcademicClass")
+
+
+class MultigradePlanSession(db.Model):
+    """Bloc horaire commun, avec temps guidé par l'enseignant et activités différenciées."""
+
+    __tablename__ = "multigrade_plan_sessions"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "display_order", name="uq_multigrade_session_order"),
+        CheckConstraint("start_time < end_time", name="ck_multigrade_session_time_order"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    plan_id = db.Column(Integer, ForeignKey("multigrade_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    display_order = db.Column(Integer, nullable=False)
+    start_time = db.Column(String(5), nullable=False)
+    end_time = db.Column(String(5), nullable=False)
+    subject = db.Column(String(100), nullable=False)
+    shared_activity = db.Column(Text, nullable=True)
+    teacher_focus_class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="SET NULL"), nullable=True)
+    teacher_activity = db.Column(Text, nullable=True)
+
+    plan = db.relationship("MultigradePlan", back_populates="sessions")
+    teacher_focus_class = db.relationship("AcademicClass")
+    group_activities = db.relationship("MultigradeGroupActivity", back_populates="session", cascade="all, delete-orphan", order_by="MultigradeGroupActivity.id")
+
+
+class MultigradeGroupActivity(db.Model):
+    """Tâche adaptée à une classe pendant un bloc multigrade."""
+
+    __tablename__ = "multigrade_group_activities"
+    __table_args__ = (UniqueConstraint("session_id", "class_id", name="uq_multigrade_activity_group"),)
+
+    id = db.Column(Integer, primary_key=True)
+    session_id = db.Column(Integer, ForeignKey("multigrade_plan_sessions.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    activity = db.Column(Text, nullable=False)
+
+    session = db.relationship("MultigradePlanSession", back_populates="group_activities")
+    academic_class = db.relationship("AcademicClass")
 
 
 class EvaluationPeriod(db.Model):
@@ -848,6 +1012,9 @@ class Student(db.Model):
     first_names = db.Column(String(150), nullable=False)
     sex = db.Column(String(1), nullable=False)
     birth_date = db.Column(Date, nullable=False)
+    birth_place = db.Column(String(120), nullable=True)
+    father_name = db.Column(String(150), nullable=True)
+    mother_name = db.Column(String(150), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
@@ -911,6 +1078,54 @@ class ClassEnrollment(db.Model):
         back_populates="enrollment",
         cascade="all, delete-orphan",
     )
+    student_status_links = db.relationship(
+        "EnrollmentStudentStatus",
+        back_populates="enrollment",
+        cascade="all, delete-orphan",
+        order_by="EnrollmentStudentStatus.id",
+    )
+
+    @property
+    def student_statuses(self):
+        return [link.status for link in self.student_status_links]
+
+
+class StudentStatus(db.Model):
+    """Statut personnalisable d'élève, configurable par établissement."""
+
+    __tablename__ = "student_statuses"
+    __table_args__ = (
+        UniqueConstraint("establishment_id", "label", name="uq_student_status_est_label"),
+        CheckConstraint("display_order > 0", name="ck_student_status_order_positive"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    label = db.Column(String(60), nullable=False)
+    display_order = db.Column(Integer, nullable=False, default=1)
+    is_active = db.Column(Boolean, nullable=False, default=True)
+    is_schooling_mandatory = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    enrollment_links = db.relationship("EnrollmentStudentStatus", back_populates="status")
+
+
+class EnrollmentStudentStatus(db.Model):
+    """Association multi-statut entre une inscription scolaire et un statut."""
+
+    __tablename__ = "enrollment_student_statuses"
+    __table_args__ = (
+        UniqueConstraint("enrollment_id", "status_id", name="uq_enrollment_student_status"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="CASCADE"), nullable=False, index=True)
+    status_id = db.Column(Integer, ForeignKey("student_statuses.id", ondelete="RESTRICT"), nullable=False, index=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment", back_populates="student_status_links")
+    status = db.relationship("StudentStatus", back_populates="enrollment_links")
 
 
 class Grade(db.Model):
@@ -1103,6 +1318,134 @@ class AccountingEntry(db.Model):
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
 
 
+class FinanceCategory(db.Model):
+    """Catégorie configurable de frais et paiements d'un établissement."""
+
+    __tablename__ = "finance_categories"
+    __table_args__ = (
+        UniqueConstraint("establishment_id", "name", name="uq_finance_category_name"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(String(100), nullable=False)
+    is_schooling = db.Column(Boolean, nullable=False, default=False, server_default="0")
+    is_active = db.Column(Boolean, nullable=False, default=True, server_default="1")
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    schedules = db.relationship("FeeSchedule", back_populates="category")
+    level_totals = db.relationship("FeeCategoryTotal", back_populates="category")
+
+
+class FeeCategoryTotal(db.Model):
+    """Montant total d'une catégorie pour un niveau et une année scolaire."""
+
+    __tablename__ = "fee_category_totals"
+    __table_args__ = (
+        CheckConstraint("total_amount > 0", name="ck_fee_category_total_positive"),
+        UniqueConstraint(
+            "establishment_id", "school_year_id", "category_id", "academic_level",
+            name="uq_fee_category_total_scope",
+        ),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(Integer, ForeignKey("finance_categories.id", ondelete="RESTRICT"), nullable=False, index=True)
+    # « * » désigne une configuration applicable à tous les niveaux.
+    academic_level = db.Column(String(80), nullable=False, default="*", server_default="*")
+    total_amount = db.Column(Numeric(12, 2), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    category = db.relationship("FinanceCategory", back_populates="level_totals")
+    school_year = db.relationship("SchoolYear")
+
+
+class FeeSchedule(db.Model):
+    """Rubrique de frais applicable à un niveau ou à tous les niveaux pour une année."""
+
+    __tablename__ = "fee_schedules"
+    __table_args__ = (
+        CheckConstraint("amount_due > 0", name="ck_fee_schedule_amount_positive"),
+        UniqueConstraint("establishment_id", "school_year_id", "category_id", "name", "academic_level", name="uq_fee_schedule_scope_name"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="CASCADE"), nullable=False, index=True)
+    category_id = db.Column(Integer, ForeignKey("finance_categories.id", ondelete="RESTRICT"), nullable=False, index=True)
+    name = db.Column(String(120), nullable=False)
+    academic_level = db.Column(String(80), nullable=True, index=True)
+    amount_due = db.Column(Numeric(12, 2), nullable=False)
+    due_date = db.Column(Date, nullable=True)
+    is_active = db.Column(Boolean, nullable=False, default=True, server_default="1")
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    category = db.relationship("FinanceCategory", back_populates="schedules")
+    school_year = db.relationship("SchoolYear")
+    payments = db.relationship("StudentPayment", back_populates="fee_schedule")
+
+
+class StudentPaymentReceipt(db.Model):
+    """En-tête d'un reçu pouvant regrouper plusieurs lignes de paiement."""
+
+    __tablename__ = "student_payment_receipts"
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    receipt_number = db.Column(String(40), nullable=True, unique=True)
+    payment_date = db.Column(Date, nullable=False, index=True)
+    payment_method = db.Column(String(30), nullable=False, default="Espèces", server_default="Espèces")
+    recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment")
+    recorded_by = db.relationship("User")
+    payments = db.relationship("StudentPayment", back_populates="receipt", order_by="StudentPayment.id")
+
+
+class StudentPayment(db.Model):
+    """Ligne de paiement associée à un élève, une rubrique et un reçu commun."""
+
+    __tablename__ = "student_payments"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_student_payment_amount_positive"),
+        UniqueConstraint("receipt_number", name="uq_student_payment_receipt"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    fee_schedule_id = db.Column(Integer, ForeignKey("fee_schedules.id", ondelete="RESTRICT"), nullable=False, index=True)
+    amount = db.Column(Numeric(12, 2), nullable=False)
+    payment_method = db.Column(String(30), nullable=False, default="Espèces", server_default="Espèces")
+    payment_date = db.Column(Date, nullable=False, index=True)
+    receipt_number = db.Column(String(40), nullable=False)
+    receipt_id = db.Column(
+        Integer,
+        ForeignKey("student_payment_receipts.id", ondelete="RESTRICT", name="fk_student_payments_receipt_id"),
+        nullable=True,
+        index=True,
+    )
+    fee_category_name_snapshot = db.Column(String(100), nullable=False)
+    fee_name_snapshot = db.Column(String(120), nullable=False)
+    amount_due_snapshot = db.Column(Numeric(12, 2), nullable=False)
+    due_date = db.Column(Date, nullable=True)
+    notes = db.Column(String(255), nullable=True)
+    recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    enrollment = db.relationship("ClassEnrollment")
+    fee_schedule = db.relationship("FeeSchedule", back_populates="payments")
+    recorded_by = db.relationship("User")
+    receipt = db.relationship("StudentPaymentReceipt", back_populates="payments")
+
+
 class BackupRecord(db.Model):
     """Registre des sauvegardes créées et vérifiées (§14 CdC)."""
 
@@ -1122,6 +1465,7 @@ class BackupRecord(db.Model):
     notes = db.Column(String(255), nullable=True)
 
 
+LICENSE_EXPIRY_WARNING_DAYS = 15
 LICENSE_MONOPOSTE = "MONOPOSTE"
 LICENSE_MULTIPOSTE = "MULTIPOSTE"
 LICENSE_TYPES = (LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE)
@@ -1152,3 +1496,19 @@ class IssuedLicense(db.Model):
     issued_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     issued_by = db.relationship("User", foreign_keys=[issued_by_id])
+
+    @property
+    def days_remaining(self) -> int | None:
+        """Nombre de jours calendaires restants, None si la licence est perpétuelle."""
+        return (self.expires_at - date.today()).days if self.expires_at else None
+
+    @property
+    def is_expired(self) -> bool:
+        """Une licence reste valable jusqu'à la fin de sa date d'expiration incluse."""
+        remaining = self.days_remaining
+        return remaining is not None and remaining < 0
+
+    @property
+    def expiry_warning_due(self) -> bool:
+        remaining = self.days_remaining
+        return remaining is not None and 0 <= remaining <= LICENSE_EXPIRY_WARNING_DAYS

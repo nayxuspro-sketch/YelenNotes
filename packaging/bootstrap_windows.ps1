@@ -233,6 +233,10 @@ try {
             "openpyxl>=3.1.5,<4.0",
             "reportlab>=4.2,<6.0",
             "pillow>=11.0,<14.0",
+            "PyMuPDF==1.26.7",
+            "qrcode==8.2",
+            "zxing-cpp==2.3.0",
+            "cryptography==50.0.2",
             "pytest>=8.0,<10.0"
         )
         if ($Action -eq "build") {
@@ -248,6 +252,21 @@ try {
 
     if ($Action -eq "build") {
         Write-Step "[4/4] Compilation du dossier portable autonome dist\YELEN-NOTES\..."
+        $DistTarget = Join-Path $RootDir "dist\YELEN-NOTES"
+        $DistTargetFull = [IO.Path]::GetFullPath($DistTarget).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+        $RunningBuildInstances = @(
+            Get-CimInstance Win32_Process -Filter "Name = 'YelenNotes.exe'" -ErrorAction Stop |
+                Where-Object {
+                    $_.ExecutablePath -and
+                    [IO.Path]::GetFullPath($_.ExecutablePath).StartsWith(
+                        ($DistTargetFull + [IO.Path]::DirectorySeparatorChar), [StringComparison]::OrdinalIgnoreCase
+                    )
+                }
+        )
+        if ($RunningBuildInstances.Count -gt 0) {
+            $processIds = ($RunningBuildInstances | ForEach-Object { $_.ProcessId }) -join ', '
+            throw "Build annulé : YelenNotes.exe utilise encore dist\YELEN-NOTES (PID $processIds). Fermez cette application et relancez la compilation."
+        }
         $SpecPath = Join-Path $RootDir "packaging\yelen_notes.spec"
         Run-Native $VenvPython @("-m", "PyInstaller", "--noconfirm", "--clean", $SpecPath)
         if ($script:LastExit -ne 0) {

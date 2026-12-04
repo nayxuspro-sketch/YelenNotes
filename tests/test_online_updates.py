@@ -10,18 +10,42 @@ import shutil
 import zipfile
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from tests.conftest import extract_csrf_token
 import run as yelen_entrypoint
+from yelen_notes.blueprints import admin as admin_blueprint
+from tools.build_frozen_update_zip import build_payload
+import yelen_notes.services.update_service as update_service
+from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import ROLE_ADMIN_ETAB, ROLE_SUPER_ADMIN, User
 from yelen_notes.security import ensure_user_role_synced
 from yelen_notes.services.license_service import CLIENT_LICENSE_FILENAME
+from yelen_notes.services.update_signature import (
+    UPDATE_PAYLOAD_NAME,
+    UPDATE_SIGNATURE_NAME,
+    UpdateSignatureError,
+    create_signed_update_bundle,
+    load_private_key,
+    private_key_pem,
+    public_key_id,
+    public_key_pem,
+    verify_signed_update_bundle,
+)
 from yelen_notes.services.update_service import (
+    PreparedFrozenUpdate,
     UpdateError,
+    _verify_update_bundle,
     apply_program_update,
     check_online_update,
+    download_signed_online_release_bundle,
     inspect_and_validate_update_zip,
+    inspect_frozen_update_zip,
+    inspect_signable_update_zip,
+    prepare_frozen_update,
+    schedule_frozen_update_swap,
+    MAX_OFFLINE_UPDATE_BYTES,
+    MAX_UPDATE_ARCHIVE_BYTES,
     is_newer_version,
     parse_semver,
 )
@@ -36,6 +60,7 @@ def _make_update_zip(version: str = "1.3.2", *, extra: dict[str, bytes] | None =
         "resources/templates/base.html": b"<!-- new template -->\n",
         "migrations/versions/update_test.py": b"# migration\n",
         "config/yelen_deployment_edition.json": b"ATTACKER PRIVATE KEY",
+        "config/ovicloud_update_pub.pem": b"ATTACKER UPDATE TRUST KEY",
         "config/yelen_notes.ini": b"[security]\nsecret_key=attacker\n",
         "data/database/ecole.db": b"ATTACKER DATABASE",
     }
@@ -141,6 +166,36 @@ def test_online_release_check_semver_and_network_failure(app, tmp_path):
     assert "archive .zip" in offline.error_message
 
 
+def test_online_update_download_selects_only_tagged_signed_asset(app):
+    paths = app.config["RUNTIME_PATHS"]
+    expected_url = "https://github.com/nayxuspro-sketch/YelenNotes/releases/download/v1.3.2/ovicloud-update-v1.3.2.zip"
+    requests = []
+
+    def fetcher(url, **_kwargs):
+        requests.append(url)
+        if url.endswith("/releases/tags/v1.3.2"):
+            return json.dumps({"tag_name": "v1.3.2", "assets": [{
+                "name": "ovicloud-update-v1.3.2.zip",
+                "browser_download_url": expected_url,
+            }]}).encode()
+        assert url == expected_url
+        return b"signed-bundle"
+
+    result = download_signed_online_release_bundle(paths, "v1.3.2", fetcher=fetcher)
+    assert result == b"signed-bundle"
+    assert requests == [
+        "https://api.github.com/repos/nayxuspro-sketch/YelenNotes/releases/tags/v1.3.2",
+        expected_url,
+    ]
+
+    with pytest.raises(UpdateError, match="asset signé attendu"):
+        download_signed_online_release_bundle(
+            paths,
+            "v1.3.2",
+            fetcher=lambda *_args, **_kwargs: json.dumps({"tag_name": "v1.3.2", "assets": []}).encode(),
+        )
+
+
 def test_archive_validation_rejects_traversal_and_incomplete_package():
     good_version, prefix = inspect_and_validate_update_zip(_make_update_zip())
     assert (good_version, prefix) == ("1.3.2", "YelenNotes-1.3.2/")
@@ -154,6 +209,167 @@ def test_archive_validation_rejects_traversal_and_incomplete_package():
         archive.writestr("VERSION.txt", "1.3.2")
     with pytest.raises(UpdateError, match="run.py manquant"):
         inspect_and_validate_update_zip(stream.getvalue())
+
+
+def _make_frozen_update_zip(
+    version: str = "1.5.1",
+    *,
+    extra: dict[str, bytes] | None = None,
+    include_executable: bool = True,
+) -> bytes:
+    files = {
+        "YELEN-NOTES/_internal/VERSION.txt": version.encode(),
+        "YELEN-NOTES/_internal/resources/templates/base.html": b"<!doctype html>",
+    }
+    if include_executable:
+        files["YELEN-NOTES/YelenNotes.exe"] = b"Windows executable placeholder"
+    files.update(extra or {})
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return stream.getvalue()
+
+
+def test_frozen_update_package_validation_requires_complete_onedir_layout():
+    package = _make_frozen_update_zip()
+    assert inspect_frozen_update_zip(package) == ("1.5.1", "YELEN-NOTES/")
+    assert inspect_signable_update_zip(package) == ("1.5.1", "YELEN-NOTES/")
+    assert inspect_signable_update_zip(_make_update_zip("1.5.1")) == ("1.5.1", "YelenNotes-1.5.1/")
+
+    with pytest.raises(UpdateError, match="incomplet"):
+        inspect_frozen_update_zip(_make_frozen_update_zip(include_executable=False))
+
+    with pytest.raises(UpdateError, match="source|VERSION.txt interne"):
+        inspect_frozen_update_zip(_make_update_zip("1.5.1"))
+
+    with pytest.raises(UpdateError, match="configuration ou un secret local"):
+        inspect_frozen_update_zip(_make_frozen_update_zip(extra={
+            "YELEN-NOTES/_internal/config/yelen_deployment_edition.json": b"private",
+        }))
+    with pytest.raises(UpdateError, match="configuration locale inattendue"):
+        inspect_frozen_update_zip(_make_frozen_update_zip(extra={
+            "YELEN-NOTES/config/yelen_deployment_edition.json": b"private",
+        }))
+
+    with pytest.raises(UpdateError, match="chemin relatif illégal"):
+        inspect_frozen_update_zip(_make_frozen_update_zip(extra={
+            "YELEN-NOTES/../../outside.txt": b"bad",
+        }))
+
+
+def test_signed_frozen_bundle_uses_public_key_embedded_by_pyinstaller(app, tmp_path):
+    paths = _isolated_paths(app, tmp_path, deployment=False)
+    packaged_config = paths.program_root / "_internal" / "config"
+    packaged_config.mkdir(parents=True)
+    private_key = Ed25519PrivateKey.generate()
+    (packaged_config / "ovicloud_update_pub.pem").write_bytes(public_key_pem(private_key.public_key()))
+    payload = _make_frozen_update_zip("1.5.1")
+    bundle = create_signed_update_bundle(payload, version="1.5.1", private_key=private_key)
+
+    verified_payload = _verify_update_bundle(
+        paths,
+        bundle,
+        expected_version="v1.5.1",
+        frozen_package=True,
+    )
+
+    assert verified_payload == payload
+
+
+def test_prepare_frozen_update_stages_signed_distribution_and_preserves_local_config(app, tmp_path, monkeypatch):
+    paths = _isolated_paths(app, tmp_path, deployment=True)
+    (paths.program_root / "YelenNotes.exe").write_bytes(b"old executable")
+    (paths.program_root / "_internal").mkdir()
+    local_ini = (paths.config_dir / "yelen_notes.ini").read_bytes()
+    deployment_key = (paths.config_dir / "yelen_deployment_edition.json").read_bytes()
+    client_license = (paths.config_dir / CLIENT_LICENSE_FILENAME).read_bytes()
+    public_path = paths.config_dir / "ovicloud_update_pub.pem"
+    private_key = Ed25519PrivateKey.generate()
+    public_path.write_bytes(public_key_pem(private_key.public_key()))
+    payload = _make_frozen_update_zip("1.5.1")
+    bundle = create_signed_update_bundle(payload, version="1.5.1", private_key=private_key)
+    monkeypatch.setattr(
+        "yelen_notes.services.update_service.create_safe_backup",
+        lambda *_args, **_kwargs: tmp_path / "verified-pre-update.ovb",
+    )
+
+    prepared = prepare_frozen_update(
+        paths,
+        bundle,
+        current_version="1.5.0",
+        actor_username="super_root",
+        expected_signed_version="v1.5.1",
+    )
+
+    assert prepared.previous_version == "1.5.0"
+    assert prepared.new_version == "1.5.1"
+    assert prepared.backup_filename == "verified-pre-update.ovb"
+    assert (prepared.stage_directory / "YelenNotes.exe").read_bytes() == b"Windows executable placeholder"
+    assert (prepared.stage_directory / "config" / "yelen_notes.ini").read_bytes() == local_ini
+    assert (prepared.stage_directory / "config" / "yelen_deployment_edition.json").read_bytes() == deployment_key
+    assert (prepared.stage_directory / "config" / CLIENT_LICENSE_FILENAME).read_bytes() == client_license
+    assert (paths.program_root / "YelenNotes.exe").read_bytes() == b"old executable"
+
+
+def test_frozen_swap_scheduler_copies_helper_and_launches_detached_process(app, tmp_path, monkeypatch):
+    original = app.config["RUNTIME_PATHS"]
+    frozen_root = tmp_path / "YELEN-NOTES"
+    helper_dir = frozen_root / "_internal" / "packaging"
+    helper_dir.mkdir(parents=True)
+    helper_source = Path(__file__).resolve().parents[1] / "packaging" / "apply_frozen_update.ps1"
+    shutil.copy2(helper_source, helper_dir / helper_source.name)
+    data_dir = tmp_path / "portable-data"
+    data_dir.mkdir()
+    stage = tmp_path / ".yelen-update-stage-test"
+    stage.mkdir()
+    paths = replace(original, program_root=frozen_root, data_dir=data_dir)
+    prepared = PreparedFrozenUpdate(stage, "1.5.0", "1.5.1", "backup.ovb")
+    launched = []
+    monkeypatch.setattr(update_service.sys, "platform", "win32")
+    monkeypatch.setattr(update_service.subprocess, "Popen", lambda command, **kwargs: launched.append((command, kwargs)))
+
+    assert schedule_frozen_update_swap(
+        paths,
+        prepared,
+        server_mode="monoposte",
+        is_demo=False,
+        port=5000,
+    ) is True
+
+    command, options = launched[0]
+    helper_copy = Path(command[command.index("-File") + 1])
+    assert command[0] == "powershell.exe"
+    assert helper_copy.is_file()
+    assert helper_copy.read_bytes() == helper_source.read_bytes()
+    assert str(stage) in command
+    assert "-ServerPid" in command
+    assert options["cwd"] == str(data_dir)
+
+
+def test_prepare_frozen_update_rejects_unsigned_bundle_without_staging(app, tmp_path, monkeypatch):
+    paths = _isolated_paths(app, tmp_path, deployment=True)
+    (paths.program_root / "YelenNotes.exe").write_bytes(b"old executable")
+    (paths.program_root / "_internal").mkdir()
+    public_path = paths.config_dir / "ovicloud_update_pub.pem"
+    public_path.write_bytes(public_key_pem(Ed25519PrivateKey.generate().public_key()))
+    backup_called = False
+
+    def backup_must_not_run(*_args, **_kwargs):
+        nonlocal backup_called
+        backup_called = True
+        raise AssertionError("backup must not be created for an unauthenticated package")
+
+    monkeypatch.setattr("yelen_notes.services.update_service.create_safe_backup", backup_must_not_run)
+    with pytest.raises(UpdateError, match="enveloppe|signature|ZIP"):
+        prepare_frozen_update(
+            paths,
+            b"not a signed package",
+            current_version="1.5.0",
+            actor_username="super_root",
+        )
+    assert not backup_called
+    assert not list(paths.program_root.parent.glob(".yelen-update-stage-*"))
 
 
 def test_apply_update_preserves_school_data_deployment_key_and_local_config(app, tmp_path):
@@ -172,6 +388,7 @@ def test_apply_update_preserves_school_data_deployment_key_and_local_config(app,
             current_version="1.3.1",
             actor_username="super_root",
             source_label="Test ZIP",
+            require_signature=False,
         )
     assert info.new_version == "1.3.2"
     assert info.edition_preserved == "Version de déploiement Super Admin"
@@ -199,6 +416,7 @@ def test_apply_client_update_never_imports_private_key_and_never_downgrades(app,
             current_version="1.3.1",
             actor_username="super_root",
             source_label="Test ZIP client",
+            require_signature=False,
         )
     assert info.edition_preserved == "Poste Client École (sous licence)"
     assert not (paths.config_dir / "yelen_deployment_edition.json").exists()
@@ -211,10 +429,134 @@ def test_apply_client_update_never_imports_private_key_and_never_downgrades(app,
             current_version="1.3.2",
             actor_username="super_root",
             source_label="Older ZIP",
+            require_signature=False,
         )
 
 
-def test_update_routes_are_exclusive_to_super_admin(app, configured_school):
+def test_update_signing_private_key_is_encrypted_and_passphrase_checked():
+    private_key = Ed25519PrivateKey.generate()
+    passphrase = b"correct horse battery staple 2026"
+    protected_pem = private_key_pem(private_key, passphrase)
+
+    assert b"ENCRYPTED" in protected_pem
+    loaded_key = load_private_key(protected_pem, passphrase)
+    assert public_key_id(loaded_key.public_key()) == public_key_id(private_key.public_key())
+    with pytest.raises(UpdateSignatureError, match="mot de passe incorrect"):
+        load_private_key(protected_pem, b"incorrect passphrase")
+    with pytest.raises(UpdateSignatureError, match="mot de passe est requis"):
+        private_key_pem(private_key, b"")
+
+
+def test_signed_updates_require_trusted_key_and_reject_tampering(app, tmp_path):
+    paths = _isolated_paths(app, tmp_path, deployment=False)
+    raw_zip = _make_update_zip("1.3.2")
+    private_key = Ed25519PrivateKey.generate()
+    trusted_key = private_key.public_key()
+    bundle = create_signed_update_bundle(raw_zip, version="1.3.2", private_key=private_key)
+
+    with app.app_context():
+        with pytest.raises(UpdateError, match="clé publique de confiance absente"):
+            apply_program_update(
+                paths,
+                bundle,
+                current_version="1.3.1",
+                actor_username="super_root",
+                source_label="Signed test",
+            )
+
+        trusted_pem = public_key_pem(trusted_key)
+        trusted_path = paths.config_dir / "ovicloud_update_pub.pem"
+        trusted_path.write_bytes(trusted_pem)
+        info = apply_program_update(
+            paths,
+            bundle,
+            current_version="1.3.1",
+            actor_username="super_root",
+            source_label="Signed test",
+            require_signature=True,
+            expected_signed_version="v1.3.2",
+        )
+    assert info.new_version == "1.3.2"
+    assert trusted_path.read_bytes() == trusted_pem
+    protected_state = (
+        (paths.program_root / "run.py").read_bytes(),
+        paths.db_path.read_bytes(),
+        sorted(item.name for item in paths.backups_dir.glob("*")),
+    )
+
+    mismatch_bundle = create_signed_update_bundle(raw_zip, version="1.3.3", private_key=private_key)
+    with app.app_context():
+        with pytest.raises(UpdateError, match="Version du manifeste signée différente"):
+            apply_program_update(
+                paths,
+                mismatch_bundle,
+                current_version="1.3.2",
+                actor_username="super_root",
+                source_label="Version substitution test",
+                allow_same_or_older=True,
+                require_signature=True,
+            )
+
+    payload_tamper_stream = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(bundle), "r") as source, zipfile.ZipFile(
+        payload_tamper_stream, "w", zipfile.ZIP_STORED
+    ) as altered:
+        for member in source.infolist():
+            content = source.read(member.filename)
+            if member.filename == UPDATE_PAYLOAD_NAME:
+                content = content[:-1] + bytes([content[-1] ^ 1])
+            altered.writestr(member.filename, content)
+    with pytest.raises(UpdateSignatureError, match="empreinte SHA-256"):
+        verify_signed_update_bundle(payload_tamper_stream.getvalue(), public_key=trusted_key)
+
+    unsupported_compression = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(bundle), "r") as source, zipfile.ZipFile(
+        unsupported_compression, "w"
+    ) as altered:
+        for member in source.infolist():
+            altered.writestr(
+                member.filename,
+                source.read(member.filename),
+                compress_type=zipfile.ZIP_BZIP2 if member.filename == UPDATE_PAYLOAD_NAME else zipfile.ZIP_STORED,
+            )
+    with pytest.raises(UpdateSignatureError, match="compression non prise en charge"):
+        verify_signed_update_bundle(unsupported_compression.getvalue(), public_key=trusted_key)
+
+    tampered_stream = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(bundle), "r") as source, zipfile.ZipFile(
+        tampered_stream, "w", zipfile.ZIP_STORED
+    ) as altered:
+        for member in source.infolist():
+            content = source.read(member.filename)
+            if member.filename == UPDATE_SIGNATURE_NAME:
+                content = bytes(64)
+            altered.writestr(member.filename, content)
+    bad_bundle = tampered_stream.getvalue()
+    with app.app_context():
+        with pytest.raises(UpdateError, match="Signature Ed25519 invalide"):
+            apply_program_update(
+                paths,
+                bad_bundle,
+                current_version="1.3.2",
+                actor_username="super_root",
+                source_label="Tampered test",
+                allow_same_or_older=True,
+                require_signature=True,
+            )
+    assert (
+        (paths.program_root / "run.py").read_bytes(),
+        paths.db_path.read_bytes(),
+        sorted(item.name for item in paths.backups_dir.glob("*")),
+    ) == protected_state
+
+
+def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_path):
+    isolated_config = tmp_path / "update-config"
+    isolated_config.mkdir()
+    app.config["RUNTIME_PATHS"] = replace(
+        app.config["RUNTIME_PATHS"],
+        config_dir=isolated_config,
+    )
     with app.app_context():
         establishment_admin = User(
             username="update_establishment_admin",
@@ -263,7 +605,124 @@ def test_update_routes_are_exclusive_to_super_admin(app, configured_school):
         data={"csrf_token": csrf, "username": "update_super", "password": "SuperPass2026!"},
         follow_redirects=True,
     ).status_code == 200
+    paths = app.config["RUNTIME_PATHS"]
+    before_state = (
+        (paths.program_root / "run.py").read_bytes(),
+        paths.db_path.read_bytes(),
+        sorted(item.name for item in paths.backups_dir.glob("*")),
+    )
     response = client.get("/administration/mises-a-jour")
     assert response.status_code == 200
-    assert "Mise à jour de OviCloud Notes" in response.data.decode("utf-8")
-    assert "Mises à jour en ligne" in response.data.decode("utf-8")
+    page = response.data.decode("utf-8")
+    assert "Mise à jour de OviCloud Notes" in page
+    assert "Mises à jour en ligne" in page
+
+    rejected = client.post(
+        "/administration/mises-a-jour/importer",
+        data={
+            "csrf_token": extract_csrf_token(response.data),
+            "update_zip": (io.BytesIO(_make_update_zip("9.9.9")), "unsigned.zip"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    rejected_html = rejected.data.decode("utf-8")
+    assert rejected.status_code == 200
+    assert "clé publique de confiance absente" in rejected_html
+    assert (
+        (paths.program_root / "run.py").read_bytes(),
+        paths.db_path.read_bytes(),
+        sorted(item.name for item in paths.backups_dir.glob("*")),
+    ) == before_state
+
+
+def test_signed_frozen_bundle_is_available_for_manual_import_without_relicensing(
+    app, configured_school, monkeypatch
+):
+    assert MAX_OFFLINE_UPDATE_BYTES == MAX_UPDATE_ARCHIVE_BYTES
+    assert app.config["MAX_CONTENT_LENGTH"] < MAX_OFFLINE_UPDATE_BYTES
+    assert app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"] > MAX_OFFLINE_UPDATE_BYTES
+    with app.app_context():
+        super_admin = User(
+            username="manual_update_super",
+            full_name="Super Administrateur de test",
+            role=ROLE_SUPER_ADMIN,
+            is_active=True,
+        )
+        super_admin.set_password("ManualUpdatePass2026!")
+        db.session.add(super_admin)
+        db.session.flush()
+        ensure_user_role_synced(super_admin)
+        db.session.commit()
+
+    client = app.test_client()
+    login_page = client.get("/connexion")
+    csrf = extract_csrf_token(login_page.data)
+    assert client.post(
+        "/connexion",
+        data={
+            "csrf_token": csrf,
+            "username": "manual_update_super",
+            "password": "ManualUpdatePass2026!",
+        },
+        follow_redirects=True,
+    ).status_code == 200
+
+    uploaded_bundle = b"same-signed-package-used-by-online-release"
+    prepared = PreparedFrozenUpdate(Path("stage"), "1.5.1", "1.5.2", "pre-update.ovb")
+    calls = {}
+
+    def fake_prepare(paths, bundle, **kwargs):
+        calls["prepare"] = (paths, bundle, kwargs)
+        calls["request_limit"] = admin_blueprint.request.max_content_length
+        return prepared
+
+    def fake_schedule(paths, staged, **kwargs):
+        calls["schedule"] = (paths, staged, kwargs)
+        return True
+
+    monkeypatch.setattr(admin_blueprint.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(admin_blueprint, "prepare_frozen_update", fake_prepare)
+    monkeypatch.setattr(admin_blueprint, "schedule_frozen_update_swap", fake_schedule)
+    page = client.get("/administration/mises-a-jour")
+    csrf = extract_csrf_token(page.data)
+    response = client.post(
+        "/administration/mises-a-jour/importer",
+        data={
+            "csrf_token": csrf,
+            "update_zip": (io.BytesIO(uploaded_bundle), "ovicloud-update-v1.5.2.zip"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 302
+    assert calls["prepare"][1] == uploaded_bundle
+    assert calls["request_limit"] == app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"]
+    assert calls["prepare"][2]["current_version"] == "1.5.1"
+    assert calls["schedule"][1] == prepared
+    assert calls["schedule"][2]["server_mode"] in {"monoposte", "multiposte"}
+    assert calls["schedule"][2]["port"] > 0
+
+
+def test_frozen_release_builder_excludes_machine_config_and_validates_atomically(tmp_path):
+    onedir = tmp_path / "dist" / "YELEN-NOTES"
+    (onedir / "_internal" / "resources" / "templates").mkdir(parents=True)
+    (onedir / "config").mkdir()
+    (onedir / "YelenNotes.exe").write_bytes(b"exe")
+    (onedir / "_internal" / "VERSION.txt").write_text("1.5.2\n", encoding="utf-8")
+    (onedir / "_internal" / "resources" / "templates" / "base.html").write_text("ok", encoding="utf-8")
+    (onedir / "config" / "yelen_license.ylic").write_text("machine-specific", encoding="utf-8")
+    (onedir / "config" / "yelen_notes.ini").write_text("local-config", encoding="utf-8")
+    output = tmp_path / "release" / "payload.zip"
+
+    version, size = build_payload(onedir, output)
+
+    assert (version, size) == ("1.5.2", output.stat().st_size)
+    assert inspect_frozen_update_zip(output.read_bytes()) == ("1.5.2", "YELEN-NOTES/")
+    with zipfile.ZipFile(output) as archive:
+        names = archive.namelist()
+    assert "YELEN-NOTES/YelenNotes.exe" in names
+    assert not any("/config/" in name for name in names)
+    with pytest.raises(ValueError, match="existe déjà"):
+        build_payload(onedir, output)

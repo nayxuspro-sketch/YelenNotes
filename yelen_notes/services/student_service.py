@@ -8,6 +8,9 @@ from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, Student, utcnow_naive
 
 
+_UNSET = object()
+
+
 class StudentValidationError(ValueError):
     """Erreur fonctionnelle lors de la création ou modification d'une fiche élève."""
 
@@ -72,6 +75,9 @@ def create_and_enroll_student(
     first_names: str,
     sex: str,
     birth_date: date,
+    birth_place: str | None = None,
+    father_name: str | None = None,
+    mother_name: str | None = None,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -84,6 +90,9 @@ def create_and_enroll_student(
     clean_last = normalize_last_name(last_name)
     clean_first = normalize_first_names(first_names)
     clean_sex = (sex or "").strip().upper()
+    clean_birth_place = (birth_place or "").strip()[:120] or None
+    clean_father_name = (father_name or "").strip()[:150] or None
+    clean_mother_name = (mother_name or "").strip()[:150] or None
 
     if not clean_last or not clean_first:
         raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
@@ -124,6 +133,9 @@ def create_and_enroll_student(
             first_names=clean_first,
             sex=clean_sex,
             birth_date=birth_date,
+            birth_place=clean_birth_place,
+            father_name=clean_father_name,
+            mother_name=clean_mother_name,
         )
         db.session.add(student)
         db.session.flush()
@@ -141,6 +153,13 @@ def create_and_enroll_student(
                 f"Cet élève ({student.unique_code}) est déjà inscrit dans la classe "
                 f"{already_same_year.academic_class.name} pour cette année scolaire."
             )
+        # Lors d'une réinscription par matricule, les valeurs vides ne remplacent pas le dossier permanent.
+        if clean_birth_place:
+            student.birth_place = clean_birth_place
+        if clean_father_name:
+            student.father_name = clean_father_name
+        if clean_mother_name:
+            student.mother_name = clean_mother_name
 
     assigned_roll = roll_number if (roll_number and roll_number > 0) else next_roll_number(academic_class.id)
     enrollment = ClassEnrollment(
@@ -165,6 +184,9 @@ def update_student_and_enrollment(
     first_names: str,
     sex: str,
     birth_date: date,
+    birth_place: str | None | object = _UNSET,
+    father_name: str | None | object = _UNSET,
+    mother_name: str | None | object = _UNSET,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -224,6 +246,15 @@ def update_student_and_enrollment(
     new_schooling = (schooling_status or "").strip()[:120] or None
     new_repeated = (repeated_class_detail or "").strip()[:150] or None
     new_obs = (observations or "").strip() or None
+    new_birth_place = (
+        student.birth_place if birth_place is _UNSET else (str(birth_place or "").strip()[:120] or None)
+    )
+    new_father_name = (
+        student.father_name if father_name is _UNSET else (str(father_name or "").strip()[:150] or None)
+    )
+    new_mother_name = (
+        student.mother_name if mother_name is _UNSET else (str(mother_name or "").strip()[:150] or None)
+    )
 
     changes: dict[str, dict[str, str]] = {}
 
@@ -238,6 +269,9 @@ def update_student_and_enrollment(
     _track("first_names", student.first_names, clean_first)
     _track("sex", student.sex, clean_sex)
     _track("birth_date", student.birth_date.isoformat(), birth_date.isoformat())
+    _track("birth_place", student.birth_place, new_birth_place)
+    _track("father_name", student.father_name, new_father_name)
+    _track("mother_name", student.mother_name, new_mother_name)
     _track("roll_number", enrollment.roll_number, new_roll)
     _track("schooling_status", enrollment.schooling_status, new_schooling)
     _track("repeated_class_detail", enrollment.repeated_class_detail, new_repeated)
@@ -249,6 +283,9 @@ def update_student_and_enrollment(
         student.first_names = clean_first
         student.sex = clean_sex
         student.birth_date = birth_date
+        student.birth_place = new_birth_place
+        student.father_name = new_father_name
+        student.mother_name = new_mother_name
         student.updated_at = utcnow_naive()
 
         enrollment.roll_number = new_roll

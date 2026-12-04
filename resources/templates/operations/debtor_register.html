@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Fiche des redevables · {{ selected_year.label }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 no-print">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-primary btn-sm" href="{{ url_for('operations.debtor_register', school_year_id=selected_year.id, format='pdf') }}">{{ icon('download', 15) }} Télécharger le PDF lisible</a>
+        <button class="btn btn-outline-primary btn-sm" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la page</button>
+    </div>
+</div>
+
+<div class="debtor-register">
+    <header class="report-heading">
+        <div class="report-app-name">{{ app_name }} · Gestion financière</div>
+        <h1>FICHE DES REDEVABLES</h1>
+        <div class="report-period">Année scolaire {{ selected_year.label }}</div>
+    </header>
+
+    <form method="get" class="card mb-4 no-print">
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-md-8">
+                <label class="form-label" for="school-year">Année scolaire</label>
+                <select class="form-select" id="school-year" name="school_year_id" required>
+                    {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4"><button class="btn btn-primary w-100" type="submit">Afficher</button></div>
+        </div>
+    </form>
+
+    <section class="register-summary">
+        <div><span>ÉLÈVES REDEVABLES</span><strong>{{ debtor_count }}</strong></div>
+        <div><span>SOLDE TOTAL À RECOUVRER</span><strong>{{ outstanding_total | dec_fr }} <small>FCFA</small></strong></div>
+    </section>
+
+    {% for section in class_sections %}
+    <section class="class-section">
+        <h2>Classe : {{ section.academic_class.name }}{% if section.academic_class.level_label %} <small>— {{ section.academic_class.level_label }}</small>{% endif %}</h2>
+        {% for group in section.categories %}
+        <div class="category-section">
+            <div class="category-heading">
+                <h3>{{ group.category.name }}{% if group.category.is_schooling %}<span class="category-badge">Scolarité</span>{% endif %}</h3>
+                <strong>Reste dû : {{ group.remaining | dec_fr }} FCFA</strong>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0 debtor-table">
+                    <colgroup><col style="width:6%"><col style="width:22%"><col style="width:25%"><col style="width:14%"><col style="width:14%"><col style="width:19%"></colgroup>
+                    <thead><tr><th>N°</th><th>Élève redevable</th><th>Rubriques</th><th class="text-end">Montant dû</th><th class="text-end">Déjà payé</th><th class="text-end">Reste dû (FCFA)</th></tr></thead>
+                    <tbody>
+                    {% for row in group.rows %}
+                    <tr>
+                        <td>{{ row.enrollment.roll_number }}</td>
+                        <td><strong>{{ row.enrollment.student.full_name }}</strong><br><small>{{ row.enrollment.student.unique_code }}</small></td>
+                        <td>{{ row.fee_names | join(', ') }}</td>
+                        <td class="text-end">{{ row.due | dec_fr }}</td>
+                        <td class="text-end">{{ row.paid | dec_fr }}</td>
+                        <td class="text-end fw-bold">{{ row.remaining | dec_fr }}</td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                    <tfoot><tr><th colspan="3" class="text-end">Total de la catégorie — {{ group.category.name }}</th><th class="text-end">{{ group.due | dec_fr }}</th><th class="text-end">{{ group.paid | dec_fr }}</th><th class="text-end">{{ group.remaining | dec_fr }}</th></tr></tfoot>
+                </table>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% else %}
+    <div class="alert alert-success text-center">Aucun solde impayé pour cette année scolaire.</div>
+    {% endfor %}
+    <footer class="report-footer">{{ app_name }} · Fiche des montants restant dus pour l'année scolaire {{ selected_year.label }}</footer>
+</div>
+
+<style>
+.report-heading { text-align: center; margin: 0 0 18px; }
+.report-app-name { font-size: 11px; color: #555; }
+.report-heading h1 { display: inline-block; margin: 8px 0; padding: 8px 18px; border: 2px solid #111; border-radius: 4px; background: #f2f2f2; color: #111; font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+.report-period { font-size: 13px; font-weight: 600; }
+.register-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.register-summary > div { border: 1px solid #bbb; border-left: 4px solid #555; border-radius: 5px; padding: 10px 14px; text-align: center; }
+.register-summary span { display: block; font-size: 10px; color: #666; }
+.register-summary strong { display: block; font-size: 19px; }
+.register-summary small { font-size: 10px; font-weight: 400; }
+.class-section { margin: 0 0 22px; }
+.class-section > h2 { margin: 0; padding: 8px 10px; background: #e9ecef; border: 1px solid #adb5bd; font-size: 17px; font-weight: 800; }
+.class-section > h2 small { font-size: 13px; color: #555; }
+.category-section { margin-top: 10px; }
+.category-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 7px 9px; background: #f8f9fa; border: 1px solid #ced4da; border-bottom: 0; }
+.category-heading h3 { margin: 0; font-size: 14px; font-weight: 800; }
+.category-heading > strong { font-size: 12px; white-space: nowrap; }
+.category-badge { display: inline-block; margin-left: 7px; padding: 2px 6px; border: 1px solid #777; border-radius: 10px; font-size: 9px; font-weight: 600; }
+.debtor-table { width: 100%; table-layout: fixed; font-size: 11px; }
+.debtor-table th, .debtor-table td { overflow-wrap: anywhere; }
+.debtor-table thead th { background: #222; color: #fff; }
+.debtor-table td, .debtor-table th { padding: 5px 7px; }
+.debtor-table tfoot { border-top: 2px solid #333; }
+.debtor-table tfoot th { background: #f1f3f5; }
+.report-footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #aaa; text-align: right; font-size: 10px; color: #666; }
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+    html, body { width: 100%; background: #fff !important; color: #111 !important; font-family: Arial, Helvetica, sans-serif !important; font-size: 10pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .no-print, nav, aside, footer:not(.report-footer), .yn-sidebar, .yn-topbar { display: none !important; }
+    main, .container, .container-fluid { width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+    .debtor-register { width: 100%; font-size: 10pt; }
+    .report-heading { margin-bottom: 8mm; }
+    .report-app-name { font-size: 9pt; }
+    .report-heading h1 { margin: 3mm 0; padding: 2mm 7mm; border-width: 1.5pt; border-radius: 0; font-size: 18pt; }
+    .report-period { font-size: 11pt; }
+    .register-summary { gap: 4mm; margin-bottom: 6mm; }
+    .register-summary > div { padding: 3mm 4mm; border-left-width: 3pt; border-radius: 0; }
+    .register-summary span { font-size: 8pt; }
+    .register-summary strong { font-size: 14pt; }
+    .class-section { margin: 0 0 7mm; }
+    .class-section > h2 { padding: 2.5mm 3mm; background: #e9ecef !important; font-size: 13pt; break-after: avoid-page; page-break-after: avoid; }
+    .category-section { margin-top: 4mm; }
+    .category-heading { padding: 2mm 3mm; background: #f2f4f6 !important; break-after: avoid-page; page-break-after: avoid; }
+    .category-heading h3 { font-size: 10.5pt; }
+    .category-heading > strong { font-size: 9.5pt; }
+    .category-badge { font-size: 8pt; }
+    .debtor-table { font-size: 9.5pt; line-height: 1.3; border-collapse: collapse !important; }
+    .debtor-table thead { display: table-header-group; }
+    .debtor-table tfoot { display: table-row-group; }
+    .debtor-table thead th { background: #263445 !important; color: #fff !important; font-size: 9pt; }
+    .debtor-table td, .debtor-table th { padding: 2.2mm 2mm; vertical-align: top; }
+    .debtor-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+    .debtor-table tfoot th { background: #e9ecef !important; font-weight: 800; }
+    .report-footer { margin-top: 5mm; padding-top: 2mm; font-size: 8pt; }
+}
+</style>
+{% endblock %}

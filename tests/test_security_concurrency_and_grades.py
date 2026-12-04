@@ -218,7 +218,7 @@ def test_concurrent_grade_editing_conflict_detection_and_history(app, client, co
 
 
 def test_bruteforce_lockout_and_admin_cli_recovery(app, client, configured_school):
-    """Vérifie le verrouillage après 5 échecs et la procédure de récupération administrateur."""
+    """Vérifie la limitation temporaire par IP/compte après 5 échecs et la récupération CLI."""
     page = client.get("/connexion")
     token = extract_csrf_token(page.data)
 
@@ -620,6 +620,7 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
         )
         db.session.add(other_year)
         db.session.flush()
+        other_year_id = other_year.id
         other_class = AcademicClass(
             school_year_id=other_year.id,
             name="CP1-2025",
@@ -716,7 +717,7 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
         assert p2.short_code == "TRIM2"
         assert float(p2.annual_weight) == 2.0
 
-    # 3. TITULAIRE DE LA CLASSE (2026-2027) : voit les boutons « Modifier » ET « Clôturer » dans la colonne Actions
+    # 3. TITULAIRE DE LA CLASSE : peut créer, modifier et clôturer les périodes de son année affectée
     tit_c = app.test_client()
     _login_client(tit_c, "titulaire_cm2", "Titulaire2026!")
     p_tit = tit_c.get(f"/periodes?year_id={year_id}")
@@ -724,8 +725,26 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
     html_tit = p_tit.data.decode("utf-8")
     assert f'id="editPeriodModal-{t1_id}"' in html_tit
     assert "Clôturer" in html_tit
-    assert "Ajouter une période" not in html_tit
+    assert "Ajouter une période" in html_tit
     tok_tit = extract_csrf_token(p_tit.data)
+
+    # La création est autorisée uniquement dans l'année où l'enseignant est affecté.
+    r_create_tit = tit_c.post(
+        "/periodes",
+        data={
+            "csrf_token": tok_tit,
+            "year_id": str(year_id),
+            "name": "Période créée par titulaire",
+            "short_code": "PCT",
+            "display_order": "3",
+            "annual_weight": "1",
+            "status": "BROUILLON",
+        },
+        follow_redirects=True,
+    )
+    assert r_create_tit.status_code == 200
+    with app.app_context():
+        assert EvaluationPeriod.query.filter_by(school_year_id=year_id, short_code="PCT").first() is not None
 
     r_tit = tit_c.post(
         f"/periodes/{t1_id}/modifier",
@@ -786,11 +805,18 @@ def test_period_modification_by_titulaire_directeur_and_super_admin(app, configu
     assert r_bad_dates.status_code == 200
     assert "postérieure" in r_bad_dates.data.decode("utf-8")
 
-    # Le titulaire ne peut pas créer une nouvelle période
+    # Le titulaire peut ajouter des périodes, mais uniquement pour son année affectée.
     assert (
         tit_c.post(
             "/periodes",
-            data={"csrf_token": tok_tit, "year_id": str(year_id), "name": "T4", "short_code": "T4"},
+            data={
+                "csrf_token": tok_tit,
+                "year_id": str(other_year_id),
+                "name": "Période hors affectation",
+                "short_code": "PHA",
+                "display_order": "1",
+                "annual_weight": "1",
+            },
         ).status_code
         == 403
     )

@@ -39,6 +39,7 @@ from yelen_notes.security import (
     any_permission_required,
     get_accessible_years_query,
     get_current_establishment_id,
+    has_any_permission,
     has_permission,
     is_strictly_scoped_teacher,
     permission_required,
@@ -93,6 +94,7 @@ def establishment():
 
         settings.country = (request.form.get("country") or "Burkina Faso").strip()[:100]
         settings.motto = (request.form.get("motto") or "").strip()[:200]
+        settings.establishment_motto = (request.form.get("establishment_motto") or "").strip()[:200]
         settings.ceb = (request.form.get("ceb") or "").strip()[:150]
         settings.school_name = (request.form.get("school_name") or "").strip()[:200]
         settings.school_code = (request.form.get("school_code") or "").strip()[:50] or None
@@ -350,7 +352,13 @@ def periods():
     if selected_year and not user_can_access_establishment(current_user, selected_year.establishment_id):
         abort(403)
     can_create_period = bool(
-        selected_year and not selected_year.is_closed and has_permission(current_user, "evaluations.create")
+        selected_year
+        and not selected_year.is_closed
+        and has_any_permission(current_user, "evaluations.create", "periods.create")
+        and (
+            not is_strictly_scoped_teacher(current_user)
+            or user_can_modify_year_periods(current_user, selected_year)
+        )
     )
     can_modify_periods = user_can_modify_year_periods(current_user, selected_year)
     can_open_periods = bool(
@@ -359,7 +367,7 @@ def periods():
     can_close_periods = user_can_close_year_periods(current_user, selected_year)
 
     if request.method == "POST":
-        if not has_permission(current_user, "evaluations.create") or selected_year is None:
+        if not can_create_period or selected_year is None:
             abort(403)
         if selected_year.is_closed:
             flash("Cette année scolaire est clôturée : impossible d'y ajouter une période.", "danger")

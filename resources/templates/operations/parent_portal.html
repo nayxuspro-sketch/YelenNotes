@@ -29,7 +29,7 @@
                     Classe : <strong>{{ ac.name }}</strong> ({{ ac.school_year.label }}) · Titulaire : {{ ac.titulaire_name }}
                 </span>
             </div>
-            {% if can_print_bulletin and card.periods %}
+            {% if can_print_bulletin and card.periods and not card.financially_blocked %}
             <div class="d-flex flex-wrap gap-1">
                 {% for p in card.periods %}
                 <a href="{{ url_for('operations.parent_child_bulletin_pdf', enrollment_id=enr.id, period_id=p.id) }}"
@@ -113,6 +113,31 @@
             {% endif %}
             {% endif %}
         </div>
+        {% if card.sms_parent_link %}
+        {% set sms_pref = card.sms_parent_link.sms_preference %}
+        <div class="card-footer bg-light">
+            <h2 class="h6 fw-semibold mb-1">Choix des messages SMS</h2>
+            <p class="small text-muted mb-2">Choisissez les alertes souhaitées. Aucun détail de note n'est envoyé; les messages restent en attente tant qu'aucun téléphone compatible n'est configuré par l'école.</p>
+            <form method="post" action="{{ url_for('operations.parent_sms_preferences', student_id=st.id) }}" class="row g-2 align-items-end">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small" for="sms-phone-{{ st.id }}">Téléphone au format international</label>
+                    <input class="form-control form-control-sm" id="sms-phone-{{ st.id }}" name="phone_number" type="tel" maxlength="24" placeholder="+22670123456" value="{{ sms_pref.phone_number if sms_pref and sms_pref.phone_number else '' }}" autocomplete="tel">
+                </div>
+                <div class="col-12 col-md-5">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="sms-results-{{ st.id }}" name="allow_results" value="1" {% if sms_pref and sms_pref.allow_results %}checked{% endif %}>
+                        <label class="form-check-label small" for="sms-results-{{ st.id }}">M'avertir lorsqu'un bulletin est disponible (sans notes)</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="sms-absence-{{ st.id }}" name="allow_absences" value="1" {% if sms_pref and sms_pref.allow_absences %}checked{% endif %}>
+                        <label class="form-check-label small" for="sms-absence-{{ st.id }}">M'avertir d'une absence (prénom et date seulement)</label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-3"><button class="btn btn-sm btn-outline-primary" type="submit">Enregistrer mes choix</button></div>
+            </form>
+        </div>
+        {% endif %}
     </div>
     {% endfor %}
 {% endif %}

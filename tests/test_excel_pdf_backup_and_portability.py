@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import date
 import io
 from pathlib import Path
+import tempfile
 import zipfile
+
+import pytest
 from openpyxl import Workbook
 
 from yelen_notes import create_app
@@ -22,7 +25,12 @@ from yelen_notes.models import (
     User,
 )
 from yelen_notes.paths import build_runtime_paths, is_network_unc_path
+from yelen_notes.services.bulletin_signature_service import (
+    export_bulletin_public_key,
+    verify_bulletin_pdf,
+)
 from yelen_notes.services.backup_service import (
+    BackupError,
     create_safe_backup,
     restore_from_backup_archive,
     run_sqlite_integrity_check,
@@ -129,6 +137,9 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         pdf_rank_a = generate_merit_ranking_pdf(settings, paths, ann_res, is_annual=True)
         pdf_bul_p = generate_periodic_bulletins_pdf(settings, paths, p_res)
         pdf_bul_a = generate_annual_bulletins_pdf(settings, paths, ann_res)
+        trusted_bulletin_key, _key_id = export_bulletin_public_key(paths)
+        assert verify_bulletin_pdf(pdf_bul_p, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
+        assert verify_bulletin_pdf(pdf_bul_a, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
 
         for doc_bytes in (pdf_releve, pdf_rank_p, pdf_rank_a, pdf_bul_p, pdf_bul_a):
             assert doc_bytes.startswith(b"%PDF-")
@@ -177,7 +188,7 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         assert cm2_next.director_name == "Mme NOUVELLE Directrice"
 
 
-def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path):
+def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path, monkeypatch):
     """§14, §19 tests n°10, 11, 12 CdC : WAL, sauvegarde à chaud, intégrité, restauration et mise à jour."""
     assert is_network_unc_path(r"\\SERVEUR-ECOLE\Partage\Yelen") is True
     assert is_network_unc_path(str(tmp_path)) is False
@@ -200,6 +211,9 @@ def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path
         )
         db.session.add(st)
         db.session.commit()
+        paths.logos_dir.mkdir(parents=True, exist_ok=True)
+        logo_path = paths.logos_dir / "logo_etablissement.png"
+        logo_path.write_bytes(b"test-logo-before-backup")
 
         archive_path = create_safe_backup(
             paths,
@@ -211,6 +225,33 @@ def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path
         assert archive_path.is_file()
         ver = verify_backup_archive(archive_path)
         assert ver.is_valid is True
+
+        # Un ZIP qui ajoute un chemin de sortie de l'arborescence est rejeté avant restauration.
+        traversal_archive = tmp_path / "backup_traversal.zip"
+        with zipfile.ZipFile(archive_path, "r") as source, zipfile.ZipFile(
+            traversal_archive, "w", compression=zipfile.ZIP_DEFLATED
+        ) as malicious:
+            for member in source.infolist():
+                malicious.writestr(member.filename, source.read(member.filename))
+            malicious.writestr("../restore_escape.txt", b"must not be extracted")
+        traversal_verification = verify_backup_archive(traversal_archive)
+        assert traversal_verification.is_valid is False
+        pre_restore_files = sorted(paths.backups_dir.glob("yelen_notes_backup_pre_restore_*.zip"))
+        monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+        escape_target = tmp_path / "restore_escape.txt"
+        with pytest.raises(BackupError, match="Restauration annulée"):
+            restore_from_backup_archive(traversal_archive, paths, app_version="1.0.0", restored_by="admin")
+        assert not escape_target.exists()
+        assert sorted(paths.backups_dir.glob("yelen_notes_backup_pre_restore_*.zip")) == pre_restore_files
+
+        windows_traversal_archive = tmp_path / "backup_windows_traversal.zip"
+        with zipfile.ZipFile(archive_path, "r") as source, zipfile.ZipFile(
+            windows_traversal_archive, "w", compression=zipfile.ZIP_DEFLATED
+        ) as malicious:
+            for member in source.infolist():
+                malicious.writestr(member.filename, source.read(member.filename))
+            malicious.writestr(r"logos/..\\restore_escape.txt", b"must not escape logos")
+        assert verify_backup_archive(windows_traversal_archive).is_valid is False
 
         # Altération de données après la sauvegarde
         db.session.add(
@@ -224,10 +265,12 @@ def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path
         )
         db.session.commit()
         assert Student.query.count() == 2
+        logo_path.write_bytes(b"test-logo-after-backup")
 
         # Restauration de la sauvegarde -> retour exact à 1 élève + intégrité OK
         restore_from_backup_archive(archive_path, paths, app_version="1.0.0", restored_by="admin")
         assert Student.query.count() == 1
+        assert logo_path.read_bytes() == b"test-logo-before-backup"
         assert Student.query.first().last_name == "TAPSOBA"
 
         ok, msg = run_sqlite_integrity_check(paths.db_path)

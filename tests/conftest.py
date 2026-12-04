@@ -63,6 +63,26 @@ def client(app):
 
 
 @pytest.fixture()
+def network_license(app, monkeypatch):
+    """Simule une installation correctement licenciée MULTIPOSTE pour les tests du module financier."""
+    from yelen_notes.services.license_service import LicenseEvaluation
+
+    evaluation = LicenseEvaluation(
+        is_deployment_edition=False,
+        allowed=True,
+        status_code="VALID",
+        status_label="Licence Multiposte Réseau",
+        reason="Licence réseau de test.",
+        current_machine_fingerprint="YNM-TEST",
+        hostname="test-host",
+        os_label="test",
+        license_payload={"license_type": "MULTIPOSTE"},
+    )
+    monkeypatch.setattr("yelen_notes.evaluate_runtime_license", lambda *args, **kwargs: evaluation)
+    return app
+
+
+@pytest.fixture()
 def configured_school(app):
     """Crée un environnement scolaire configuré pour tester les calculs, droits, exports et PDF."""
     with app.app_context():
