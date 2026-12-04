@@ -71,6 +71,8 @@ def test_debtor_register_groups_outstanding_balances_by_class_and_category(app, 
     html = response.get_data(as_text=True)
     assert "FICHE DES REDEVABLES" in html
     assert "CM2 A" in html
+    assert 'html[data-theme="dark"] .debtor-register .category-heading' in html
+    assert '.debtor-table thead th { background: #263445 !important; color: #fff !important;' in html
     assert "KABORE Awa" in html
     assert "Scolarité" in html
     assert "Cotisation APE" in html

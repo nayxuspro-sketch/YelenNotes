@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Cartes d’identité scolaires{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width:760px">
+  <div class="alert alert-warning shadow-sm">
+    <h1 class="h4">Fonctionnalité réservée au mode réseau</h1>
+    <p class="mb-0">La gestion des cartes d’identité scolaires nécessite une licence réseau <strong>MULTIPOSTE</strong>. Contactez votre administrateur pour activer cette fonctionnalité.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('dashboard.index') }}">Retour au tableau de bord</a>
+</div>
+{% endblock %}

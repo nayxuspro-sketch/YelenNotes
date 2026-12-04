@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Liste alphabétique — {{ selected_class.name if selected_class else 'Classe' }}{% endblock %}
+{% block content %}
+<div class="alphabetical-page container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print page-actions">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('students.students_list', class_id=selected_class.id if selected_class else None) }}">{{ icon('arrow-left', 15) }} Retour à la gestion des élèves</a>
+    <button class="btn btn-sm btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la liste</button>
+  </div>
+
+  {% if accessible_classes %}
+  <form method="get" class="card class-picker mb-3 no-print">
+    <div class="card-body d-flex flex-wrap align-items-end gap-2">
+      <div class="flex-grow-1" style="min-width:260px;max-width:560px">
+        <label for="class_id" class="form-label fw-semibold">Classe et année scolaire</label>
+        <select class="form-select" id="class_id" name="class_id" required>
+          {% for cls in accessible_classes %}<option value="{{ cls.id }}" {% if selected_class and selected_class.id == cls.id %}selected{% endif %}>{{ cls.school_year.label }} · {{ cls.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-outline-primary" type="submit">Afficher la liste</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if selected_class %}
+  <article class="roster-paper">
+    <header class="roster-masthead">
+      <div class="school-identity">
+        {% if establishment_settings and establishment_settings.logo_filename %}
+        <img class="school-logo" src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">
+        {% else %}<div class="logo-placeholder">YN</div>{% endif %}
+        <div class="school-copy">
+          <div class="school-country">{{ establishment_settings.country if establishment_settings else 'Établissement scolaire' }}</div>
+          <div class="school-name">{{ (establishment.name if establishment else None) or (establishment_settings.school_name if establishment_settings else None) or app_name }}</div>
+          <div class="school-contact">
+            {% if establishment and establishment.ceb %}<span>{{ establishment.ceb }}</span>{% elif establishment_settings and establishment_settings.ceb %}<span>{{ establishment_settings.ceb }}</span>{% endif %}
+            {% set phone = (establishment.phone if establishment and establishment.phone else (establishment_settings.phone if establishment_settings else '')) %}
+            {% if phone %}<span class="contact-separator">·</span><strong>Tél. {{ phone }}</strong>{% endif %}
+          </div>
+        </div>
+        <div class="year-stamp">ANNÉE SCOLAIRE<strong>{{ selected_class.school_year.label }}</strong></div>
+      </div>
+      <div class="title-band">
+        <div class="title-mark"></div>
+        <div><div class="eyebrow">DOCUMENT ADMINISTRATIF · {{ selected_class.level_label or 'ENSEIGNEMENT' }}</div><h1>Liste alphabétique des élèves</h1></div>
+        <div class="roster-count"><strong>{{ enrollments|length }}</strong><span>élève{{ 's' if enrollments|length != 1 else '' }}</span></div>
+      </div>
+      <div class="class-meta">
+        <div><span>CLASSE</span><strong>{{ selected_class.name }}{% if selected_class.level_label %} · {{ selected_class.level_label }}{% endif %}</strong></div>
+        <div><span>ENSEIGNANT TITULAIRE</span><strong>{{ selected_class.titulaire_name or '—' }}</strong></div>
+        <div><span>DATE DE RÉFÉRENCE DES ÂGES</span><strong>{{ selected_class.school_year.age_reference_date | date_fr }}</strong></div>
+      </div>
+    </header>
+
+    <section class="roster-section">
+      <div class="section-heading"><div><span class="section-kicker">01 · REGISTRE DE CLASSE</span><h2>Élèves par ordre alphabétique</h2></div><span class="active-note"><i></i> Inscriptions actives</span></div>
+      <div class="table-responsive roster-table-wrap">
+        <table class="table roster-table mb-0">
+          <thead><tr><th class="col-index">N°</th><th>Nom et prénoms</th><th class="col-gender">Genre</th><th class="col-birth">Date de naissance</th><th class="col-age">Âge</th><th class="col-code">Matricule</th></tr></thead>
+          <tbody>
+          {% for enrollment in enrollments %}
+            <tr><td class="index-cell">{{ '%02d'|format(loop.index) }}</td><td class="student-name">{{ enrollment.student.last_name }} <span>{{ enrollment.student.first_names }}</span></td><td class="gender-cell"><span class="gender-pill {{ 'girl' if enrollment.student.sex == 'F' else 'boy' }}">{{ 'F' if enrollment.student.sex == 'F' else 'M' }}</span></td><td>{{ enrollment.student.birth_date | date_fr }}</td><td><span class="age-value">{{ enrollment.student.age_at(selected_class.school_year.age_reference_date) }} <small>ans</small></span></td><td class="student-code">{{ enrollment.student.unique_code }}</td></tr>
+          {% else %}<tr><td colspan="6" class="empty-row">Aucun élève actif dans cette classe.</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="table-caption">Liste arrêtée à {{ enrollments|length }} inscription(s) active(s) · Tri : nom, prénoms.</div>
+    </section>
+
+    <section class="statistics-section">
+      <div class="section-heading"><div><span class="section-kicker">02 · SYNTHÈSE DES EFFECTIFS</span><h2>Répartition par genre</h2></div></div>
+      <div class="gender-summary">
+        <div class="gender-stat girls"><span class="stat-symbol">F</span><div><span class="stat-label">FILLES</span><strong>{{ gender_stats.F }}</strong></div><span class="stat-share">{{ ('%.1f'|format(gender_stats.F * 100 / enrollments|length)) if enrollments else '0.0' }} %</span></div>
+        <div class="gender-stat boys"><span class="stat-symbol">M</span><div><span class="stat-label">GARÇONS</span><strong>{{ gender_stats.M }}</strong></div><span class="stat-share">{{ ('%.1f'|format(gender_stats.M * 100 / enrollments|length)) if enrollments else '0.0' }} %</span></div>
+        <div class="gender-stat total"><span class="stat-symbol">Σ</span><div><span class="stat-label">EFFECTIF TOTAL</span><strong>{{ enrollments|length }}</strong></div><span class="stat-share">100 %</span></div>
+      </div>
+    </section>
+
+    <section class="statistics-section age-section">
+      <div class="section-heading"><div><span class="section-kicker">03 · DÉMOGRAPHIE DE LA CLASSE</span><h2>Répartition par âge et par genre</h2></div><span class="age-reference">Âge au {{ selected_class.school_year.age_reference_date | date_fr }}</span></div>
+      <div class="table-responsive">
+        <table class="table age-table mb-0">
+          <thead><tr><th>Âge</th><th class="text-end">Filles</th><th class="text-end">Garçons</th><th class="text-end">Effectif</th></tr></thead>
+          <tbody>{% for age, counts in age_stats %}<tr><td><strong>{{ age }} ans</strong></td><td class="text-end">{{ counts.F }}</td><td class="text-end">{{ counts.M }}</td><td class="text-end fw-bold">{{ counts.total }}</td></tr>{% else %}<tr><td colspan="4" class="empty-row">Aucun effectif à comptabiliser.</td></tr>{% endfor %}</tbody>
+          <tfoot><tr><th>Total général</th><th class="text-end">{{ gender_stats.F }}</th><th class="text-end">{{ gender_stats.M }}</th><th class="text-end">{{ enrollments|length }}</th></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <footer class="roster-footer"><span>{{ establishment_settings.school_name if establishment_settings and establishment_settings.school_name else app_name }}</span><span>Liste de classe · {{ selected_class.school_year.label }}</span></footer>
+  </article>
+  {% else %}<div class="alert alert-info">Aucune classe accessible pour l’année scolaire sélectionnée.</div>{% endif %}
+</div>
+
+<style>
+.alphabetical-page{--ink:#173047;--muted:#607487;--line:#d9e2e9;--navy:#133954;--teal:#15817b;--paper:#fff;color:var(--ink)}
+.roster-paper{max-width:1120px;margin:0 auto;background:var(--paper);border:1px solid #dce5eb;border-radius:15px;box-shadow:0 16px 45px rgba(21,53,74,.10);overflow:hidden}
+.roster-masthead{padding:28px 34px 20px;background:linear-gradient(135deg,#f7fbfd 0%,#fff 62%,#eef7f7 100%);border-bottom:1px solid var(--line)}
+.school-identity{display:flex;align-items:center;gap:16px;min-height:62px}.school-logo,.logo-placeholder{width:58px;height:58px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--line);padding:5px;flex:0 0 auto}.logo-placeholder{display:grid;place-items:center;color:#fff;background:var(--navy);font-weight:900;font-size:20px;letter-spacing:-1px}.school-copy{min-width:0;flex:1}.school-country{font-size:9px;letter-spacing:1.7px;text-transform:uppercase;color:var(--muted);font-weight:800}.school-name{font-size:17px;line-height:1.2;font-weight:850;color:var(--navy);margin:3px 0}.school-contact{font-size:10px;color:#50677a}.school-contact strong{color:#173047}.contact-separator{padding:0 5px;color:#95a5b1}.year-stamp{align-self:stretch;display:flex;flex-direction:column;justify-content:center;padding:8px 14px;border-left:2px solid #b8d6d6;color:var(--muted);font-size:8px;letter-spacing:1.2px;font-weight:800}.year-stamp strong{font-size:15px;color:var(--teal);letter-spacing:.2px;margin-top:4px}
+.title-band{display:flex;align-items:center;gap:14px;margin:24px 0 17px}.title-mark{width:5px;height:43px;border-radius:9px;background:linear-gradient(#20a39a,#174765)}.eyebrow,.section-kicker{font-size:8px;letter-spacing:1.45px;font-weight:850;color:var(--teal)}.title-band h1{margin:3px 0 0;color:var(--navy);font-size:24px;line-height:1.15;font-weight:900;letter-spacing:-.5px}.roster-count{margin-left:auto;display:flex;align-items:baseline;gap:6px;padding:8px 13px;border:1px solid #d2e7e5;border-radius:9px;background:#f2faf9;color:var(--teal)}.roster-count strong{font-size:23px;line-height:1}.roster-count span{font-size:9px;text-transform:uppercase;letter-spacing:.8px;font-weight:800}
+.class-meta{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}.class-meta>div{padding:10px 13px;border-right:1px solid var(--line)}.class-meta>div:last-child{border:0}.class-meta span{display:block;font-size:7px;letter-spacing:1px;color:#7a8d9c;font-weight:850;margin-bottom:4px}.class-meta strong{font-size:10px;color:#233e53}
+.roster-section,.statistics-section{padding:20px 34px 0}.section-heading{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:10px}.section-heading h2{font-size:15px;font-weight:850;color:var(--navy);margin:3px 0 0}.active-note,.age-reference{display:flex;align-items:center;gap:6px;font-size:9px;color:var(--muted);font-weight:650}.active-note i{width:7px;height:7px;border-radius:50%;background:#38a889;box-shadow:0 0 0 3px #e2f5ef}.roster-table-wrap{border:1px solid var(--line);border-radius:9px;overflow:hidden}.roster-table{font-size:10px;color:#263f52}.roster-table thead th{padding:9px 10px;background:#173d57;color:#fff;border:0;font-size:8px;letter-spacing:.55px;text-transform:uppercase;white-space:nowrap}.roster-table tbody td{padding:7px 10px;border-color:#e6edf1;vertical-align:middle}.roster-table tbody tr:nth-child(even){background:#f7fafb}.col-index{width:55px}.col-gender{width:75px;text-align:center}.col-birth{width:145px;text-align:center}.col-age{width:75px;text-align:center}.col-code{width:155px}.index-cell{color:#8193a0;font-variant-numeric:tabular-nums;font-weight:750}.student-name{font-weight:850;color:#193e57}.student-name span{font-weight:550;color:#344e61}.gender-cell{text-align:center}.gender-pill{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:9px;font-weight:900}.gender-pill.girl{background:#fbeaf0;color:#a74765}.gender-pill.boy{background:#e8f1fa;color:#386c9a}.age-value{font-weight:800;color:#27465c}.age-value small{font-size:8px;color:#84939d;font-weight:550}.student-code{font-family:ui-monospace,Consolas,monospace;font-size:9px;color:#607487}.empty-row{text-align:center;padding:18px!important;color:#7d8d98}.table-caption{padding:6px 2px 0;text-align:right;color:#81919c;font-size:8px}
+.gender-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.gender-stat{display:flex;align-items:center;gap:11px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#fff}.gender-stat.girls{background:linear-gradient(115deg,#fff7f9,#fff);border-color:#f0dce3}.gender-stat.boys{background:linear-gradient(115deg,#f4f9ff,#fff);border-color:#dce8f4}.gender-stat.total{background:linear-gradient(115deg,#f1f8f8,#fff);border-color:#d7e9e7}.stat-symbol{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#eaf1f4;color:var(--navy);font-size:13px;font-weight:900}.girls .stat-symbol{background:#f8e6ec;color:#a74765}.boys .stat-symbol{background:#e4eef8;color:#386c9a}.total .stat-symbol{background:#e0f0ee;color:#187d77}.gender-stat>div{display:flex;flex-direction:column}.stat-label{font-size:7px;letter-spacing:1px;color:#718391;font-weight:850}.gender-stat strong{font-size:19px;line-height:1.15;color:var(--navy)}.stat-share{margin-left:auto;font-size:10px;color:#607487;font-weight:800}.age-section{padding-bottom:20px}.age-table{border:1px solid var(--line);font-size:10px;color:#294357}.age-table thead th{padding:8px 11px;background:#edf3f6;color:#456174;border-bottom:1px solid #d3dfe6;font-size:8px;letter-spacing:.6px;text-transform:uppercase}.age-table tbody td,.age-table tfoot th{padding:7px 11px;border-color:#e3eaee}.age-table tbody tr:nth-child(even){background:#f8fafb}.age-table tfoot th{background:#eaf1f4;color:#1d4057}.roster-footer{display:flex;justify-content:space-between;padding:10px 34px;border-top:1px solid var(--line);background:#f8fafb;color:#778995;font-size:8px;font-weight:650}
+@media(max-width:700px){.roster-masthead{padding:20px 16px 16px}.school-identity{gap:10px}.school-logo,.logo-placeholder{width:46px;height:46px}.school-name{font-size:14px}.year-stamp{padding:5px 8px}.year-stamp strong{font-size:12px}.title-band h1{font-size:19px}.roster-section,.statistics-section{padding-left:15px;padding-right:15px}.class-meta{grid-template-columns:1fr}.class-meta>div{border-right:0;border-bottom:1px solid var(--line)}.gender-summary{grid-template-columns:1fr}.roster-table{min-width:690px}.roster-footer{padding-left:15px;padding-right:15px}}
+@page{size:A4 portrait;margin:11mm}
+@media print{html,body{background:#fff!important;color:#173047!important;font-family:Arial,Helvetica,sans-serif!important;font-size:9pt!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.yn-sidebar,.yn-topbar,.no-print,nav,aside,.page-actions{display:none!important}.yn-app-shell,main,.container,.container-fluid,.alphabetical-page{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}.roster-paper{max-width:none;border:0;border-radius:0;box-shadow:none;overflow:visible}.roster-masthead{padding:0 0 5mm;background:#fff!important;border-bottom:1.2pt solid #173d57}.school-logo,.logo-placeholder{width:15mm;height:15mm;border-radius:0}.school-name{font-size:12pt}.school-country{font-size:7pt}.school-contact{font-size:7.5pt}.year-stamp{padding:2mm 3mm}.year-stamp strong{font-size:11pt}.title-band{margin:5mm 0 3mm;gap:3mm}.title-mark{height:10mm;width:1.3mm}.eyebrow,.section-kicker{font-size:6.5pt}.title-band h1{font-size:17pt}.roster-count{padding:1.5mm 3mm;border-radius:2mm}.roster-count strong{font-size:16pt}.class-meta{border-radius:0}.class-meta>div{padding:2mm 3mm}.class-meta span{font-size:5.8pt}.class-meta strong{font-size:8pt}.roster-section,.statistics-section{padding:4mm 0 0}.section-heading{margin-bottom:2mm}.section-heading h2{font-size:10pt}.active-note,.age-reference{font-size:7pt}.roster-table-wrap{overflow:visible!important;border-radius:0}.roster-table{font-size:8pt}.roster-table thead{display:table-header-group}.roster-table thead th{padding:1.6mm 2mm;background:#173d57!important;color:#fff!important;font-size:6.7pt}.roster-table tbody tr{break-inside:avoid;page-break-inside:avoid}.roster-table tbody td{padding:1.3mm 2mm}.gender-pill{width:5mm;height:5mm;font-size:6.5pt}.student-code{font-size:7pt}.table-caption{font-size:6.5pt}.gender-summary{gap:2mm}.gender-stat{padding:2mm 3mm;border-radius:2mm;break-inside:avoid}.stat-symbol{width:7mm;height:7mm;border-radius:2mm}.stat-label{font-size:5.8pt}.gender-stat strong{font-size:13pt}.stat-share{font-size:7.5pt}.age-table{font-size:8pt}.age-table thead th{padding:1.6mm 2.5mm;font-size:6.5pt}.age-table tbody td,.age-table tfoot th{padding:1.4mm 2.5mm}.statistics-section{break-inside:avoid-page}.roster-footer{margin-top:4mm;padding:2mm 0;background:#fff!important;font-size:6.5pt;border-top:1px solid #c8d4db}}
+</style>
+{% endblock %}

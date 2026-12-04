@@ -52,6 +52,7 @@ class RBACSecurityError(ValueError):
 MODULES_ORDER: list[tuple[str, str]] = [
     ("dashboard", "Tableau de bord"),
     ("students", "Élèves"),
+    ("student_cards", "Cartes scolaires"),
     ("enrollments", "Inscriptions"),
     ("classes", "Classes"),
     ("teachers", "Enseignants"),
@@ -80,6 +81,9 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("students.update", "students", "Identités & infos élèves", PERM_UPDATE, "Modifier l'identité et les informations scolaires des élèves"),
     ("students.delete", "students", "Statut élève", PERM_DELETE, "Désactiver ou réactiver un élève dans une classe"),
     ("students.export", "students", "Listes élèves", PERM_EXPORT, "Exporter la liste des élèves au format Excel"),
+    ("student_cards.view", "student_cards", "Cartes scolaires", PERM_VIEW, "Consulter les photos et préparer les cartes scolaires"),
+    ("student_cards.update", "student_cards", "Photos élèves", PERM_UPDATE, "Importer, remplacer ou supprimer les photos des élèves"),
+    ("student_cards.print", "student_cards", "Cartes scolaires", PERM_PRINT, "Générer et imprimer les cartes scolaires PDF"),
     # Inscriptions
     ("enrollments.view", "enrollments", "Inscriptions", PERM_VIEW, "Consulter les inscriptions scolaires"),
     ("enrollments.create", "enrollments", "Inscriptions", PERM_CREATE, "Inscrire des élèves individuellement ou par import Excel"),
@@ -191,6 +195,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "dashboard.view",
             "students.view", "students.create", "students.update", "students.delete", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update", "enrollments.validate",
             "classes.view", "classes.create", "classes.update", "classes.delete",
             "teachers.view", "teachers.manage",
@@ -211,6 +216,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "dashboard.view",
             "students.view", "students.create", "students.update", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update",
             "classes.view",
             "evaluations.view",
@@ -223,10 +229,11 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         ROLE_ENSEIGNANT,
         "Enseignant",
         False,
-        "Accès aux classes affectées, création de classes et de périodes d'évaluation, gestion des périodes de ses classes, saisie des notes en période ouverte et consultation des résultats.",
+        "Accès aux classes affectées, gestion des dossiers et statuts des élèves de ses classes, création de classes et de périodes d'évaluation, gestion des périodes de ses classes, saisie des notes en période ouverte et consultation des résultats.",
         [
             "dashboard.view",
-            "students.view", "students.update", "students.export",
+            "students.view", "students.create", "students.update", "students.delete", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.update",
             "classes.view", "classes.create",
             "subjects.view", "subjects.create", "subjects.update",

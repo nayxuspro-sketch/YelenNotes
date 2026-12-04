@@ -14,6 +14,7 @@ from yelen_notes.blueprints.rbac_admin import rbac_bp
 from yelen_notes.blueprints.reports import reports_bp
 from yelen_notes.blueprints.settings import settings_bp
 from yelen_notes.blueprints.students import students_bp
+from yelen_notes.blueprints.student_cards import student_cards_bp
 
 
 def register_all_blueprints(app: Flask) -> None:
@@ -22,6 +23,7 @@ def register_all_blueprints(app: Flask) -> None:
     app.register_blueprint(settings_bp)
     app.register_blueprint(academics_bp)
     app.register_blueprint(students_bp)
+    app.register_blueprint(student_cards_bp)
     app.register_blueprint(grades_bp)
     app.register_blueprint(reports_bp)
     app.register_blueprint(admin_bp)

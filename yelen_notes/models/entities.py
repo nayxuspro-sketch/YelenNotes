@@ -1015,6 +1015,8 @@ class Student(db.Model):
     birth_place = db.Column(String(120), nullable=True)
     father_name = db.Column(String(150), nullable=True)
     mother_name = db.Column(String(150), nullable=True)
+    emergency_contact_name = db.Column(String(150), nullable=True)
+    emergency_contact_phone = db.Column(String(40), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 

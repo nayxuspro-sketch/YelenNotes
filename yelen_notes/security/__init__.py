@@ -388,7 +388,7 @@ def user_can_create_class_students(user: User, academic_class: AcademicClass | N
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
-        return bool(assignment and assignment.can_edit_grades)
+        return assignment is not None
     return True
 
 
@@ -410,7 +410,7 @@ def user_can_edit_class_students(user: User, academic_class: AcademicClass | Non
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
-        return bool(assignment and assignment.can_edit_grades)
+        return assignment is not None
     return True
 
 

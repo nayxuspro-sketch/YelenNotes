@@ -78,6 +78,8 @@ def create_and_enroll_student(
     birth_place: str | None = None,
     father_name: str | None = None,
     mother_name: str | None = None,
+    emergency_contact_name: str | None = None,
+    emergency_contact_phone: str | None = None,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -93,6 +95,8 @@ def create_and_enroll_student(
     clean_birth_place = (birth_place or "").strip()[:120] or None
     clean_father_name = (father_name or "").strip()[:150] or None
     clean_mother_name = (mother_name or "").strip()[:150] or None
+    clean_emergency_contact_name = " ".join((emergency_contact_name or "").split())[:150] or None
+    clean_emergency_contact_phone = (emergency_contact_phone or "").strip()[:40] or None
 
     if not clean_last or not clean_first:
         raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
@@ -136,6 +140,8 @@ def create_and_enroll_student(
             birth_place=clean_birth_place,
             father_name=clean_father_name,
             mother_name=clean_mother_name,
+            emergency_contact_name=clean_emergency_contact_name,
+            emergency_contact_phone=clean_emergency_contact_phone,
         )
         db.session.add(student)
         db.session.flush()
@@ -160,6 +166,10 @@ def create_and_enroll_student(
             student.father_name = clean_father_name
         if clean_mother_name:
             student.mother_name = clean_mother_name
+        if clean_emergency_contact_name:
+            student.emergency_contact_name = clean_emergency_contact_name
+        if clean_emergency_contact_phone:
+            student.emergency_contact_phone = clean_emergency_contact_phone
 
     assigned_roll = roll_number if (roll_number and roll_number > 0) else next_roll_number(academic_class.id)
     enrollment = ClassEnrollment(
@@ -187,6 +197,8 @@ def update_student_and_enrollment(
     birth_place: str | None | object = _UNSET,
     father_name: str | None | object = _UNSET,
     mother_name: str | None | object = _UNSET,
+    emergency_contact_name: str | None | object = _UNSET,
+    emergency_contact_phone: str | None | object = _UNSET,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -255,6 +267,14 @@ def update_student_and_enrollment(
     new_mother_name = (
         student.mother_name if mother_name is _UNSET else (str(mother_name or "").strip()[:150] or None)
     )
+    new_emergency_contact_name = (
+        student.emergency_contact_name if emergency_contact_name is _UNSET
+        else (" ".join(str(emergency_contact_name or "").split())[:150] or None)
+    )
+    new_emergency_contact_phone = (
+        student.emergency_contact_phone if emergency_contact_phone is _UNSET
+        else (str(emergency_contact_phone or "").strip()[:40] or None)
+    )
 
     changes: dict[str, dict[str, str]] = {}
 
@@ -272,6 +292,8 @@ def update_student_and_enrollment(
     _track("birth_place", student.birth_place, new_birth_place)
     _track("father_name", student.father_name, new_father_name)
     _track("mother_name", student.mother_name, new_mother_name)
+    _track("emergency_contact_name", student.emergency_contact_name, new_emergency_contact_name)
+    _track("emergency_contact_phone", student.emergency_contact_phone, new_emergency_contact_phone)
     _track("roll_number", enrollment.roll_number, new_roll)
     _track("schooling_status", enrollment.schooling_status, new_schooling)
     _track("repeated_class_detail", enrollment.repeated_class_detail, new_repeated)
@@ -286,6 +308,8 @@ def update_student_and_enrollment(
         student.birth_place = new_birth_place
         student.father_name = new_father_name
         student.mother_name = new_mother_name
+        student.emergency_contact_name = new_emergency_contact_name
+        student.emergency_contact_phone = new_emergency_contact_phone
         student.updated_at = utcnow_naive()
 
         enrollment.roll_number = new_roll

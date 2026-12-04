@@ -23,6 +23,11 @@
             {{ icon('layers', 15) }} Passage d'année / Redoublement
         </a>
         {% endif %}
+        {% if selected_class %}
+        <a href="{{ url_for('students.alphabetical_class_list', class_id=selected_class.id) }}" class="btn btn-sm btn-outline-primary">
+            {{ icon('list', 15) }} Liste alphabétique & statistiques
+        </a>
+        {% endif %}
         {% if selected_class and can_perm('students.export') %}
         <a href="{{ url_for('students.export_excel', class_id=selected_class.id) }}" class="btn btn-sm btn-outline-secondary">
             {{ icon('download', 15) }} Exporter Excel (.xlsx)
@@ -125,7 +130,7 @@
             <span>Inscrire un nouvel élève dans {{ selected_class.name }}</span>
         </div>
         <div class="card-body">
-            <form method="post" action="{{ url_for('students.students_list') }}" class="row g-3">
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('students.students_list') }}" class="row g-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="class_id" value="{{ selected_class.id }}">
                 <div class="col-md-3">
@@ -164,6 +169,14 @@
                     <label class="form-label">Nom de la mère</label>
                     <input type="text" name="mother_name" class="form-control form-control-sm" maxlength="150">
                 </div>
+                <div class="col-md-6">
+                    <label class="form-label">Personne à contacter en cas de besoin <span class="text-danger">*</span></label>
+                    <input type="text" name="emergency_contact_name" class="form-control form-control-sm" maxlength="150" required autocomplete="off">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Numéro de téléphone de cette personne <span class="text-danger">*</span></label>
+                    <input type="tel" name="emergency_contact_phone" class="form-control form-control-sm" maxlength="40" required autocomplete="tel">
+                </div>
                 {% endif %}
                 <div class="col-12">
                     <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
@@ -192,6 +205,9 @@
                     <label class="form-label">Observations</label>
                     <input type="text" name="observations" class="form-control form-control-sm">
                 </div>
+                {% if has_network_license and can_perm('student_cards.update') %}
+                <div class="col-md-6"><label class="form-label">Photo d’identité (optionnelle)</label><input type="file" name="photo" class="form-control form-control-sm" accept="image/jpeg,image/png"><div class="form-text">JPG/JPEG/PNG, 8 Mo maximum ; recadrage et optimisation automatiques.</div></div>
+                {% endif %}
                 <div class="col-md-2 d-flex align-items-end">
                     <button type="submit" class="btn btn-sm btn-primary w-100">{{ icon('check', 14) }} Enregistrer</button>
                 </div>

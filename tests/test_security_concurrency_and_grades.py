@@ -360,7 +360,8 @@ def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client
         assert db.session.get(ClassEnrollment, enr_cm2_2_id).roll_number == 1
         assert db.session.get(ClassEnrollment, enr_cm2_1_id).roll_number == 2
 
-    # 3. Isolation stricte : le titulaire de CM2 NE PEUT PAS modifier un élève de CE1 ni désactiver un élève
+    # 3. Isolation stricte : le titulaire de CM2 ne peut pas modifier un élève de CE1,
+    # mais il peut désactiver un élève de sa classe affectée.
     assert client.get(f"/eleves/{enr_ce1_id}").status_code == 403
     assert client.post(
         f"/eleves/{enr_ce1_id}",
@@ -373,7 +374,9 @@ def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client
         },
     ).status_code == 403
     assert client.get(f"/eleves/modifier-liste/{ce1_id}").status_code == 403
-    assert client.post(f"/eleves/{enr_cm2_1_id}/statut", data={"csrf_token": tok_bulk, "is_active": "0"}).status_code == 403
+    assert client.post(f"/eleves/{enr_cm2_1_id}/statut", data={"csrf_token": tok_bulk, "is_active": "0"}).status_code == 302
+    with app.app_context():
+        assert db.session.get(ClassEnrollment, enr_cm2_1_id).is_active is False
 
     # 4. Profil CONSULTATION : lecture seule, aucune modification possible (403)
     client.post("/deconnexion", data={"csrf_token": tok_bulk})

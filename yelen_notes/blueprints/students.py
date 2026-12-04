@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import io
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -17,6 +17,8 @@ from yelen_notes.models import (
     ROLE_DIRECTEUR,
     AcademicClass,
     ClassEnrollment,
+    Establishment,
+    EstablishmentSettings,
     SchoolYear,
     Student,
     StudentStatus,
@@ -40,6 +42,7 @@ from yelen_notes.services.excel_service import (
     import_students_from_excel,
 )
 from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
+from yelen_notes.services.student_card_service import PhotoValidationError, photo_path, store_student_photo
 from yelen_notes.services.student_status_service import (
     StudentStatusError,
     ensure_default_student_statuses,
@@ -126,6 +129,16 @@ def students_list():
             if network_personal_data_enabled
             else {}
         )
+        if network_personal_data_enabled:
+            emergency_contact_name = (request.form.get("emergency_contact_name") or "").strip()
+            emergency_contact_phone = (request.form.get("emergency_contact_phone") or "").strip()
+            if not emergency_contact_name or not emergency_contact_phone:
+                flash("La personne à contacter en cas de besoin et son numéro de téléphone sont obligatoires.", "danger")
+                return redirect(url_for("students.students_list", class_id=selected_class.id))
+            network_details.update({
+                "emergency_contact_name": emergency_contact_name,
+                "emergency_contact_phone": emergency_contact_phone,
+            })
         try:
             status_rows = validate_student_status_ids(
                 request.form.getlist("student_status_ids"),
@@ -147,6 +160,12 @@ def students_list():
                 commit=False,
             )
             db.session.flush()
+            uploaded_photo = request.files.get("photo")
+            if uploaded_photo and uploaded_photo.filename and _has_multiposte_license() and has_permission(current_user, "student_cards.update"):
+                try:
+                    store_student_photo(current_app.config["RUNTIME_PATHS"], enr.student_id, uploaded_photo)
+                except PhotoValidationError as exc:
+                    flash(str(exc), "warning")
             replace_enrollment_student_statuses(enr.id, status_rows)
             record_audit_log(
                 "STUDENT_CREATE",
@@ -295,6 +314,62 @@ def student_statuses_manage():
     )
 
 
+@students_bp.route("/eleves/liste-alphabetique")
+@permission_required("students.view", module="students")
+def alphabetical_class_list():
+    """Liste alphabétique imprimable et statistiques d'effectifs par genre et âge."""
+    class_id = request.args.get("class_id", type=int)
+    selected_year = get_selected_school_year()
+    accessible_classes = (
+        get_accessible_classes_query(current_user, selected_year.id).all()
+        if selected_year else []
+    )
+    selected_class = next((cls for cls in accessible_classes if cls.id == class_id), None)
+    if selected_class is None:
+        if class_id:
+            abort(403)
+        selected_class = accessible_classes[0] if accessible_classes else None
+
+    enrollments = []
+    gender_stats = {"F": 0, "M": 0}
+    age_stats = {}
+    if selected_class:
+        enrollments = (
+            ClassEnrollment.query.join(Student)
+            .filter(ClassEnrollment.class_id == selected_class.id, ClassEnrollment.is_active.is_(True))
+            .order_by(Student.last_name, Student.first_names, ClassEnrollment.roll_number)
+            .all()
+        )
+        for enrollment in enrollments:
+            student = enrollment.student
+            gender = student.sex if student.sex in ("F", "M") else "—"
+            if gender in gender_stats:
+                gender_stats[gender] += 1
+            age = student.age_at(selected_class.school_year.age_reference_date)
+            if age not in age_stats:
+                age_stats[age] = {"F": 0, "M": 0, "total": 0}
+            if gender in ("F", "M"):
+                age_stats[age][gender] += 1
+            age_stats[age]["total"] += 1
+
+    establishment = None
+    establishment_settings = EstablishmentSettings.get_singleton()
+    if selected_class:
+        establishment_id = selected_class.establishment_id or selected_class.school_year.establishment_id
+        establishment = db.session.get(Establishment, establishment_id) if establishment_id else None
+
+    return render_template(
+        "students/alphabetical_class_list.html",
+        accessible_classes=accessible_classes,
+        selected_class=selected_class,
+        enrollments=enrollments,
+        gender_stats=gender_stats,
+        age_stats=sorted(age_stats.items()),
+        establishment=establishment,
+        establishment_settings=establishment_settings,
+    )
+
+
 @students_bp.route("/eleves/<int:enrollment_id>", methods=["GET", "POST"])
 @permission_required("students.view", module="students")
 def student_detail(enrollment_id: int):
@@ -360,6 +435,18 @@ def student_detail(enrollment_id: int):
             flash("Veuillez saisir une date de naissance valide.", "danger")
             return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
 
+        network_contact_details = {}
+        if network_personal_data_enabled:
+            emergency_contact_name = (request.form.get("emergency_contact_name") or "").strip()
+            emergency_contact_phone = (request.form.get("emergency_contact_phone") or "").strip()
+            if not emergency_contact_name or not emergency_contact_phone:
+                flash("La personne à contacter en cas de besoin et son numéro de téléphone sont obligatoires.", "danger")
+                return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
+            network_contact_details = {
+                "emergency_contact_name": emergency_contact_name,
+                "emergency_contact_phone": emergency_contact_phone,
+            }
+
         current_status_ids = {status.id for status in enrollment.student_statuses}
         try:
             selected_statuses = validate_student_status_ids(
@@ -382,6 +469,7 @@ def student_detail(enrollment_id: int):
                         "birth_place": request.form.get("birth_place"),
                         "father_name": request.form.get("father_name"),
                         "mother_name": request.form.get("mother_name"),
+                        **network_contact_details,
                     }
                     if network_personal_data_enabled
                     else {}
@@ -427,6 +515,7 @@ def student_detail(enrollment_id: int):
         next_enrollment_id=next_enrollment_id,
         student_statuses=student_statuses,
         network_personal_data_enabled=network_personal_data_enabled,
+        student_photo_file=photo_path(current_app.config["RUNTIME_PATHS"], student.id),
     )
 
 
@@ -518,7 +607,12 @@ def students_bulk_edit(class_id: int):
 @permission_required("students.delete", module="students")
 def toggle_student_status(enrollment_id: int):
     enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
-    if not user_can_access_establishment(current_user, enrollment.academic_class.establishment_id):
+    if not user_can_edit_class_students(current_user, enrollment.academic_class):
+        record_audit_log(
+            "ACCESS_DENIED",
+            f"Changement de statut refusé pour l'élève {enrollment_id} dans {enrollment.academic_class.name} par {current_user.username}",
+            commit=True,
+        )
         abort(403)
     if enrollment.academic_class.school_year.is_closed:
         flash("Impossible de modifier le statut d'un élève sur une année clôturée.", "danger")

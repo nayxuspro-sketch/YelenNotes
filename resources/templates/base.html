@@ -108,8 +108,8 @@
                 {% endif %}
 
                 <!-- 3. Gestion des élèves -->
-                {% if has_any_perm('students.view', 'enrollments.view', 'absences.view') %}
-                {% set grp_students_open = ep.startswith('students.') or ep == 'operations.absences_manage' %}
+                {% if has_any_perm('students.view', 'enrollments.view', 'absences.view', 'student_cards.view') %}
+                {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
                 <div class="yn-nav-category">Scolarité & Élèves</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}is-open has-active{% else %}is-open{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Gestion des élèves">
@@ -120,6 +120,12 @@
                     <div class="yn-nav-submenu">
                         {% if has_any_perm('students.view', 'enrollments.view') %}
                         <a href="{{ url_for('students.students_list') }}" class="yn-nav-sublink {% if ep in ('students.students_list', 'students.student_detail', 'students.students_bulk_edit') %}active{% endif %}">Élèves & Inscriptions</a>
+                        {% endif %}
+                        {% if can_perm('students.view') %}
+                        <a href="{{ url_for('students.alphabetical_class_list') }}" class="yn-nav-sublink {% if ep == 'students.alphabetical_class_list' %}active{% endif %}">Liste alphabétique par classe</a>
+                        {% endif %}
+                        {% if has_network_license and can_perm('student_cards.view') %}
+                        <a href="{{ url_for('student_cards.index') }}" class="yn-nav-sublink {% if ep.startswith('student_cards.') %}active{% endif %}">Cartes d’identité scolaires</a>
                         {% endif %}
                         {% if can_perm('enrollments.validate') %}
                         <a href="{{ url_for('students.year_transition') }}" class="yn-nav-sublink {% if ep == 'students.year_transition' %}active{% endif %}">Passage d'année</a>

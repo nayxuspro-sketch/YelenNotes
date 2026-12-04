@@ -28,6 +28,15 @@
     </div>
 </div>
 
+{% if has_network_license and can_perm('student_cards.view') %}
+<div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
+  {% if student_photo_file.is_file() %}<img src="{{ url_for('student_cards.photo_view', student_id=student.id) }}" alt="Photo de {{ student.full_name }}" class="rounded border" style="width:88px;height:110px;object-fit:cover">{% endif %}
+  <div class="flex-grow-1"><h2 class="h6">Photo d’identité</h2><p class="small text-muted mb-2">Image JPG/JPEG/PNG · 8 Mo maximum. Optimisée et conservée avec le dossier permanent de l’élève.</p>
+  {% if can_perm('student_cards.update') and can_edit %}<form method="post" enctype="multipart/form-data" action="{{ url_for('student_cards.upload_photo', student_id=student.id) }}" class="d-flex flex-wrap gap-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="file" class="form-control form-control-sm" name="photo" accept="image/jpeg,image/png" required style="max-width:330px"><button class="btn btn-sm btn-primary">{{ 'Remplacer la photo' if student_photo_file.is_file() else 'Importer la photo' }}</button></form>{% endif %}</div>
+  {% if student_photo_file.is_file() and can_perm('student_cards.update') and can_edit %}<form method="post" action="{{ url_for('student_cards.delete_photo', student_id=student.id) }}" onsubmit="return confirm('Supprimer cette photo ?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Supprimer</button></form>{% endif %}
+</div></div>
+{% endif %}
+
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card">
@@ -106,6 +115,16 @@
                             <label class="form-label">Nom de la mère</label>
                             <input type="text" name="mother_name" class="form-control" maxlength="150"
                                    value="{{ student.mother_name or '' }}" {% if not can_edit %}disabled{% endif %}>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Personne à contacter en cas de besoin <span class="text-danger">*</span></label>
+                            <input type="text" name="emergency_contact_name" class="form-control" maxlength="150"
+                                   value="{{ student.emergency_contact_name or '' }}" {% if not can_edit %}disabled{% endif %} required autocomplete="off">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Numéro de téléphone de cette personne <span class="text-danger">*</span></label>
+                            <input type="tel" name="emergency_contact_phone" class="form-control" maxlength="40"
+                                   value="{{ student.emergency_contact_phone or '' }}" {% if not can_edit %}disabled{% endif %} required autocomplete="tel">
                         </div>
                     </div>
                     {% endif %}
