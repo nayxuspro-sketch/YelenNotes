@@ -176,6 +176,54 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "YELEN SCHOOL" not in receipt_html
 
 
+def test_receipt_hero_shows_only_the_current_receipt_amount(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        enrollment = _enrollment(configured_school)
+        category = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        db.session.add(category)
+        db.session.flush()
+        schedule = FeeSchedule(
+            establishment_id=1,
+            school_year_id=enrollment.academic_class.school_year_id,
+            category_id=category.id,
+            name="Tranche",
+            academic_level=None,
+            amount_due=Decimal("10000.00"),
+        )
+        db.session.add(schedule)
+        db.session.commit()
+        first_payment = record_student_payment(
+            enrollment=enrollment,
+            schedule=schedule,
+            amount=Decimal("2500.00"),
+            payment_date=date(2026, 11, 25),
+            due_date=date(2026, 12, 25),
+        )
+        db.session.commit()
+        first_payment_id = first_payment.id
+        second_payment = record_student_payment(
+            enrollment=enrollment,
+            schedule=schedule,
+            amount=Decimal("1500.00"),
+            payment_date=date(2026, 12, 1),
+            due_date=date(2026, 12, 25),
+        )
+        db.session.commit()
+        second_payment_id = second_payment.id
+
+    for payment_id, expected_amount in ((first_payment_id, "2500,00"), (second_payment_id, "1500,00")):
+        response = client.get(f"/comptabilite/recu/{payment_id}")
+        assert response.status_code == 200
+        html = response.get_data(as_text=True)
+        hero_start = html.index('<section class="receipt-paid-hero"')
+        hero_end = html.index("</section>", hero_start)
+        assert f"<strong>{expected_amount} <small>FCFA</small></strong>" in html[hero_start:hero_end]
+
+
 def test_finance_module_is_hidden_and_denied_without_network_license(app, client, configured_school):
     assert _login_admin(client).status_code == 200
     dashboard = client.get("/").get_data(as_text=True)
