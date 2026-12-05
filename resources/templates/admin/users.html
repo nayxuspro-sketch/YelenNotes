@@ -24,7 +24,7 @@
                 <span>Nouveau compte utilisateur</span>
             </div>
             <div class="card-body">
-                <form method="post" action="{{ url_for('admin.users_manage') }}">
+                <form method="post" action="{{ url_for('admin.users_manage') }}" id="createUserForm">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="mb-3">
                         <label class="form-label">Identifiant de connexion <span class="text-danger">*</span></label>
@@ -50,7 +50,7 @@
                             {% for r in available_roles %}
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="role_ids[]" value="{{ r.id }}" id="new_role_{{ r.id }}"
-                                       {% if r.code == 'ENSEIGNANT' %}checked{% endif %}>
+                                       data-new-role-code="{{ r.code }}" {% if r.code == 'ENSEIGNANT' %}checked{% endif %}>
                                 <label class="form-check-label small" for="new_role_{{ r.id }}">
                                     <strong>{{ r.name }}</strong> <code>{{ r.code }}</code>
                                 </label>
@@ -74,10 +74,21 @@
                         <div class="border rounded p-2" style="max-height: 130px; overflow-y: auto;">
                             {% for cls in all_classes %}
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}">
+                                <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}" data-new-class-id="{{ cls.id }}">
                                 <label class="form-check-label small" for="new_cls_{{ cls.id }}">
                                     {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong>{% if cls.cycle_name %}<span class="badge text-bg-light border ms-1">{{ cls.cycle_name }}</span>{% endif %} ({{ cls.titulaire_name }})
                                 </label>
+                                {% if class_subjects.get(cls.id) %}
+                                <div class="new-teacher-subjects ms-4 mt-1 mb-2" data-subject-class-id="{{ cls.id }}" hidden>
+                                    <div class="small text-muted mb-1">Matières enseignées dans cette classe :</div>
+                                    {% for subject in class_subjects.get(cls.id, []) %}
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" name="subject_ids[]" value="{{ subject.id }}" id="new_subj_{{ subject.id }}">
+                                        <label class="form-check-label small" for="new_subj_{{ subject.id }}">{{ subject.name }}</label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                             </div>
                             {% endfor %}
                         </div>
@@ -350,4 +361,25 @@
         </div>
     </div>
 </div>
+<script>
+(() => {
+    const form = document.getElementById('createUserForm');
+    if (!form) return;
+    const roleInputs = [...form.querySelectorAll('[data-new-role-code]')];
+    const classInputs = [...form.querySelectorAll('[data-new-class-id]')];
+    const syncSubjectPickers = () => {
+        const isTeacher = roleInputs.some(input => input.checked && input.dataset.newRoleCode === 'ENSEIGNANT');
+        classInputs.forEach(classInput => {
+            const picker = form.querySelector(`[data-subject-class-id="${classInput.dataset.newClassId}"]`);
+            if (!picker) return;
+            picker.hidden = !(isTeacher && classInput.checked);
+            if (!isTeacher || !classInput.checked) {
+                picker.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = false; });
+            }
+        });
+    };
+    [...roleInputs, ...classInputs].forEach(input => input.addEventListener('change', syncSubjectPickers));
+    syncSubjectPickers();
+})();
+</script>
 {% endblock %}

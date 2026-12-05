@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+import re
 import socket
 import sys
 import tempfile
+import unicodedata
 
 from flask import (
     Blueprint,
@@ -36,6 +38,7 @@ from yelen_notes.models import (
     Role,
     SchoolYear,
     Student,
+    Subject,
     TeacherClassAssignment,
     User,
     UserRole,
@@ -103,6 +106,12 @@ def detect_lan_ip_addresses() -> list[str]:
     except OSError:
         pass
     return sorted(ips)
+
+
+def _is_post_primary_secondary_cycle(cycle_name: str | None) -> bool:
+    normalized = unicodedata.normalize("NFKD", cycle_name or "").encode("ascii", "ignore").decode().casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", normalized).strip()
+    return "post" in normalized and "secondaire" in normalized
 
 
 @admin_bp.route("/utilisateurs", methods=["GET", "POST"])
@@ -180,12 +189,29 @@ def users_manage():
             flash(str(exc), "danger")
             return redirect(url_for("admin.users_manage"))
 
-        # Affectations éventuelles aux classes (enseignants) et enfants (parents)
-        assigned_ids = [int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()]
+        # Affectations éventuelles aux classes (enseignants) et aux matières du post-primaire/secondaire.
+        assigned_ids = list(dict.fromkeys(int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()))
+        valid_assigned_ids: set[int] = set()
         for cid in assigned_ids:
             cls_obj = db.session.get(AcademicClass, cid)
             if cls_obj and user_can_access_establishment(current_user, cls_obj.establishment_id):
                 db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))
+                valid_assigned_ids.add(cid)
+
+        if ROLE_ENSEIGNANT in {role.code for role in selected_roles} and valid_assigned_ids:
+            requested_subject_ids = {
+                int(sid) for sid in request.form.getlist("subject_ids[]") if sid.isdigit()
+            }
+            if requested_subject_ids:
+                selectable_subjects = Subject.query.filter(
+                    Subject.id.in_(requested_subject_ids),
+                    Subject.class_id.in_(valid_assigned_ids),
+                    Subject.is_active.is_(True),
+                ).all()
+                for subject in selectable_subjects:
+                    academic_class = db.session.get(AcademicClass, subject.class_id)
+                    if academic_class and _is_post_primary_secondary_cycle(academic_class.cycle_name):
+                        subject.teacher_id = user.id
 
         student_ids = [int(sid) for sid in request.form.getlist("student_ids[]") if sid.isdigit()]
         for sid in student_ids:
@@ -227,6 +253,16 @@ def users_manage():
         .all()
         if user_can_access_establishment(current_user, c.establishment_id)
     ]
+    class_subjects: dict[int, list[dict[str, object]]] = {c.id: [] for c in all_classes}
+    if class_subjects:
+        for subject in Subject.query.filter(
+            Subject.class_id.in_(class_subjects),
+            Subject.is_active.is_(True),
+        ).order_by(Subject.class_id, Subject.display_order, Subject.name).all():
+            academic_class = next((cls for cls in all_classes if cls.id == subject.class_id), None)
+            if academic_class and _is_post_primary_secondary_cycle(academic_class.cycle_name):
+                class_subjects[subject.class_id].append({"id": subject.id, "name": subject.name})
+
     all_students = [
         s
         for s in Student.query.order_by(Student.last_name, Student.first_names).limit(300).all()
@@ -243,6 +279,7 @@ def users_manage():
         users=users,
         available_roles=available_roles,
         all_classes=all_classes,
+        class_subjects=class_subjects,
         all_students=all_students,
         establishments=establishments,
         can_create_user=can_create_user,
