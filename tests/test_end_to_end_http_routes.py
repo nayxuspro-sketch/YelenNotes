@@ -106,6 +106,9 @@ def test_complete_school_workflow_over_http(app, client):
             "phone": "70000000",
             "email": "",
             "educational_cycles": ["primaire"],
+            "cycle_director_cycle": ["Primaire"],
+            "cycle_director_title": ["Le Directeur"],
+            "cycle_director_name": ["M. KABORÉ Adama"],
         },
         follow_redirects=True,
     )

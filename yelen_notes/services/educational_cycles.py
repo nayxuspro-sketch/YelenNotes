@@ -18,6 +18,34 @@ def read_cycle_list(raw: str | None) -> list[str]:
     return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
 
 
+def read_cycle_directors(raw: str | None) -> dict[str, dict[str, str]]:
+    """Read the director title/name configured for each cycle."""
+    try:
+        value = json.loads(raw or "{}")
+    except (TypeError, json.JSONDecodeError):
+        return {}
+    if not isinstance(value, dict):
+        return {}
+    directors = {}
+    for cycle_name, details in value.items():
+        if not isinstance(cycle_name, str) or not isinstance(details, dict):
+            continue
+        title = details.get("title")
+        name = details.get("name")
+        if isinstance(title, str) and isinstance(name, str):
+            directors[cycle_name] = {"title": title, "name": name}
+    return directors
+
+
+def cycle_director_for(settings, cycle_name: str) -> dict[str, str] | None:
+    """Get the configured responsible person for a cycle, matching labels case-insensitively."""
+    key = (cycle_name or "").strip().casefold()
+    return next(
+        (details for label, details in read_cycle_directors(settings.cycle_directors_json).items() if label.casefold() == key),
+        None,
+    )
+
+
 def available_cycles(settings) -> list[str]:
     """Return cycle labels enabled for the current establishment settings."""
     selected_codes = set(read_cycle_list(settings.educational_cycles_json))

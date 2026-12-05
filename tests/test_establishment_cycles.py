@@ -42,6 +42,9 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "educational_cycles": ["prescolaire", "primaire", "post_primaire_secondaire"],
             "custom_cycle_names": ["Formation professionnelle", "Arts et métiers", "Formation professionnelle", ""],
             "selected_custom_cycles": ["Formation professionnelle"],
+            "cycle_director_cycle": ["Pré-scolaire", "Primaire", "Post-primaire et Secondaire", "Formation professionnelle"],
+            "cycle_director_title": ["La Directrice", "Le Directeur", "Le Proviseur", "Le Directeur de formation"],
+            "cycle_director_name": ["Mme Préscolaire", "M. Primaire", "M. Secondaire", "Mme Formation"],
         },
         follow_redirects=True,
     )
@@ -53,6 +56,10 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
         assert json.loads(settings.educational_cycles_json) == ["prescolaire", "primaire", "post_primaire_secondaire"]
         assert json.loads(settings.custom_cycles_json) == ["Formation professionnelle", "Arts et métiers"]
         assert json.loads(settings.selected_custom_cycles_json) == ["Formation professionnelle"]
+        assert json.loads(settings.cycle_directors_json)["Primaire"] == {
+            "title": "Le Directeur",
+            "name": "M. Primaire",
+        }
         db.session.add(
             AcademicClass(
                 establishment_id=1,
@@ -97,4 +104,7 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
     )
     assert class_response.status_code == 200
     with app.app_context():
-        assert AcademicClass.query.filter_by(name="Classe professionnelle").one().cycle_name == "Formation professionnelle"
+        created_class = AcademicClass.query.filter_by(name="Classe professionnelle").one()
+        assert created_class.cycle_name == "Formation professionnelle"
+        assert created_class.director_title == "Le Directeur de formation"
+        assert created_class.director_name == "Mme Formation"

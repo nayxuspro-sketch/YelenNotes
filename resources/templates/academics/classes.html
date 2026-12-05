@@ -65,7 +65,7 @@
                     <fieldset class="mb-3">
                         <legend class="form-label">Cycle de la classe <span class="text-danger">*</span></legend>
                         {% if cycle_options %}
-                        <div class="d-flex flex-wrap gap-2" id="class-cycle-options" data-single-cycle-group="create-class-cycle-options">
+                        <div class="d-flex flex-wrap gap-2" id="class-cycle-options" data-single-cycle-group="create-class-cycle-options" data-class-cycle-group>
                             {% for cycle in cycle_options %}
                             <div class="form-check border rounded px-3 py-2">
                                 <input class="form-check-input" type="checkbox" id="class_cycle_{{ loop.index }}" name="cycle_name" value="{{ cycle }}">
@@ -86,13 +86,13 @@
 
                     <div class="mb-3">
                         <label class="form-label" for="director_title">Titre du responsable d'établissement <span class="text-danger">*</span></label>
-                        <input type="text" id="director_title" name="director_title" class="form-control" required
+                        <input type="text" id="director_title" name="director_title" class="form-control" data-cycle-director-field="title" required
                                value="{{ selected_year.default_director_title or 'Le Directeur' }}">
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label" for="director_name">Nom & prénoms du directeur / directrice <span class="text-danger">*</span></label>
-                        <input type="text" id="director_name" name="director_name" class="form-control" required
+                        <input type="text" id="director_name" name="director_name" class="form-control" data-cycle-director-field="name" required
                                value="{{ selected_year.default_director_name or '' }}" placeholder="ex. M. OUÉDRAOGO Issiaka">
                     </div>
 
@@ -202,7 +202,7 @@
                                                         <div class="col-md-7"><label class="form-label" for="edit-class-name-{{ cls.id }}">Intitulé de la classe</label><input class="form-control" id="edit-class-name-{{ cls.id }}" name="name" value="{{ cls.name }}" maxlength="60" required></div>
                                                         <div class="col-md-5"><label class="form-label" for="edit-class-level-{{ cls.id }}">Niveau</label><input class="form-control" id="edit-class-level-{{ cls.id }}" name="level_label" value="{{ cls.level_label or '' }}" maxlength="30"></div>
                                                         <div class="col-12">
-                                                            <fieldset data-single-cycle-group="edit-cycle-options-{{ cls.id }}">
+                                                            <fieldset data-single-cycle-group="edit-cycle-options-{{ cls.id }}" data-class-cycle-group>
                                                                 <legend class="form-label">Cycle <span class="text-danger">*</span></legend>
                                                                 <div class="d-flex flex-wrap gap-2">
                                                                     {% for cycle in edit_cycle_options %}
@@ -212,8 +212,8 @@
                                                                 <div class="form-text">Cochez une seule case.</div>
                                                             </fieldset>
                                                         </div>
-                                                        <div class="col-md-6"><label class="form-label" for="edit-director-title-{{ cls.id }}">Titre du responsable</label><input class="form-control" id="edit-director-title-{{ cls.id }}" name="director_title" value="{{ cls.director_title }}" maxlength="100" required></div>
-                                                        <div class="col-md-6"><label class="form-label" for="edit-director-name-{{ cls.id }}">Nom du directeur / directrice</label><input class="form-control" id="edit-director-name-{{ cls.id }}" name="director_name" value="{{ cls.director_name }}" maxlength="150" required></div>
+                                                        <div class="col-md-6"><label class="form-label" for="edit-director-title-{{ cls.id }}">Titre du responsable</label><input class="form-control" id="edit-director-title-{{ cls.id }}" name="director_title" data-cycle-director-field="title" value="{{ cls.director_title }}" maxlength="100" required></div>
+                                                        <div class="col-md-6"><label class="form-label" for="edit-director-name-{{ cls.id }}">Nom du directeur / directrice</label><input class="form-control" id="edit-director-name-{{ cls.id }}" name="director_name" data-cycle-director-field="name" value="{{ cls.director_name }}" maxlength="150" required></div>
                                                         <div class="col-md-8"><label class="form-label" for="edit-titulaire-{{ cls.id }}">Titulaire</label><input class="form-control" id="edit-titulaire-{{ cls.id }}" name="titulaire_name" value="{{ cls.titulaire_name }}" maxlength="150" required></div>
                                                         <div class="col-md-4"><label class="form-label" for="edit-order-{{ cls.id }}">Ordre</label><input class="form-control" type="number" id="edit-order-{{ cls.id }}" name="display_order" value="{{ cls.display_order }}" min="1"></div>
                                                         <div class="col-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="edit-active-{{ cls.id }}" name="is_active" value="1" {% if cls.is_active %}checked{% endif %}><label class="form-check-label" for="edit-active-{{ cls.id }}">Classe active</label></div></div>
@@ -265,10 +265,24 @@
 {% endif %}
 <script>
 (() => {
+    const cycleDirectors = {{ cycle_directors | tojson }};
+    const getCycleDirector = (cycle) => {
+        const key = Object.keys(cycleDirectors).find((label) => label.trim().toLocaleLowerCase() === cycle.trim().toLocaleLowerCase());
+        return key ? cycleDirectors[key] : null;
+    };
     document.querySelectorAll('[data-single-cycle-group]').forEach((group) => {
-        const cycleBoxes = group.querySelectorAll('input[name="cycle_name"]');
+        const cycleBoxes = Array.from(group.querySelectorAll('input[name="cycle_name"]'));
         cycleBoxes.forEach((box) => box.addEventListener('change', () => {
             if (box.checked) cycleBoxes.forEach((other) => { if (other !== box) other.checked = false; });
+            const selected = cycleBoxes.find((item) => item.checked);
+            if (!selected) return;
+            const profile = getCycleDirector(selected.value);
+            if (!profile) return;
+            const form = group.closest('form');
+            const titleInput = form?.querySelector('[data-cycle-director-field="title"]');
+            const nameInput = form?.querySelector('[data-cycle-director-field="name"]');
+            if (titleInput) titleInput.value = profile.title;
+            if (nameInput) nameInput.value = profile.name;
         }));
     });
 })();

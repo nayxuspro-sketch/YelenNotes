@@ -42,7 +42,7 @@ from yelen_notes.security import (
     user_can_manage_class_subjects,
     user_can_view_class,
 )
-from yelen_notes.services.educational_cycles import available_cycles
+from yelen_notes.services.educational_cycles import available_cycles, cycle_director_for, read_cycle_directors
 from yelen_notes.services.calculation_service import (
     resolve_policy_for_class,
     validate_grading_scale_intervals,
@@ -120,7 +120,9 @@ def classes_list():
         abort(403)
     can_edit = has_permission(current_user, "classes.create")
     can_update_classes = has_permission(current_user, "classes.update")
+    establishment_settings = EstablishmentSettings.get_singleton()
     cycle_options = _available_establishment_cycles(current_user)
+    cycle_directors = read_cycle_directors(establishment_settings.cycle_directors_json)
 
     if request.method == "POST":
         if not can_edit or selected_year is None:
@@ -138,6 +140,10 @@ def classes_list():
         level_label = (request.form.get("level_label") or "").strip() or None
         director_name = (request.form.get("director_name") or "").strip()
         director_title = (request.form.get("director_title") or "Le Directeur").strip()
+        cycle_director = cycle_director_for(establishment_settings, cycle_name)
+        if cycle_director:
+            director_name = cycle_director["name"]
+            director_title = cycle_director["title"]
         titulaire_name = (request.form.get("titulaire_name") or "").strip()
         display_order = request.form.get("display_order", type=int) or 1
         copy_subjects_from_id = request.form.get("copy_subjects_from_id", type=int)
@@ -232,6 +238,7 @@ def classes_list():
         can_edit=can_edit,
         can_update_classes=can_update_classes,
         cycle_options=cycle_options,
+        cycle_directors=cycle_directors,
     )
 
 
@@ -275,6 +282,7 @@ def update_class(class_id: int):
         flash("L'année scolaire est clôturée : les informations historisées de la classe sont figées.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
+    establishment_settings = EstablishmentSettings.get_singleton()
     cycle_options = _available_establishment_cycles(current_user)
     if ac.cycle_name and ac.cycle_name not in cycle_options:
         cycle_options.append(ac.cycle_name)
@@ -287,6 +295,10 @@ def update_class(class_id: int):
     name = (request.form.get("name") or "").strip()
     director_name = (request.form.get("director_name") or "").strip()
     director_title = (request.form.get("director_title") or "Le Directeur").strip()
+    cycle_director = cycle_director_for(establishment_settings, cycle_name)
+    if cycle_director and cycle_name != ac.cycle_name:
+        director_name = cycle_director["name"]
+        director_title = cycle_director["title"]
     titulaire_name = (request.form.get("titulaire_name") or "").strip()
     level_label = (request.form.get("level_label") or "").strip() or None
     display_order = request.form.get("display_order", type=int) or ac.display_order

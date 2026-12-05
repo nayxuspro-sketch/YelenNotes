@@ -36,7 +36,12 @@ from yelen_notes.models import (
     utcnow_naive,
 )
 from yelen_notes.paths import RuntimePaths
-from yelen_notes.services.educational_cycles import ESTABLISHMENT_CYCLES, read_cycle_list
+from yelen_notes.services.educational_cycles import (
+    ESTABLISHMENT_CYCLES,
+    available_cycles,
+    read_cycle_directors,
+    read_cycle_list,
+)
 from yelen_notes.security import (
     any_permission_required,
     get_accessible_years_query,
@@ -60,6 +65,33 @@ def _parse_optional_date(raw: str | None):
     return datetime.strptime(txt, "%Y-%m-%d").date()
 
 
+def _cycle_director_form_values(active_cycles: list[str], previous: dict[str, dict[str, str]]):
+    labels = request.form.getlist("cycle_director_cycle")
+    titles = request.form.getlist("cycle_director_title")
+    names = request.form.getlist("cycle_director_name")
+    active = {cycle.casefold(): cycle for cycle in active_cycles}
+    submitted = {}
+    for index, raw_cycle in enumerate(labels):
+        cycle = active.get((raw_cycle or "").strip().casefold())
+        if not cycle:
+            continue
+        title = (titles[index] if index < len(titles) else "").strip()[:100]
+        name = (names[index] if index < len(names) else "").strip()[:150]
+        submitted[cycle.casefold()] = {"cycle": cycle, "title": title, "name": name}
+
+    errors = []
+    result = dict(previous)
+    for cycle in active_cycles:
+        profile = submitted.get(cycle.casefold())
+        if not profile or not profile["title"] or not profile["name"]:
+            errors.append(
+                f"Pour le cycle « {cycle} », le titre et le nom du responsable d'établissement sont obligatoires."
+            )
+            continue
+        result[cycle] = {"title": profile["title"], "name": profile["name"]}
+    return result, errors
+
+
 @settings_bp.route("/logo-etablissement")
 @login_required
 def school_logo():
@@ -81,6 +113,9 @@ def establishment():
     can_edit = has_permission(current_user, "settings.update")
     cur_est_id = get_current_establishment_id(current_user)
     cur_est = db.session.get(Establishment, cur_est_id)
+    cycle_directors = read_cycle_directors(settings.cycle_directors_json)
+    director_cycle_catalog = [label for _code, label in ESTABLISHMENT_CYCLES] + read_cycle_list(settings.custom_cycles_json)
+    available_cycle_labels = available_cycles(settings)
 
     if request.method == "POST":
         if not can_edit:
@@ -113,6 +148,20 @@ def establishment():
         selected_custom_cycle_names = [
             name for name in custom_cycle_names if name.casefold() in selected_custom_values
         ]
+        selected_standard_cycle_labels = [
+            label for code, label in ESTABLISHMENT_CYCLES if code in selected_cycle_codes
+        ]
+        active_cycle_labels = selected_standard_cycle_labels + selected_custom_cycle_names
+        cycle_directors, director_errors = _cycle_director_form_values(
+            active_cycle_labels,
+            read_cycle_directors(settings.cycle_directors_json),
+        )
+        if director_errors:
+            for error in director_errors:
+                flash(error, "danger")
+            return redirect(url_for("settings.establishment"))
+
+        settings.cycle_directors_json = json.dumps(cycle_directors, ensure_ascii=False)
         settings.educational_cycles_json = json.dumps(selected_cycle_codes, ensure_ascii=False)
         settings.custom_cycles_json = json.dumps(custom_cycle_names, ensure_ascii=False)
         settings.selected_custom_cycles_json = json.dumps(selected_custom_cycle_names, ensure_ascii=False)
@@ -180,6 +229,9 @@ def establishment():
                     selected_cycle_codes=selected_cycle_codes,
                     custom_cycle_names=custom_cycle_names,
                     selected_custom_cycle_names=selected_custom_cycle_names,
+                    cycle_directors=cycle_directors,
+                    director_cycle_catalog=director_cycle_catalog,
+                    available_cycle_labels=active_cycle_labels,
                 )
 
         record_audit_log(
@@ -201,6 +253,9 @@ def establishment():
         selected_cycle_codes=read_cycle_list(settings.educational_cycles_json),
         custom_cycle_names=read_cycle_list(settings.custom_cycles_json),
         selected_custom_cycle_names=read_cycle_list(settings.selected_custom_cycles_json),
+        cycle_directors=cycle_directors,
+        director_cycle_catalog=director_cycle_catalog,
+        available_cycle_labels=available_cycle_labels,
     )
 
 

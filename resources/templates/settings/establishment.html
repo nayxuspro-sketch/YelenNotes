@@ -101,6 +101,32 @@
                         {% if can_edit %}<button class="btn btn-sm btn-outline-primary" type="button" id="add-custom-cycle">+ Ajouter un cycle</button>{% endif %}
                     </section>
 
+                    <section class="mb-4 p-3 border rounded" aria-labelledby="cycle-directors-heading">
+                        <h2 id="cycle-directors-heading" class="h6 mb-1">Responsable de l'établissement par cycle</h2>
+                        <p class="form-text mt-0 mb-3">Pour chaque cycle proposé, renseignez obligatoirement le titre et le nom du responsable. Ces informations seront reprises par les classes du cycle.</p>
+                        <div id="cycle-director-list">
+                            {% for cycle in director_cycle_catalog %}
+                            {% set profile = cycle_directors.get(cycle, {}) %}
+                            {% set cycle_active = cycle in available_cycle_labels %}
+                            <div class="cycle-director-row border rounded p-3 mb-3 {% if not cycle_active %}d-none{% endif %}" data-cycle-director="{{ cycle }}">
+                                <input type="hidden" name="cycle_director_cycle" value="{{ cycle }}" {% if not can_edit or not cycle_active %}disabled{% endif %}>
+                                <h3 class="h6 mb-3" data-director-cycle-label>{{ cycle }}</h3>
+                                <div class="row g-3">
+                                    <div class="col-md-5">
+                                        <label class="form-label">Titre du responsable d'établissement <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="cycle_director_title" maxlength="100" value="{{ profile.get('title', '') }}" {% if cycle_active and can_edit %}required{% else %}disabled{% endif %}>
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="form-label">Nom &amp; prénoms du directeur / directrice <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="cycle_director_name" maxlength="150" value="{{ profile.get('name', '') }}" {% if cycle_active and can_edit %}required{% else %}disabled{% endif %}>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div id="cycle-director-empty" class="small text-muted {% if available_cycle_labels %}d-none{% endif %}">Activez au moins un cycle pour renseigner son responsable.</div>
+                    </section>
+
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <label class="form-label" for="locality">Localité / Ville</label>
@@ -194,8 +220,79 @@
 (() => {
     const list = document.getElementById('custom-cycle-list');
     const addButton = document.getElementById('add-custom-cycle');
-    if (!list || !addButton) return;
-    const bindRemove = (button) => button.addEventListener('click', () => button.closest('.custom-cycle-row')?.remove());
+    const directorList = document.getElementById('cycle-director-list');
+    const savedCycleDirectors = {{ cycle_directors | tojson }};
+    if (!list || !addButton || !directorList) return;
+
+    const cycleKey = (value) => (value || '').trim().toLocaleLowerCase();
+    const activeCycles = () => {
+        const active = [];
+        document.querySelectorAll('[name="educational_cycles"]:checked').forEach((input) => {
+            const label = document.querySelector(`label[for="${input.id}"]`);
+            if (label) active.push(label.textContent.trim());
+        });
+        document.querySelectorAll('.custom-cycle-row').forEach((row) => {
+            const name = row.querySelector('[name="custom_cycle_names"]');
+            const toggle = row.querySelector('[name="selected_custom_cycles"]');
+            if (name && toggle && toggle.checked && name.value.trim()) active.push(name.value.trim());
+        });
+        return active;
+    };
+    const findDirectorRow = (cycle) => Array.from(directorList.querySelectorAll('.cycle-director-row'))
+        .find((row) => cycleKey(row.dataset.cycleDirector) === cycleKey(cycle));
+    const createDirectorRow = (cycle) => {
+        const row = document.createElement('div');
+        row.className = 'cycle-director-row border rounded p-3 mb-3';
+        row.dataset.cycleDirector = cycle;
+        const profileKey = Object.keys(savedCycleDirectors).find((name) => cycleKey(name) === cycleKey(cycle));
+        const profile = profileKey ? savedCycleDirectors[profileKey] : {};
+        const hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'cycle_director_cycle';
+        hidden.value = cycle;
+        const heading = document.createElement('h3');
+        heading.className = 'h6 mb-3';
+        heading.dataset.directorCycleLabel = '';
+        heading.textContent = cycle;
+        const fields = document.createElement('div');
+        fields.className = 'row g-3';
+        [["Titre du responsable d'établissement", 'title', 100], ['Nom & prénoms du directeur / directrice', 'name', 150]].forEach(([labelText, key, maxLength]) => {
+            const column = document.createElement('div');
+            column.className = key === 'title' ? 'col-md-5' : 'col-md-7';
+            const label = document.createElement('label');
+            label.className = 'form-label';
+            label.textContent = `${labelText} *`;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'form-control';
+            input.name = key === 'title' ? 'cycle_director_title' : 'cycle_director_name';
+            input.maxLength = maxLength;
+            input.value = profile[key] || '';
+            input.required = true;
+            column.append(label, input);
+            fields.append(column);
+        });
+        row.append(hidden, heading, fields);
+        directorList.append(row);
+        return row;
+    };
+    const syncCycleDirectors = () => {
+        const active = activeCycles();
+        active.forEach((cycle) => { if (!findDirectorRow(cycle)) createDirectorRow(cycle); });
+        directorList.querySelectorAll('.cycle-director-row').forEach((row) => {
+            const enabled = active.some((cycle) => cycleKey(cycle) === cycleKey(row.dataset.cycleDirector));
+            row.classList.toggle('d-none', !enabled);
+            row.querySelectorAll('input').forEach((input) => {
+                input.disabled = !enabled;
+                if (input.name !== 'cycle_director_cycle') input.required = enabled;
+            });
+        });
+        document.getElementById('cycle-director-empty')?.classList.toggle('d-none', active.length > 0);
+    };
+    const bindRemove = (button) => button.addEventListener('click', () => {
+        button.closest('.custom-cycle-row')?.remove();
+        syncCycleDirectors();
+    });
     const bindCycleRow = (row) => {
         const name = row.querySelector('[name="custom_cycle_names"]');
         const toggle = row.querySelector('[name="selected_custom_cycles"]');
@@ -203,13 +300,17 @@
         const syncToggle = () => {
             toggle.value = name.value.trim();
             toggle.disabled = !toggle.value;
+            syncCycleDirectors();
         };
         name.addEventListener('input', syncToggle);
+        toggle.addEventListener('change', syncCycleDirectors);
         syncToggle();
         const remove = row.querySelector('[data-remove-cycle]');
         if (remove) bindRemove(remove);
     };
+    document.querySelectorAll('[name="educational_cycles"]').forEach((input) => input.addEventListener('change', syncCycleDirectors));
     list.querySelectorAll('.custom-cycle-row').forEach(bindCycleRow);
+    syncCycleDirectors();
     addButton.addEventListener('click', () => {
         const row = document.createElement('div');
         row.className = 'custom-cycle-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2';
