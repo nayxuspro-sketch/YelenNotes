@@ -22,15 +22,18 @@ from yelen_notes.models import (
 )
 from yelen_notes.security import (
     any_permission_required,
-    get_accessible_classes_query,
+    get_accessible_grade_classes_query,
     has_any_permission,
     is_strictly_scoped_parent,
     has_permission,
     is_strictly_scoped_teacher,
+    is_subject_limited_teacher_for_class,
     permission_required,
     record_audit_log,
     user_can_edit_grades,
     user_can_view_class,
+    user_can_view_grade_class,
+    user_can_view_subject,
 )
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
@@ -52,7 +55,7 @@ grades_bp = Blueprint("grades", __name__)
 def _resolve_class_and_period():
     selected_year = get_selected_school_year()
     classes = (
-        get_accessible_classes_query(current_user, selected_year.id).all()
+        get_accessible_grade_classes_query(current_user, selected_year.id).all()
         if selected_year
         else []
     )
@@ -90,6 +93,9 @@ def grade_entry():
     can_edit = False
     edit_lock_reason = ""
     results = None
+    subject_limited = bool(
+        selected_class and is_subject_limited_teacher_for_class(current_user, selected_class)
+    )
     all_subjects: list[Subject] = []
     displayed_subjects: list[Subject] = []
     grade_inputs: dict[tuple[int, int], tuple[str, int]] = {}
@@ -100,9 +106,11 @@ def grade_entry():
             current_user, selected_class, selected_period
         )
         results = compute_period_class_results(selected_class, selected_period)
-        all_subjects = results.subjects
+        all_subjects = [subject for subject in results.subjects if user_can_view_subject(current_user, subject)]
         if subject_filter_id:
             displayed_subjects = [s for s in all_subjects if s.id == subject_filter_id]
+            if subject_limited and not displayed_subjects:
+                abort(403)
         else:
             displayed_subjects = list(all_subjects)
 
@@ -131,6 +139,14 @@ def grade_entry():
                     cell = row.subject_cells.get(subject_filter_id)
                     if cell and cell.status != "NON_SAISIE":
                         continue
+                elif subject_limited:
+                    if not any(
+                        (cell := row.subject_cells.get(subject.id)) is not None
+                        and cell.status == "NON_SAISIE"
+                        and subject.include_in_average
+                        for subject in displayed_subjects
+                    ):
+                        continue
                 elif row.missing_count == 0:
                     continue
             displayed_rows.append(row)
@@ -152,6 +168,7 @@ def grade_entry():
         grade_inputs=grade_inputs,
         can_edit=can_edit,
         edit_lock_reason=edit_lock_reason,
+        subject_limited=subject_limited,
     )
 
 
@@ -167,6 +184,15 @@ def progress_remediation():
     subject_progress = []
     signals = []
     if selected_class is not None and selected_period is not None:
+        limited_subject_ids = (
+            {
+                subject.id
+                for subject in selected_class.subjects
+                if user_can_view_subject(current_user, subject)
+            }
+            if is_subject_limited_teacher_for_class(current_user, selected_class)
+            else None
+        )
         ordered_periods = [p for p in periods if p.school_year_id == selected_period.school_year_id]
         period_index = next((i for i, period in enumerate(ordered_periods) if period.id == selected_period.id), -1)
         if period_index > 0:
@@ -177,8 +203,12 @@ def progress_remediation():
             if previous_period is not None
             else None
         )
-        subject_progress = build_subject_progress(current_results, previous_results)
-        signals = build_remediation_signals(current_results, previous_results)
+        subject_progress = build_subject_progress(
+            current_results, previous_results, subject_ids=limited_subject_ids
+        )
+        signals = build_remediation_signals(
+            current_results, previous_results, subject_ids=limited_subject_ids
+        )
 
     return render_template(
         "grades/progress_remediation.html",
@@ -214,6 +244,10 @@ def api_save_cell():
 
     if not enrollment or not period or not subject:
         return jsonify({"ok": False, "error": "Élève, période ou matière introuvable."}), 404
+    if subject.class_id != enrollment.class_id:
+        return jsonify({"ok": False, "error": "Cette matière ne correspond pas à la classe de l'élève."}), 403
+    if is_subject_limited_teacher_for_class(current_user, enrollment.academic_class) and not user_can_view_subject(current_user, subject):
+        return jsonify({"ok": False, "error": "Vous ne pouvez saisir que les notes des matières qui vous sont affectées."}), 403
     if is_financially_blocked(enrollment.id):
         return jsonify({"ok": False, "error": "Saisie bloquée : aucun paiement de scolarité n'a été enregistré pour cet élève."}), 403
 
@@ -261,21 +295,29 @@ def api_save_cell():
     # Recalcul de la ligne de l'élève pour rafraîchir instantanément son état / moyenne provisoire
     results = compute_period_class_results(enrollment.academic_class, period)
     st_row = results.all_rows_by_enrollment.get(enrollment.id)
-    return jsonify(
-        {
-            "ok": True,
-            "normalized_input": format_grade_raw_input(grade),
-            "status": grade.status,
-            "version": grade.version,
-            "student_summary": {
-                "is_complete": st_row.is_complete if st_row else False,
-                "missing_count": st_row.missing_count if st_row else 0,
-                "display_average": st_row.display_average if st_row else "—",
-                "rank_label": st_row.rank_label if st_row else "—",
-                "unranked_reason": st_row.unranked_reason if st_row else "",
-            },
+    response = {
+        "ok": True,
+        "normalized_input": format_grade_raw_input(grade),
+        "status": grade.status,
+        "version": grade.version,
+    }
+    if is_subject_limited_teacher_for_class(current_user, enrollment.academic_class):
+        own_subjects = [subject for subject in results.subjects if user_can_view_subject(current_user, subject)]
+        entered_count = sum(
+            1
+            for subject in own_subjects
+            if st_row and st_row.subject_cells[subject.id].status != "NON_SAISIE"
+        )
+        response["subject_summary"] = {"entered_count": entered_count, "subject_count": len(own_subjects)}
+    else:
+        response["student_summary"] = {
+            "is_complete": st_row.is_complete if st_row else False,
+            "missing_count": st_row.missing_count if st_row else 0,
+            "display_average": st_row.display_average if st_row else "—",
+            "rank_label": st_row.rank_label if st_row else "—",
+            "unranked_reason": st_row.unranked_reason if st_row else "",
         }
-    )
+    return jsonify(response)
 
 
 @grades_bp.route("/notes/enregistrer-grille", methods=["POST"])
@@ -294,7 +336,12 @@ def save_grid_form():
         flash(reason, "danger")
         return redirect(url_for("grades.grade_entry", class_id=ac.id, period_id=period.id))
 
-    subjects = Subject.query.filter_by(class_id=ac.id, is_active=True).all()
+    subjects = [
+        subject
+        for subject in Subject.query.filter_by(class_id=ac.id, is_active=True).all()
+        if not is_subject_limited_teacher_for_class(current_user, ac)
+        or user_can_view_subject(current_user, subject)
+    ]
     subj_map = {s.id: s for s in subjects}
     active_enrollments = [e for e in ac.enrollments if e.is_active]
     blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in active_enrollments])
@@ -368,6 +415,8 @@ def save_grid_form():
 @permission_required("grades.view", module="grades")
 def period_observations():
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
+    if selected_class and is_subject_limited_teacher_for_class(current_user, selected_class):
+        abort(403)
     scope = request.args.get("scope") or request.form.get("scope") or "PERIODE"
     if scope not in ("PERIODE", "ANNUEL"):
         scope = "PERIODE"
@@ -490,16 +539,21 @@ def grade_history_view():
     subj_lookup = {}
 
     if selected_class and selected_period:
-        if not user_can_view_class(current_user, selected_class.id):
+        if not user_can_view_grade_class(current_user, selected_class.id):
             abort(403)
         blocked_ids = financially_blocked_enrollment_ids([e.id for e in selected_class.enrollments])
         enr_lookup = {e.id: e for e in selected_class.enrollments if e.id not in blocked_ids}
-        subj_lookup = {s.id: s for s in selected_class.subjects}
-        if enr_lookup:
+        subj_lookup = {
+            subject.id: subject
+            for subject in selected_class.subjects
+            if user_can_view_subject(current_user, subject)
+        }
+        if enr_lookup and subj_lookup:
             entries = (
                 GradeHistory.query.filter(
                     GradeHistory.period_id == selected_period.id,
                     GradeHistory.enrollment_id.in_(list(enr_lookup.keys())),
+                    GradeHistory.subject_id.in_(list(subj_lookup.keys())),
                 )
                 .order_by(GradeHistory.changed_at.desc(), GradeHistory.id.desc())
                 .limit(300)

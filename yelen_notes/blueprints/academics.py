@@ -42,6 +42,7 @@ from yelen_notes.security import (
     get_accessible_years_query,
     has_permission,
     is_strictly_scoped_teacher,
+    is_subject_limited_teacher_for_class,
     permission_required,
     record_audit_log,
     user_can_access_establishment,
@@ -174,7 +175,7 @@ def _user_can_delete_class_subjects(user, academic_class: AcademicClass) -> bool
     ):
         return False
     if is_strictly_scoped_teacher(user):
-        if not academic_class.is_active:
+        if is_subject_limited_teacher_for_class(user, academic_class) or not academic_class.is_active:
             return False
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id,

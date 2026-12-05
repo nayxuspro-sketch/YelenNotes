@@ -55,12 +55,15 @@ def _suggestion_for_subject(subject_name: str) -> str:
 def build_subject_progress(
     current: PeriodClassResults,
     previous: PeriodClassResults | None = None,
+    subject_ids: set[int] | None = None,
 ) -> list[SubjectProgress]:
     """Calcule les moyennes de classe par matière sur les seules notes numériques saisies."""
     previous_rows = previous.all_rows_by_enrollment if previous else {}
     progress: list[SubjectProgress] = []
 
     for subject in current.subjects:
+        if subject_ids is not None and subject.id not in subject_ids:
+            continue
         reference_scale = Decimal(str(subject.reference_scale or 0))
         if reference_scale <= 0:
             continue
@@ -99,6 +102,7 @@ def build_subject_progress(
 def build_remediation_signals(
     current: PeriodClassResults,
     previous: PeriodClassResults | None = None,
+    subject_ids: set[int] | None = None,
 ) -> list[RemediationSignal]:
     """Signale les notes numériques basses ou les baisses marquées, sans interpréter les données manquantes.
 
@@ -112,6 +116,8 @@ def build_remediation_signals(
     for row in current.active_rows:
         old_row = previous_rows.get(row.enrollment.id)
         for subject in current.subjects:
+            if subject_ids is not None and subject.id not in subject_ids:
+                continue
             cell = row.subject_cells.get(subject.id)
             if cell is None or cell.status != "NUMERIQUE" or cell.on_subject_scale is None:
                 continue

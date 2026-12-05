@@ -331,7 +331,11 @@
                     }, 1100);
 
                     var sumCell = document.getElementById("row-summary-" + payload.enrollment_id);
-                    if (sumCell && res.data.student_summary) {
+                    if (sumCell && res.data.subject_summary) {
+                        sumCell.textContent = "Notes saisies : " +
+                            res.data.subject_summary.entered_count + " / " +
+                            res.data.subject_summary.subject_count;
+                    } else if (sumCell && res.data.student_summary) {
                         var s = res.data.student_summary;
                         if (s.is_complete) {
                             sumCell.innerHTML =

@@ -18,10 +18,12 @@
         </span>
         {% endif %}
         {% if selected_class %}
+        {% if not subject_limited %}
         <a href="{{ url_for('academics.class_subjects', class_id=selected_class.id) }}"
            class="btn btn-sm btn-outline-secondary">
             {{ icon('book-open', 15) }} Matières & barèmes
         </a>
+        {% endif %}
         {% endif %}
         {% if selected_class and selected_period %}
         <a href="{{ url_for('grades.grade_history_view', class_id=selected_class.id, period_id=selected_period.id) }}"
@@ -56,7 +58,7 @@
             </div>
             <div class="col-md-3">
                 <select name="subject_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                    <option value="">Toutes les matières (matrice)</option>
+                    <option value="">{{ 'Toutes mes matières' if subject_limited else 'Toutes les matières (matrice)' }}</option>
                     {% for s in all_subjects %}
                     <option value="{{ s.id }}" {% if subject_filter_id == s.id %}selected{% endif %}>
                         Par matière : {{ s.name }} (/{{ s.max_score | compact_fr }})
@@ -120,8 +122,12 @@
         <div class="yn-table-toolbar">
             <span class="small">
                 <strong>{{ selected_class.name }}</strong> — {{ selected_period.name }}
+                {% if subject_limited %}
+                · Saisie limitée à vos matières enseignées ({{ displayed_subjects|length }})
+                {% else %}
                 · Avancement : <strong class="yn-tabular">{{ results.completion_rate_percent | dec_fr(1) }} %</strong>
                 <span class="text-muted">({{ results.ranked_count }} complets / {{ results.active_count }} élèves actifs)</span>
+                {% endif %}
             </span>
             {% if can_edit %}
             <button type="submit" class="btn btn-sm btn-primary">
@@ -138,7 +144,7 @@
                     <tr>
                         <th class="text-center" style="width: 48px;">N°</th>
                         <th style="min-width: 195px;">Nom et Prénoms</th>
-                        <th class="text-center" style="width: 38px;">S</th>
+                        {% if not subject_limited %}<th class="text-center" style="width: 38px;">S</th>{% endif %}
                         {% for subj in displayed_subjects %}
                         <th class="text-center" style="text-transform: none;">
                             <div class="fw-semibold" style="font-size: 0.80rem;">{{ subj.short_label or subj.name }}</div>
@@ -150,7 +156,7 @@
                             </div>
                         </th>
                         {% endfor %}
-                        <th class="text-center" style="min-width: 145px;">État / Moy. prov.</th>
+                        <th class="text-center" style="min-width: 145px;">{{ 'Notes saisies' if subject_limited else 'État / Moy. prov.' }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -160,13 +166,17 @@
                     <tr>
                         <td class="text-center fw-semibold yn-tabular">{{ enr.roll_number }}</td>
                         <td class="fw-semibold">
+                            {% if subject_limited %}
+                                {{ enr.student.full_name }}
+                            {% else %}
                             <a href="{{ url_for('students.student_detail', enrollment_id=enr.id) }}"
                                class="text-decoration-none text-reset"
                                title="Ouvrir la fiche de l'élève">
                                 {{ enr.student.full_name }}
                             </a>
+                            {% endif %}
                         </td>
-                        <td class="text-center">{{ enr.student.sex }}</td>
+                        {% if not subject_limited %}<td class="text-center">{{ enr.student.sex }}</td>{% endif %}
 
                         {% for subj in displayed_subjects %}
                         {% set col_idx = loop.index0 %}
@@ -197,7 +207,13 @@
                         {% endfor %}
 
                         <td class="text-center small" id="row-summary-{{ enr.id }}">
-                            {% if row.is_complete %}
+                            {% if subject_limited %}
+                                {% set subject_entry_count = namespace(value=0) %}
+                                {% for taught_subject in displayed_subjects %}
+                                    {% if row.subject_cells[taught_subject.id].status != 'NON_SAISIE' %}{% set subject_entry_count.value = subject_entry_count.value + 1 %}{% endif %}
+                                {% endfor %}
+                                <span class="text-muted">Notes saisies : {{ subject_entry_count.value }} / {{ displayed_subjects|length }}</span>
+                            {% elif row.is_complete %}
                                 <span class="badge text-bg-success me-1">Complet</span>
                                 <strong class="yn-tabular">{{ row.display_average }}</strong>
                             {% else %}
