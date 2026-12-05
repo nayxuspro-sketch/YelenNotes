@@ -220,7 +220,7 @@ def make_student_cards_pdf(enrollments, paths, establishment, establishment_sett
         pdf.setFont("Helvetica", title_size)
         pdf.drawCentredString(name_center, y + 44, title_text)
         if stamp_image and stamp_image.is_file():
-            pdf.drawImage(ImageReader(str(stamp_image)), signer_x, y + 22, 19, 19,
+            pdf.drawImage(ImageReader(str(stamp_image)), name_center - 9.5, y + 22, 19, 19,
                           preserveAspectRatio=True, anchor="c", mask="auto")
         pdf.setFont("Helvetica-Bold", name_size)
         pdf.drawRightString(name_right, y + 9, visible_name)

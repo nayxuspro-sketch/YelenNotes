@@ -99,9 +99,12 @@ def test_pdf_uses_ten_cards_max_per_page_without_fake_cards(tmp_path):
     assert len(re.findall(rb"/Type /Page(?:\s|$)", pdf)) == 2
 
 
-def test_signatory_title_is_centered_on_signatory_name(tmp_path):
+def test_signatory_title_and_stamp_are_centered_on_signatory_name(tmp_path):
     paths = SimpleNamespace(documents_dir=tmp_path / "documents")
     enrollment = _fake_enrollment(1)
+    stamp_file = stamp_path(paths, enrollment.academic_class.id)
+    stamp_file.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (80, 80), (10, 20, 30, 180)).save(stamp_file, format="PNG")
     enrollment.academic_class.director_title = "La Directrice de l’établissement"
     enrollment.academic_class.director_name = "Mme Aïssata OUÉDRAOGO"
     enrollment.academic_class.school_year.default_director_title = None
@@ -120,8 +123,16 @@ def test_signatory_title_is_centered_on_signatory_name(tmp_path):
     name_span = next(span for span in spans if span["text"] == "Mme Aïssata OUÉDRAOGO")
     title_center = (title_span["bbox"][0] + title_span["bbox"][2]) / 2
     name_center = (name_span["bbox"][0] + name_span["bbox"][2]) / 2
+    stamp_info = next(
+        info
+        for info in page.get_image_info()
+        if abs((info["bbox"][2] - info["bbox"][0]) - 19) < 0.1
+        and abs((info["bbox"][3] - info["bbox"][1]) - 19) < 0.1
+    )
+    stamp_center = (stamp_info["bbox"][0] + stamp_info["bbox"][2]) / 2
 
     assert abs(title_center - name_center) <= 0.75
+    assert abs(stamp_center - name_center) <= 0.75
 
 
 def test_pdf_includes_configured_establishment_logo(tmp_path):
