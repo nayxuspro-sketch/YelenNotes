@@ -261,7 +261,9 @@ def users_manage():
         ).order_by(Subject.class_id, Subject.display_order, Subject.name).all():
             academic_class = next((cls for cls in all_classes if cls.id == subject.class_id), None)
             if academic_class and _is_post_primary_secondary_cycle(academic_class.cycle_name):
-                class_subjects[subject.class_id].append({"id": subject.id, "name": subject.name})
+                class_subjects[subject.class_id].append(
+                    {"id": subject.id, "name": subject.name, "teacher_id": subject.teacher_id}
+                )
 
     all_students = [
         s
@@ -308,6 +310,23 @@ def update_user(user_id: int):
     }
 
     full_name = (request.form.get("full_name") or "").strip()
+    submitted_username = request.form.get("username")
+    new_username = (submitted_username if submitted_username is not None else user.username).strip().lower()
+    if len(new_username) < 3 or " " in new_username:
+        flash("L'identifiant doit comporter au moins 3 caractères sans espace.", "danger")
+        return redirect(url_for("admin.users_manage"))
+    duplicate_username = User.query.filter(
+        db.func.lower(User.username) == new_username,
+        User.id != user.id,
+    ).first()
+    if duplicate_username:
+        flash(f"L'identifiant « {new_username} » est déjà utilisé.", "danger")
+        return redirect(url_for("admin.users_manage"))
+    username_changed = new_username != user.username
+    if user.id == current_user.id and username_changed:
+        flash("Vous ne pouvez pas modifier l'identifiant de votre propre compte.", "danger")
+        return redirect(url_for("admin.users_manage"))
+
     is_active = request.form.get("is_active") == "1"
     unlock = request.form.get("unlock") == "1"
     clear_suspension = request.form.get("clear_suspension") == "1"
@@ -355,6 +374,10 @@ def update_user(user_id: int):
 
     if full_name:
         user.full_name = full_name
+    if username_changed:
+        user.username = new_username
+        user.failed_login_count = 0
+        user.locked_until = None
     if is_super_admin(current_user) and user.id != current_user.id:
         est_id = request.form.get("establishment_id", type=int)
         if est_id and db.session.get(Establishment, est_id):
@@ -378,13 +401,42 @@ def update_user(user_id: int):
             flash("Date de fin de suspension invalide.", "danger")
             return redirect(url_for("admin.users_manage"))
 
-    # Mise à jour des classes affectées et enfants rattachés
+    # Mise à jour des classes affectées et matières enseignées
     TeacherClassAssignment.query.filter_by(user_id=user.id).delete()
-    assigned_ids = [int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()]
+    assigned_ids = list(dict.fromkeys(int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()))
+    valid_assigned_ids: set[int] = set()
     for cid in assigned_ids:
         cls_obj = db.session.get(AcademicClass, cid)
         if cls_obj and user_can_access_establishment(current_user, cls_obj.establishment_id):
             db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))
+            valid_assigned_ids.add(cid)
+
+    if "subject_ids_present" in request.form:
+        accessible_subject_class_ids = {
+            cls.id
+            for cls in AcademicClass.query.join(SchoolYear).all()
+            if _is_post_primary_secondary_cycle(cls.cycle_name)
+            and user_can_access_establishment(current_user, cls.establishment_id or cls.school_year.establishment_id)
+        }
+        if accessible_subject_class_ids:
+            Subject.query.filter(
+                Subject.teacher_id == user.id,
+                Subject.class_id.in_(accessible_subject_class_ids),
+            ).update({Subject.teacher_id: None}, synchronize_session=False)
+        active_role_codes = {role.code for role in ensure_user_role_synced(user)}
+        requested_subject_ids = {
+            int(sid) for sid in request.form.getlist("subject_ids[]") if sid.isdigit()
+        }
+        if ROLE_ENSEIGNANT in active_role_codes and valid_assigned_ids and requested_subject_ids:
+            subjects = Subject.query.filter(
+                Subject.id.in_(requested_subject_ids),
+                Subject.class_id.in_(valid_assigned_ids),
+                Subject.is_active.is_(True),
+            ).all()
+            for subject in subjects:
+                academic_class = db.session.get(AcademicClass, subject.class_id)
+                if academic_class and _is_post_primary_secondary_cycle(academic_class.cycle_name):
+                    subject.teacher_id = user.id
 
     if "student_ids_present" in request.form:
         ParentStudentLink.query.filter_by(user_id=user.id).delete()
@@ -402,7 +454,8 @@ def update_user(user_id: int):
         link.student_id for link in ParentStudentLink.query.filter_by(user_id=user.id).all()
     }
     access_scope_changed = (
-        previous_access_state != (user.is_active, user.suspended_until)
+        username_changed
+        or previous_access_state != (user.is_active, user.suspended_until)
         or previous_establishment_id != user.establishment_id
         or previous_class_scopes != current_class_scopes
         or previous_student_scopes != current_student_scopes

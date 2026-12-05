@@ -206,7 +206,7 @@
                                     {% if can_update_user %}
                                     <button class="btn btn-sm btn-outline-primary" type="button"
                                             data-bs-toggle="collapse" data-bs-target="#editUser{{ u.id }}">
-                                        Gérer
+                                        Modifier
                                     </button>
                                     {% endif %}
                                 </div>
@@ -217,10 +217,15 @@
                             <td colspan="5" class="p-3">
                                 <div class="row g-3">
                                     <div class="col-md-8">
-                                        <form method="post" action="{{ url_for('admin.update_user', user_id=u.id) }}">
+                                        <form method="post" action="{{ url_for('admin.update_user', user_id=u.id) }}" class="edit-user-form" data-edit-user-id="{{ u.id }}">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <input type="hidden" name="student_ids_present" value="1">
+                                            <input type="hidden" name="subject_ids_present" value="1">
                                             <div class="row g-2 mb-2">
+                                                <div class="col-sm-6">
+                                                    <label class="form-label small">Identifiant de connexion</label>
+                                                    <input type="text" name="username" class="form-control form-control-sm" value="{{ u.username }}" minlength="3" required {% if u.id == current_user.id %}readonly{% endif %}>
+                                                </div>
                                                 <div class="col-sm-6">
                                                     <label class="form-label small">Nom complet</label>
                                                     <input type="text" name="full_name" class="form-control form-control-sm" value="{{ u.full_name }}" required>
@@ -246,7 +251,7 @@
                                                     {% for r in available_roles %}
                                                     <div class="form-check">
                                                         <input class="form-check-input" type="checkbox" name="role_ids[]" value="{{ r.id }}"
-                                                               id="u{{ u.id }}_r{{ r.id }}"
+                                                               id="u{{ u.id }}_r{{ r.id }}" data-edit-role-code="{{ r.code }}"
                                                                {% if r.id in assigned_rids or (not assigned_rids and u.role == r.code) %}checked{% endif %}
                                                                {% if u.id == current_user.id %}disabled{% endif %}>
                                                         <label class="form-check-label small" for="u{{ u.id }}_r{{ r.id }}">
@@ -308,10 +313,21 @@
                                                     {% for cls in all_classes %}
                                                     <div class="form-check form-check-inline">
                                                         <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}"
-                                                               id="u{{ u.id }}_cls{{ cls.id }}" {% if cls.id in assigned_cids %}checked{% endif %}>
+                                                               id="u{{ u.id }}_cls{{ cls.id }}" data-edit-class-id="{{ cls.id }}" {% if cls.id in assigned_cids %}checked{% endif %}>
                                                         <label class="form-check-label small" for="u{{ u.id }}_cls{{ cls.id }}">
                                                             {{ cls.school_year.label }} : {{ cls.name }}{% if cls.cycle_name %} · {{ cls.cycle_name }}{% endif %}
                                                         </label>
+                                                        {% if class_subjects.get(cls.id) %}
+                                                        <div class="edit-teacher-subjects ms-4 mt-1 mb-2" data-edit-subject-class-id="{{ cls.id }}" hidden>
+                                                            <div class="small text-muted mb-1">Matières enseignées dans cette classe :</div>
+                                                            {% for subject in class_subjects.get(cls.id, []) %}
+                                                            <div class="form-check form-check-inline">
+                                                                <input class="form-check-input" type="checkbox" name="subject_ids[]" value="{{ subject.id }}" id="u{{ u.id }}_subj{{ subject.id }}" {% if subject.teacher_id == u.id %}checked{% endif %}>
+                                                                <label class="form-check-label small" for="u{{ u.id }}_subj{{ subject.id }}">{{ subject.name }}</label>
+                                                            </div>
+                                                            {% endfor %}
+                                                        </div>
+                                                        {% endif %}
                                                     </div>
                                                     {% endfor %}
                                                 </div>
@@ -380,6 +396,27 @@
     };
     [...roleInputs, ...classInputs].forEach(input => input.addEventListener('change', syncSubjectPickers));
     syncSubjectPickers();
+})();
+</script>
+<script>
+(() => {
+    document.querySelectorAll('.edit-user-form').forEach(form => {
+        const roleInputs = [...form.querySelectorAll('[data-edit-role-code]')];
+        const classInputs = [...form.querySelectorAll('[data-edit-class-id]')];
+        const syncSubjectPickers = () => {
+            const isTeacher = roleInputs.some(input => input.checked && input.dataset.editRoleCode === 'ENSEIGNANT');
+            classInputs.forEach(classInput => {
+                const picker = form.querySelector(`[data-edit-subject-class-id="${classInput.dataset.editClassId}"]`);
+                if (!picker) return;
+                picker.hidden = !(isTeacher && classInput.checked);
+                if (!isTeacher || !classInput.checked) {
+                    picker.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = false; });
+                }
+            });
+        };
+        [...roleInputs, ...classInputs].forEach(input => input.addEventListener('change', syncSubjectPickers));
+        syncSubjectPickers();
+    });
 })();
 </script>
 {% endblock %}
