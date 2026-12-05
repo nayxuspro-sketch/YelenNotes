@@ -135,21 +135,20 @@ def schooling_balance_for_enrollment(enrollment: ClassEnrollment) -> dict[str, D
     }
 
 
-def applicable_fee_schedules(enrollment: ClassEnrollment) -> list[FeeSchedule]:
-    """Renvoie les rubriques actives de l'année et du niveau de l'inscription."""
+def applicable_fee_schedules(enrollment: ClassEnrollment, *, include_inactive: bool = False) -> list[FeeSchedule]:
+    """Renvoie les rubriques de l'année et du niveau d'inscription.
+
+    Les rubriques désactivées ne sont incluses qu'au règlement d'un solde historique.
+    """
     level = (enrollment.academic_class.level_label or "").strip()
-    return (
-        FeeSchedule.query.join(FinanceCategory)
-        .filter(
-            FeeSchedule.establishment_id == (enrollment.academic_class.establishment_id or enrollment.academic_class.school_year.establishment_id or 1),
-            FeeSchedule.school_year_id == enrollment.academic_class.school_year_id,
-            FeeSchedule.is_active.is_(True),
-            FinanceCategory.is_active.is_(True),
-            or_(FeeSchedule.academic_level.is_(None), FeeSchedule.academic_level == level),
-        )
-        .order_by(FinanceCategory.name, FeeSchedule.name, FeeSchedule.id)
-        .all()
+    query = FeeSchedule.query.join(FinanceCategory).filter(
+        FeeSchedule.establishment_id == (enrollment.academic_class.establishment_id or enrollment.academic_class.school_year.establishment_id or 1),
+        FeeSchedule.school_year_id == enrollment.academic_class.school_year_id,
+        or_(FeeSchedule.academic_level.is_(None), FeeSchedule.academic_level == level),
     )
+    if not include_inactive:
+        query = query.filter(FeeSchedule.is_active.is_(True), FinanceCategory.is_active.is_(True))
+    return query.order_by(FinanceCategory.name, FeeSchedule.name, FeeSchedule.id).all()
 
 
 def record_student_payment(
@@ -168,8 +167,6 @@ def record_student_payment(
     establishment_id = enrollment.academic_class.establishment_id or enrollment.academic_class.school_year.establishment_id or 1
     if schedule.establishment_id != establishment_id or schedule.school_year_id != enrollment.academic_class.school_year_id:
         raise FinanceValidationError("Cette rubrique n'appartient pas à l'année et à l'établissement de l'élève.")
-    if not schedule.is_active or not schedule.category.is_active:
-        raise FinanceValidationError("Cette rubrique est désactivée.")
     level = (enrollment.academic_class.level_label or "").strip()
     if schedule.academic_level and schedule.academic_level != level:
         raise FinanceValidationError("Cette rubrique ne s'applique pas au niveau de l'élève.")
@@ -187,10 +184,17 @@ def record_student_payment(
     if payment_date is None:
         raise FinanceValidationError("La date du paiement est obligatoire.")
     school_year = enrollment.academic_class.school_year
-    if not school_year.start_date <= payment_date <= school_year.end_date:
+    if school_year.start_date and payment_date < school_year.start_date:
         raise FinanceValidationError(
-            f"La date du paiement doit être comprise dans l'année scolaire de la classe ({school_year.label})."
+            f"La date du paiement précède le début de l'année scolaire de la rubrique ({school_year.label})."
         )
+    is_prior_year_credit_payment = bool(
+        school_year.end_date and payment_date > school_year.end_date and remaining > 0
+    )
+    if school_year.end_date and payment_date > school_year.end_date and not is_prior_year_credit_payment:
+        raise FinanceValidationError("Aucun solde antérieur à régler pour cette rubrique.")
+    if (not schedule.is_active or not schedule.category.is_active) and not is_prior_year_credit_payment:
+        raise FinanceValidationError("Cette rubrique est désactivée.")
     clean_method = (payment_method or "").strip()
     if clean_method not in PAYMENT_METHODS:
         raise FinanceValidationError("Choisissez un mode de paiement valide.")

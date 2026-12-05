@@ -7,6 +7,7 @@ from conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
+    ClassEnrollment,
     EnrollmentStudentStatus,
     EvaluationPeriod,
     FeeCategoryTotal,
@@ -15,6 +16,7 @@ from yelen_notes.models import (
     StudentPayment,
     StudentPaymentReceipt,
     StudentStatus,
+    SchoolYear,
 )
 from yelen_notes.services.finance_service import (
     FinanceValidationError,
@@ -162,7 +164,7 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
         follow_redirects=True,
     )
     invalid_html = invalid_payment.get_data(as_text=True)
-    assert "année scolaire de la classe" in invalid_html and "2026-2027" in invalid_html
+    assert "précède le début" in invalid_html and "2026-2027" in invalid_html
     with app.app_context():
         assert StudentPayment.query.filter_by(enrollment_id=enrollment_id).count() == 0
 
@@ -240,6 +242,96 @@ def test_receipt_hero_shows_only_the_current_receipt_amount(app, client, configu
         hero_start = html.index('<section class="receipt-paid-hero"')
         hero_end = html.index("</section>", hero_start)
         assert f"<strong>{expected_amount} <small>FCFA</small></strong>" in html[hero_start:hero_end]
+
+
+def test_student_can_pay_outstanding_credit_from_a_previous_school_year(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        current_enrollment = _enrollment(configured_school)
+        old_year = SchoolYear(
+            establishment_id=1,
+            label="2025-2026",
+            start_date=date(2025, 10, 1),
+            end_date=date(2026, 6, 30),
+            age_reference_date=date(2025, 10, 1),
+            status="CLOTUREE",
+        )
+        db.session.add(old_year)
+        db.session.flush()
+        old_class = AcademicClass(
+            establishment_id=1,
+            school_year_id=old_year.id,
+            name="CM2 A 2025-2026",
+            level_label="CM2",
+            director_name="Directeur Test",
+            titulaire_name="Titulaire Test",
+        )
+        db.session.add(old_class)
+        db.session.flush()
+        old_enrollment = ClassEnrollment(
+            student_id=current_enrollment.student_id,
+            class_id=old_class.id,
+            roll_number=1,
+            is_active=False,
+        )
+        category = FinanceCategory(establishment_id=1, name="Scolarité antérieure", is_schooling=True)
+        db.session.add_all([old_enrollment, category])
+        db.session.flush()
+        schedule = FeeSchedule(
+            establishment_id=1,
+            school_year_id=old_year.id,
+            category_id=category.id,
+            name="Tranche ancienne",
+            academic_level="CM2",
+            amount_due=Decimal("8000.00"),
+            is_active=True,
+        )
+        db.session.add(schedule)
+        db.session.commit()
+        record_student_payment(
+            enrollment=old_enrollment,
+            schedule=schedule,
+            amount=Decimal("3000.00"),
+            payment_date=date(2026, 3, 10),
+            due_date=date(2026, 6, 30),
+        )
+        db.session.commit()
+        schedule.is_active = False
+        db.session.commit()
+        enrollment_id, year_id, schedule_id = old_enrollment.id, old_year.id, schedule.id
+        student_name = current_enrollment.student.full_name
+
+    page = client.get(f"/comptabilite/paiement?school_year_id={year_id}&enrollment_id={enrollment_id}")
+    assert page.status_code == 200
+    page_html = page.get_data(as_text=True)
+    assert student_name in page_html
+    assert "solde d’une année antérieure" in page_html
+    assert "5000,00 FCFA" in page_html
+    token = extract_csrf_token(page.data)
+    response = client.post(
+        "/comptabilite/paiement",
+        data={
+            "csrf_token": token,
+            "school_year_id": year_id,
+            "enrollment_id": enrollment_id,
+            "fee_schedule_ids": [schedule_id],
+            f"payment_amount_{schedule_id}": "5000",
+            "payment_date": "2026-11-25",
+            "payment_method": "Espèces",
+            "due_date": "",
+        },
+    )
+    assert response.status_code == 302
+    receipt_page = client.get(response.headers["Location"])
+    assert receipt_page.status_code == 200
+    assert "5000,00 <small>FCFA</small>" in receipt_page.get_data(as_text=True)
+    with app.app_context():
+        new_payment = StudentPayment.query.filter_by(enrollment_id=enrollment_id).order_by(StudentPayment.id.desc()).first()
+        assert new_payment.payment_date == date(2026, 11, 25)
+        assert new_payment.fee_schedule.school_year.label == "2025-2026"
 
 
 def test_finance_module_is_hidden_and_denied_without_network_license(app, client, configured_school):

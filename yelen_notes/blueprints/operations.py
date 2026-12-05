@@ -1928,26 +1928,36 @@ def student_payment_record():
         abort(403)
     if not has_permission(current_user, "accounting.create"):
         abort(403)
-    selected_year = get_selected_school_year()
-    if selected_year is None or (selected_year.establishment_id or 1) != est_id:
-        selected_year = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).first()
-    if selected_year is None:
+    available_school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
+    if not available_school_years:
         flash("Aucune année scolaire n'est configurée.", "warning")
         return redirect(url_for("operations.accounting_manage"))
-
-    enrollments = (
-        ClassEnrollment.query.join(AcademicClass)
-        .filter(
-            AcademicClass.school_year_id == selected_year.id,
-            AcademicClass.establishment_id == est_id,
-            ClassEnrollment.is_active.is_(True),
-        )
-        .order_by(AcademicClass.name, ClassEnrollment.roll_number)
-        .all()
+    default_year = get_selected_school_year()
+    if default_year is None or default_year.id not in {year.id for year in available_school_years}:
+        default_year = available_school_years[0]
+    requested_year_id = request.args.get("school_year_id", type=int) or request.form.get("school_year_id", type=int)
+    selected_year = next((year for year in available_school_years if year.id == requested_year_id), default_year)
+    historical_credit_mode = bool(
+        selected_year.is_closed or (selected_year.end_date and selected_year.end_date < date.today())
     )
+
+    enrollments_query = ClassEnrollment.query.join(AcademicClass).filter(
+        AcademicClass.school_year_id == selected_year.id,
+        AcademicClass.establishment_id == est_id,
+    )
+    if not historical_credit_mode:
+        enrollments_query = enrollments_query.filter(ClassEnrollment.is_active.is_(True))
+    enrollments = enrollments_query.order_by(AcademicClass.name, ClassEnrollment.roll_number).all()
     enrollment_id = request.args.get("enrollment_id", type=int) or request.form.get("enrollment_id", type=int)
     selected_enrollment = next((item for item in enrollments if item.id == enrollment_id), None)
-    schedules = applicable_fee_schedules(selected_enrollment) if selected_enrollment else []
+    schedules = applicable_fee_schedules(
+        selected_enrollment, include_inactive=historical_credit_mode
+    ) if selected_enrollment else []
+    if historical_credit_mode and selected_enrollment:
+        schedules = [
+            schedule for schedule in schedules
+            if remaining_for_schedule(selected_enrollment.id, schedule) > 0
+        ]
     schedule_id = request.args.get("schedule_id", type=int) or request.form.get("fee_schedule_id", type=int)
     selected_schedule = next((item for item in schedules if item.id == schedule_id), None)
 
@@ -2008,7 +2018,12 @@ def student_payment_record():
         except (FinanceValidationError, InvalidOperation, ValueError) as exc:
             db.session.rollback()
             flash(str(exc) or "Données de paiement invalides.", "danger")
-            return redirect(url_for("operations.student_payment_record", enrollment_id=enrollment_id, schedule_id=schedule_id))
+            return redirect(url_for(
+                "operations.student_payment_record",
+                school_year_id=selected_year.id,
+                enrollment_id=enrollment_id,
+                schedule_id=schedule_id,
+            ))
 
     balances = [
         {
@@ -2023,6 +2038,8 @@ def student_payment_record():
     return render_template(
         "operations/student_payment.html",
         selected_year=selected_year,
+        available_school_years=available_school_years,
+        historical_credit_mode=historical_credit_mode,
         enrollments=enrollments,
         selected_enrollment=selected_enrollment,
         schedules=schedules,
