@@ -992,6 +992,9 @@ class Subject(db.Model):
     )
     name = db.Column(String(120), nullable=False)
     short_label = db.Column(String(30), nullable=True)
+    cycle_name = db.Column(String(80), nullable=True)
+    level_label = db.Column(String(80), nullable=True)
+    teacher_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     coefficient = db.Column(Numeric(8, 3), nullable=False, default=Decimal("1.000"))
     min_score = db.Column(Numeric(8, 3), nullable=False, default=Decimal("0.000"))
     max_score = db.Column(Numeric(8, 3), nullable=False)
@@ -1004,6 +1007,7 @@ class Subject(db.Model):
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     academic_class = db.relationship("AcademicClass", back_populates="subjects")
+    teacher = db.relationship("User", foreign_keys=[teacher_id])
 
 
 class Student(db.Model):

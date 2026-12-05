@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
@@ -28,6 +28,7 @@ from yelen_notes.models import (
     SchoolYear,
     Subject,
     TeacherClassAssignment,
+    User,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -60,6 +61,40 @@ def _available_establishment_cycles(user) -> list[str]:
             cycles.append(cycle_name)
             known.add(cycle_name.casefold())
     return cycles
+
+
+def _subject_level_options(user, academic_class: AcademicClass) -> list[str]:
+    """Niveaux déjà rencontrés dans les classes accessibles de l'établissement."""
+    levels = {
+        (class_item.level_label or "").strip()
+        for class_item in get_accessible_classes_query(user).all()
+        if (class_item.level_label or "").strip()
+    }
+    if academic_class.level_label:
+        levels.add(academic_class.level_label.strip())
+    if not levels:
+        levels.add(academic_class.name)
+    return sorted(levels, key=str.casefold)
+
+
+def _teachers_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[User]:
+    """Personnels actifs affectés à au moins une classe du cycle, dans le même établissement."""
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    teachers = (
+        db.session.query(User)
+        .join(TeacherClassAssignment, TeacherClassAssignment.user_id == User.id)
+        .join(AcademicClass, AcademicClass.id == TeacherClassAssignment.class_id)
+        .join(SchoolYear, SchoolYear.id == AcademicClass.school_year_id)
+        .filter(
+            User.is_active.is_(True),
+            AcademicClass.cycle_name == cycle_name,
+            db.func.coalesce(AcademicClass.establishment_id, SchoolYear.establishment_id) == establishment_id,
+        )
+        .distinct()
+        .order_by(User.full_name, User.username)
+        .all()
+    )
+    return [teacher for teacher in teachers if not teacher.is_suspended()]
 
 
 def _parse_dec(raw: str | None, field_label: str) -> Decimal:
@@ -149,6 +184,9 @@ def classes_list():
                             class_id=ac.id,
                             name=subj.name,
                             short_label=subj.short_label,
+                            cycle_name=subj.cycle_name,
+                            level_label=subj.level_label,
+                            teacher_id=subj.teacher_id,
                             coefficient=subj.coefficient,
                             min_score=subj.min_score,
                             max_score=subj.max_score,
@@ -302,6 +340,19 @@ def subjects_entry_shortcut():
     return redirect(url_for("academics.classes_list"))
 
 
+@academics_bp.route("/classes/<int:class_id>/matieres/enseignants")
+@permission_required("subjects.view", module="subjects")
+def subject_teachers(class_id: int):
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    if not user_can_view_class(current_user, academic_class.id):
+        abort(403)
+    cycle_name = (request.args.get("cycle") or "").strip()
+    if cycle_name not in _available_establishment_cycles(current_user):
+        return jsonify({"teachers": []}), 400
+    teachers = _teachers_for_cycle(academic_class, cycle_name)
+    return jsonify({"teachers": [{"id": teacher.id, "name": teacher.full_name} for teacher in teachers]})
+
+
 @academics_bp.route("/classes/<int:class_id>/matieres", methods=["GET", "POST"])
 @permission_required("subjects.view", module="subjects")
 def class_subjects(class_id: int):
@@ -317,6 +368,10 @@ def class_subjects(class_id: int):
     can_edit = user_can_manage_class_subjects(current_user, ac)
     policy = resolve_policy_for_class(ac)
     default_ref_scale = policy.general_average_scale if policy else Decimal("10.00")
+    cycle_options = _available_establishment_cycles(current_user)
+    level_options = _subject_level_options(current_user, ac)
+    default_cycle = ac.cycle_name if ac.cycle_name in cycle_options else (cycle_options[0] if cycle_options else "")
+    initial_teachers = _teachers_for_cycle(ac, default_cycle) if default_cycle else []
 
     if request.method == "POST":
         if not can_edit or not has_permission(current_user, "subjects.create"):
@@ -361,6 +416,9 @@ def class_subjects(class_id: int):
                         class_id=ac.id,
                         name=src_s.name,
                         short_label=src_s.short_label,
+                        cycle_name=src_s.cycle_name,
+                        level_label=src_s.level_label,
+                        teacher_id=src_s.teacher_id,
                         coefficient=src_s.coefficient,
                         min_score=src_s.min_score,
                         max_score=src_s.max_score,
@@ -392,6 +450,10 @@ def class_subjects(class_id: int):
         display_order = request.form.get("display_order", type=int)
         include_in_average = request.form.get("include_in_average") == "1"
         allow_exemption = request.form.get("allow_exemption") == "1"
+        submitted_cycles = request.form.getlist("cycle_name")
+        cycle_name = submitted_cycles[0] if len(submitted_cycles) == 1 else ""
+        level_label = (request.form.get("level_label") or "").strip()
+        teacher_id = request.form.get("teacher_id", type=int)
 
         try:
             coef = _parse_dec(request.form.get("coefficient"), "Coefficient")
@@ -403,6 +465,14 @@ def class_subjects(class_id: int):
             return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
         errors: list[str] = []
+        if len(submitted_cycles) != 1 or cycle_name not in cycle_options:
+            errors.append("Cochez exactement un cycle existant dans l'établissement.")
+        if not level_label or level_label not in level_options:
+            errors.append("Le niveau de la matière est obligatoire et doit être sélectionné dans la liste.")
+        eligible_teachers = _teachers_for_cycle(ac, cycle_name) if cycle_name in cycle_options else []
+        eligible_teacher_ids = {teacher.id for teacher in eligible_teachers}
+        if teacher_id is None or teacher_id not in eligible_teacher_ids:
+            errors.append("Sélectionnez un enseignant actif affecté à une classe de ce cycle.")
         if not name:
             errors.append("Le nom de la matière est obligatoire.")
         if coef <= 0:
@@ -433,6 +503,9 @@ def class_subjects(class_id: int):
             class_id=ac.id,
             name=name,
             short_label=short_label,
+            cycle_name=cycle_name,
+            level_label=level_label,
+            teacher_id=teacher_id,
             coefficient=coef,
             min_score=min_s,
             max_score=max_s,
@@ -476,6 +549,10 @@ def class_subjects(class_id: int):
         subjects=subjects,
         policy=policy,
         default_ref_scale=default_ref_scale,
+        cycle_options=cycle_options,
+        level_options=level_options,
+        default_cycle=default_cycle,
+        initial_teachers=initial_teachers,
         can_edit=can_edit,
     )
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from tests.conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import AcademicClass, ROLE_ENSEIGNANT, TeacherClassAssignment, User
 
 
 def test_complete_school_workflow_over_http(app, client):
@@ -127,6 +129,14 @@ def test_complete_school_workflow_over_http(app, client):
         follow_redirects=True,
     )
     assert r.status_code == 200
+    with app.app_context():
+        teacher = User(username="teacher_cm2", full_name="Mme Enseignante", role=ROLE_ENSEIGNANT, is_active=True)
+        teacher.set_password("TeacherPassword2026!")
+        db.session.add(teacher)
+        db.session.flush()
+        db.session.add(TeacherClassAssignment(user_id=teacher.id, class_id=1, can_edit_grades=True))
+        db.session.commit()
+        teacher_id = teacher.id
 
     for subj_name, short, max_s, coef in [("Lecture", "Lect", "10", "2"), ("Calcul", "Calc", "20", "2")]:
         tok = extract_csrf_token(client.get("/classes/1/matieres").data)
@@ -136,6 +146,9 @@ def test_complete_school_workflow_over_http(app, client):
                 "csrf_token": tok,
                 "name": subj_name,
                 "short_label": short,
+                "cycle_name": "Primaire",
+                "level_label": "CM2",
+                "teacher_id": str(teacher_id),
                 "min_score": "0",
                 "max_score": max_s,
                 "reference_scale": "10",

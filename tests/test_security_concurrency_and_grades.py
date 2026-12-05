@@ -427,6 +427,9 @@ def test_teacher_can_add_and_update_subjects_and_scales_for_assigned_class_only(
     """Vérifie que le titulaire peut ajouter/modifier les matières et barèmes de sa classe uniquement."""
     with app.app_context():
         ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
+        cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
+        cm2.cycle_name = "Primaire"
+        ce1.cycle_name = "Primaire"
         ce1_subj = Subject(
             class_id=ce1.id,
             name="Dessin CE1",
@@ -464,6 +467,9 @@ def test_teacher_can_add_and_update_subjects_and_scales_for_assigned_class_only(
             "csrf_token": tok,
             "name": "Histoire-Géographie",
             "short_label": "Hist-Géo",
+            "cycle_name": "Primaire",
+            "level_label": "CM2",
+            "teacher_id": str(configured_school["titulaire_id"]),
             "display_order": "10",
             "min_score": "0",
             "max_score": "20",
@@ -483,6 +489,9 @@ def test_teacher_can_add_and_update_subjects_and_scales_for_assigned_class_only(
         assert float(created.max_score) == 20.0
         assert float(created.reference_scale) == 10.0
         assert float(created.coefficient) == 2.0
+        assert created.cycle_name == "Primaire"
+        assert created.level_label == "CM2"
+        assert created.teacher_id == configured_school["titulaire_id"]
         created_id = created.id
 
     # 3. Modification du barème et du coefficient de cette matière par le titulaire
