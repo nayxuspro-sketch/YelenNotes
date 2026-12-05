@@ -587,6 +587,8 @@ class EstablishmentSettings(db.Model):
         default="La Patrie ou la Mort, nous Vaincrons",
     )
     establishment_motto = db.Column(String(200), nullable=False, default="")
+    educational_cycles_json = db.Column(Text, nullable=False, default="[]")
+    custom_cycles_json = db.Column(Text, nullable=False, default="[]")
     ceb = db.Column(String(150), nullable=False, default="")
     school_name = db.Column(String(200), nullable=False, default="")
     school_code = db.Column(String(50), nullable=True)

@@ -1,0 +1,60 @@
+import json
+
+from conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import EstablishmentSettings
+
+
+def _login_admin(client):
+    login_page = client.get("/connexion", follow_redirects=True)
+    token = extract_csrf_token(login_page.data)
+    return client.post(
+        "/connexion",
+        data={"username": "admin", "password": "AdminPass2026!", "csrf_token": token},
+        follow_redirects=True,
+    )
+
+
+def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, client, configured_school):
+    assert _login_admin(client).status_code == 200
+    page = client.get("/etablissement")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "Pré-scolaire" in html
+    assert "Primaire" in html
+    assert "Post-primaire et Secondaire" in html
+    token = extract_csrf_token(page.data)
+
+    response = client.post(
+        "/etablissement",
+        data={
+            "csrf_token": token,
+            "country": "Burkina Faso",
+            "motto": "La Patrie ou la Mort, nous Vaincrons",
+            "establishment_motto": "Excellence",
+            "ceb": "CEB de test",
+            "school_name": "Établissement de test",
+            "school_code": "TEST",
+            "locality": "Ouagadougou",
+            "address": "Adresse de test",
+            "phone": "70000000",
+            "email": "test@example.com",
+            "educational_cycles": ["prescolaire", "primaire"],
+            "custom_cycle_names": ["Formation professionnelle", "Formation professionnelle", ""],
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "paramètres de l&#39;établissement ont été enregistrés" in response.get_data(as_text=True)
+
+    with app.app_context():
+        settings = EstablishmentSettings.get_singleton()
+        assert json.loads(settings.educational_cycles_json) == ["prescolaire", "primaire"]
+        assert json.loads(settings.custom_cycles_json) == ["Formation professionnelle"]
+        db.session.expire_all()
+
+    saved_page = client.get("/etablissement")
+    saved_html = saved_page.get_data(as_text=True)
+    assert 'id="cycle_prescolaire" name="educational_cycles" value="prescolaire" checked' in saved_html
+    assert 'id="cycle_primaire" name="educational_cycles" value="primaire" checked' in saved_html
+    assert "Formation professionnelle" in saved_html

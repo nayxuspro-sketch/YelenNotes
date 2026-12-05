@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -51,6 +52,20 @@ from yelen_notes.security import (
 
 settings_bp = Blueprint("settings", __name__)
 
+ESTABLISHMENT_CYCLES = (
+    ("primaire", "Primaire"),
+    ("post_primaire_secondaire", "Post-primaire et Secondaire"),
+    ("prescolaire", "Pré-scolaire"),
+)
+
+
+def _read_json_list(raw: str | None) -> list[str]:
+    try:
+        value = json.loads(raw or "[]")
+    except (TypeError, json.JSONDecodeError):
+        return []
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
 
 def _parse_optional_date(raw: str | None):
     txt = (raw or "").strip()
@@ -91,6 +106,22 @@ def establishment():
                 commit=True,
             )
             abort(403)
+
+        valid_cycle_codes = {code for code, _label in ESTABLISHMENT_CYCLES}
+        selected_cycle_codes = list(dict.fromkeys(
+            code for code in request.form.getlist("educational_cycles") if code in valid_cycle_codes
+        ))
+        canonical_labels = {label.casefold() for _code, label in ESTABLISHMENT_CYCLES}
+        custom_cycle_names = []
+        seen_custom_cycles = set(canonical_labels)
+        for raw_name in request.form.getlist("custom_cycle_names"):
+            name = " ".join((raw_name or "").split())[:80]
+            normalized = name.casefold()
+            if name and normalized not in seen_custom_cycles and len(custom_cycle_names) < 20:
+                custom_cycle_names.append(name)
+                seen_custom_cycles.add(normalized)
+        settings.educational_cycles_json = json.dumps(selected_cycle_codes, ensure_ascii=False)
+        settings.custom_cycles_json = json.dumps(custom_cycle_names, ensure_ascii=False)
 
         settings.country = (request.form.get("country") or "Burkina Faso").strip()[:100]
         settings.motto = (request.form.get("motto") or "").strip()[:200]
@@ -151,6 +182,9 @@ def establishment():
                     settings=settings,
                     years=years,
                     can_edit=can_edit,
+                    establishment_cycles=ESTABLISHMENT_CYCLES,
+                    selected_cycle_codes=selected_cycle_codes,
+                    custom_cycle_names=custom_cycle_names,
                 )
 
         record_audit_log(
@@ -168,6 +202,9 @@ def establishment():
         settings=settings,
         years=years,
         can_edit=can_edit,
+        establishment_cycles=ESTABLISHMENT_CYCLES,
+        selected_cycle_codes=_read_json_list(settings.educational_cycles_json),
+        custom_cycle_names=_read_json_list(settings.custom_cycles_json),
     )
 
 
