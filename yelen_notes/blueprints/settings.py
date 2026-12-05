@@ -120,8 +120,16 @@ def establishment():
             if name and normalized not in seen_custom_cycles and len(custom_cycle_names) < 20:
                 custom_cycle_names.append(name)
                 seen_custom_cycles.add(normalized)
+        selected_custom_values = {
+            " ".join((value or "").split()).casefold()
+            for value in request.form.getlist("selected_custom_cycles")
+        }
+        selected_custom_cycle_names = [
+            name for name in custom_cycle_names if name.casefold() in selected_custom_values
+        ]
         settings.educational_cycles_json = json.dumps(selected_cycle_codes, ensure_ascii=False)
         settings.custom_cycles_json = json.dumps(custom_cycle_names, ensure_ascii=False)
+        settings.selected_custom_cycles_json = json.dumps(selected_custom_cycle_names, ensure_ascii=False)
 
         settings.country = (request.form.get("country") or "Burkina Faso").strip()[:100]
         settings.motto = (request.form.get("motto") or "").strip()[:200]
@@ -185,6 +193,7 @@ def establishment():
                     establishment_cycles=ESTABLISHMENT_CYCLES,
                     selected_cycle_codes=selected_cycle_codes,
                     custom_cycle_names=custom_cycle_names,
+                    selected_custom_cycle_names=selected_custom_cycle_names,
                 )
 
         record_audit_log(
@@ -205,6 +214,7 @@ def establishment():
         establishment_cycles=ESTABLISHMENT_CYCLES,
         selected_cycle_codes=_read_json_list(settings.educational_cycles_json),
         custom_cycle_names=_read_json_list(settings.custom_cycles_json),
+        selected_custom_cycle_names=_read_json_list(settings.selected_custom_cycles_json),
     )
 
 

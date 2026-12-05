@@ -74,18 +74,27 @@
                             </div>
                             {% endfor %}
                         </div>
-                        <label class="form-label" for="custom_cycle_names">Autres cycles</label>
+                        <label class="form-label">Autres cycles</label>
                         <div id="custom-cycle-list">
                             {% for cycle_name in custom_cycle_names %}
-                            <div class="input-group mb-2 custom-cycle-row">
-                                <input class="form-control" type="text" name="custom_cycle_names" value="{{ cycle_name }}" maxlength="80" placeholder="Ex. Formation professionnelle" {% if not can_edit %}disabled{% endif %}>
-                                {% if can_edit %}<button class="btn btn-outline-danger" type="button" data-remove-cycle aria-label="Supprimer ce cycle">×</button>{% endif %}
+                            {% set cycle_id = 'custom_cycle_' ~ loop.index %}
+                            <div class="custom-cycle-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2">
+                                <input class="form-control flex-grow-1" style="min-width:220px" type="text" name="custom_cycle_names" value="{{ cycle_name }}" maxlength="80" placeholder="Ex. Formation professionnelle" {% if not can_edit %}disabled{% endif %}>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input custom-cycle-toggle" type="checkbox" id="{{ cycle_id }}" name="selected_custom_cycles" value="{{ cycle_name }}" {% if cycle_name in selected_custom_cycle_names %}checked{% endif %} {% if not can_edit %}disabled{% endif %}>
+                                    <label class="form-check-label" for="{{ cycle_id }}">Proposé</label>
+                                </div>
+                                {% if can_edit %}<button class="btn btn-sm btn-outline-danger" type="button" data-remove-cycle aria-label="Supprimer {{ cycle_name }}">Supprimer</button>{% endif %}
                             </div>
                             {% endfor %}
                             {% if not custom_cycle_names %}
-                            <div class="input-group mb-2 custom-cycle-row">
-                                <input class="form-control" type="text" id="custom_cycle_names" name="custom_cycle_names" maxlength="80" placeholder="Ex. Formation professionnelle" {% if not can_edit %}disabled{% endif %}>
-                                {% if can_edit %}<button class="btn btn-outline-danger" type="button" data-remove-cycle aria-label="Supprimer ce cycle">×</button>{% endif %}
+                            <div class="custom-cycle-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2">
+                                <input class="form-control flex-grow-1" style="min-width:220px" type="text" name="custom_cycle_names" maxlength="80" placeholder="Ex. Formation professionnelle" {% if not can_edit %}disabled{% endif %}>
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input custom-cycle-toggle" type="checkbox" name="selected_custom_cycles" value="" disabled>
+                                    <label class="form-check-label">Proposé</label>
+                                </div>
+                                {% if can_edit %}<button class="btn btn-sm btn-outline-danger" type="button" data-remove-cycle aria-label="Supprimer ce cycle">Supprimer</button>{% endif %}
                             </div>
                             {% endif %}
                         </div>
@@ -187,24 +196,53 @@
     const addButton = document.getElementById('add-custom-cycle');
     if (!list || !addButton) return;
     const bindRemove = (button) => button.addEventListener('click', () => button.closest('.custom-cycle-row')?.remove());
-    list.querySelectorAll('[data-remove-cycle]').forEach(bindRemove);
+    const bindCycleRow = (row) => {
+        const name = row.querySelector('[name="custom_cycle_names"]');
+        const toggle = row.querySelector('[name="selected_custom_cycles"]');
+        if (!name || !toggle) return;
+        const syncToggle = () => {
+            toggle.value = name.value.trim();
+            toggle.disabled = !toggle.value;
+        };
+        name.addEventListener('input', syncToggle);
+        syncToggle();
+        const remove = row.querySelector('[data-remove-cycle]');
+        if (remove) bindRemove(remove);
+    };
+    list.querySelectorAll('.custom-cycle-row').forEach(bindCycleRow);
     addButton.addEventListener('click', () => {
         const row = document.createElement('div');
-        row.className = 'input-group mb-2 custom-cycle-row';
+        row.className = 'custom-cycle-row d-flex flex-wrap align-items-center gap-2 border rounded p-2 mb-2';
         const input = document.createElement('input');
-        input.className = 'form-control';
+        input.className = 'form-control flex-grow-1';
+        input.style.minWidth = '220px';
         input.type = 'text';
         input.name = 'custom_cycle_names';
         input.maxLength = 80;
         input.placeholder = 'Ex. Formation professionnelle';
+        const checkWrap = document.createElement('div');
+        checkWrap.className = 'form-check form-switch mb-0';
+        const toggle = document.createElement('input');
+        toggle.className = 'form-check-input custom-cycle-toggle';
+        toggle.type = 'checkbox';
+        toggle.name = 'selected_custom_cycles';
+        toggle.value = '';
+        toggle.disabled = true;
+        const toggleId = `custom_cycle_${Date.now()}`;
+        toggle.id = toggleId;
+        const toggleLabel = document.createElement('label');
+        toggleLabel.className = 'form-check-label';
+        toggleLabel.htmlFor = toggleId;
+        toggleLabel.textContent = 'Proposé';
+        checkWrap.append(toggle, toggleLabel);
         const remove = document.createElement('button');
-        remove.className = 'btn btn-outline-danger';
+        remove.className = 'btn btn-sm btn-outline-danger';
         remove.type = 'button';
-        remove.textContent = '×';
+        remove.textContent = 'Supprimer';
         remove.setAttribute('aria-label', 'Supprimer ce cycle');
-        bindRemove(remove);
-        row.append(input, remove);
+        row.append(input, checkWrap, remove);
         list.append(row);
+        bindCycleRow(row);
         input.focus();
     });
 })();

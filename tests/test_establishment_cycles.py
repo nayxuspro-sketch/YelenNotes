@@ -40,7 +40,8 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "phone": "70000000",
             "email": "test@example.com",
             "educational_cycles": ["prescolaire", "primaire"],
-            "custom_cycle_names": ["Formation professionnelle", "Formation professionnelle", ""],
+            "custom_cycle_names": ["Formation professionnelle", "Arts et métiers", "Formation professionnelle", ""],
+            "selected_custom_cycles": ["Formation professionnelle"],
         },
         follow_redirects=True,
     )
@@ -50,11 +51,13 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
     with app.app_context():
         settings = EstablishmentSettings.get_singleton()
         assert json.loads(settings.educational_cycles_json) == ["prescolaire", "primaire"]
-        assert json.loads(settings.custom_cycles_json) == ["Formation professionnelle"]
+        assert json.loads(settings.custom_cycles_json) == ["Formation professionnelle", "Arts et métiers"]
+        assert json.loads(settings.selected_custom_cycles_json) == ["Formation professionnelle"]
         db.session.expire_all()
 
     saved_page = client.get("/etablissement")
     saved_html = saved_page.get_data(as_text=True)
     assert 'id="cycle_prescolaire" name="educational_cycles" value="prescolaire" checked' in saved_html
     assert 'id="cycle_primaire" name="educational_cycles" value="primaire" checked' in saved_html
-    assert "Formation professionnelle" in saved_html
+    assert 'name="selected_custom_cycles" value="Formation professionnelle" checked' in saved_html
+    assert 'name="selected_custom_cycles" value="Arts et métiers" checked' not in saved_html
