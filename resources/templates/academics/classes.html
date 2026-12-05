@@ -20,6 +20,17 @@
     {% endif %}
 </div>
 
+{% if cycle_options %}
+<div class="card mb-4" aria-label="Cycles existants dans l'établissement">
+    <div class="card-body py-3">
+        <div class="small fw-semibold text-muted mb-2">Cycles existants dans l'établissement</div>
+        <div class="d-flex flex-wrap gap-2">
+            {% for cycle in cycle_options %}<span class="badge rounded-pill text-bg-light border px-3 py-2">{{ cycle }}</span>{% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
 {% if not selected_year %}
 <div class="alert alert-warning d-flex align-items-center gap-2">
     {{ icon('alert-triangle', 17) }}

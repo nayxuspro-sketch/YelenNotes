@@ -39,7 +39,7 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "address": "Adresse de test",
             "phone": "70000000",
             "email": "test@example.com",
-            "educational_cycles": ["prescolaire", "primaire"],
+            "educational_cycles": ["prescolaire", "primaire", "post_primaire_secondaire"],
             "custom_cycle_names": ["Formation professionnelle", "Arts et métiers", "Formation professionnelle", ""],
             "selected_custom_cycles": ["Formation professionnelle"],
         },
@@ -50,9 +50,20 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
 
     with app.app_context():
         settings = EstablishmentSettings.get_singleton()
-        assert json.loads(settings.educational_cycles_json) == ["prescolaire", "primaire"]
+        assert json.loads(settings.educational_cycles_json) == ["prescolaire", "primaire", "post_primaire_secondaire"]
         assert json.loads(settings.custom_cycles_json) == ["Formation professionnelle", "Arts et métiers"]
         assert json.loads(settings.selected_custom_cycles_json) == ["Formation professionnelle"]
+        db.session.add(
+            AcademicClass(
+                establishment_id=1,
+                school_year_id=configured_school["year_id"],
+                name="Classe d'un ancien cycle",
+                cycle_name="Ancien cycle",
+                director_name="Direction Test",
+                titulaire_name="Titulaire Test",
+            )
+        )
+        db.session.commit()
         db.session.expire_all()
 
     saved_page = client.get("/etablissement")
@@ -64,7 +75,11 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
 
     class_page = client.get(f"/classes?year_id={configured_school['year_id']}")
     class_html = class_page.get_data(as_text=True)
+    assert "Cycles existants dans l'établissement" in class_html
+    for cycle in ("Pré-scolaire", "Primaire", "Post-primaire et Secondaire", "Formation professionnelle", "Ancien cycle"):
+        assert cycle in class_html
     assert 'name="cycle_name" value="Formation professionnelle"' in class_html
+    assert 'name="cycle_name" value="Ancien cycle"' in class_html
     class_response = client.post(
         "/classes",
         data={

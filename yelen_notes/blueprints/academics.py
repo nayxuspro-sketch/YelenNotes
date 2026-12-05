@@ -50,6 +50,18 @@ from yelen_notes.services.calculation_service import (
 academics_bp = Blueprint("academics", __name__)
 
 
+def _available_establishment_cycles(user) -> list[str]:
+    """Cycles configurés, complétés par les cycles déjà utilisés dans les classes accessibles."""
+    cycles = available_cycles(EstablishmentSettings.get_singleton())
+    known = {cycle.casefold() for cycle in cycles}
+    for academic_class in get_accessible_classes_query(user).all():
+        cycle_name = (academic_class.cycle_name or "").strip()
+        if cycle_name and cycle_name.casefold() not in known:
+            cycles.append(cycle_name)
+            known.add(cycle_name.casefold())
+    return cycles
+
+
 def _parse_dec(raw: str | None, field_label: str) -> Decimal:
     txt = (raw or "").strip().replace(",", ".")
     if not txt:
@@ -73,7 +85,7 @@ def classes_list():
         abort(403)
     can_edit = has_permission(current_user, "classes.create")
     can_update_classes = has_permission(current_user, "classes.update")
-    cycle_options = available_cycles(EstablishmentSettings.get_singleton())
+    cycle_options = _available_establishment_cycles(current_user)
 
     if request.method == "POST":
         if not can_edit or selected_year is None:
@@ -225,7 +237,7 @@ def update_class(class_id: int):
         flash("L'année scolaire est clôturée : les informations historisées de la classe sont figées.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
-    cycle_options = available_cycles(EstablishmentSettings.get_singleton())
+    cycle_options = _available_establishment_cycles(current_user)
     if ac.cycle_name and ac.cycle_name not in cycle_options:
         cycle_options.append(ac.cycle_name)
     submitted_cycles = request.form.getlist("cycle_name")
