@@ -45,6 +45,9 @@ def test_alphabetical_list_and_gender_age_statistics(app, client, configured_sch
     assert "Liste alphabétique par classe" in html
     assert ".alphabetical-page .roster-paper{background:#fff!important;color:#173047!important}" in html
     assert ".alphabetical-page .roster-table tbody td{font-size:11px!important}" in html
+    assert ".alphabetical-page .age-section .table-responsive{overflow:visible!important" in html
+    assert "Effectif total" in html
+    assert '<col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%">' in html
     visible_text = re.sub(r"<[^>]+>", " ", html)
     assert visible_text.index("BADO") < visible_text.index("ZONGO")
     assert "KABORE Fanta" not in html

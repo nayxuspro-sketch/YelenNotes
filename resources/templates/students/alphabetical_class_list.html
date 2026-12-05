@@ -80,7 +80,8 @@
       <div class="section-heading"><div><span class="section-kicker">03 · DÉMOGRAPHIE DE LA CLASSE</span><h2>Répartition par âge et par genre</h2></div><span class="age-reference">Âge au {{ selected_class.school_year.age_reference_date | date_fr }}</span></div>
       <div class="table-responsive">
         <table class="table age-table mb-0">
-          <thead><tr><th>Âge</th><th class="text-end">Filles</th><th class="text-end">Garçons</th><th class="text-end">Effectif</th></tr></thead>
+          <colgroup><col style="width:40%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
+          <thead><tr><th scope="col">Âge</th><th scope="col" class="text-end">Filles</th><th scope="col" class="text-end">Garçons</th><th scope="col" class="text-end">Effectif total</th></tr></thead>
           <tbody>{% for age, counts in age_stats %}<tr><td><strong>{{ age }} ans</strong></td><td class="text-end">{{ counts.F }}</td><td class="text-end">{{ counts.M }}</td><td class="text-end fw-bold">{{ counts.total }}</td></tr>{% else %}<tr><td colspan="4" class="empty-row">Aucun effectif à comptabiliser.</td></tr>{% endfor %}</tbody>
           <tfoot><tr><th>Total général</th><th class="text-end">{{ gender_stats.F }}</th><th class="text-end">{{ gender_stats.M }}</th><th class="text-end">{{ enrollments|length }}</th></tr></tfoot>
         </table>
@@ -143,5 +144,12 @@
 .alphabetical-page .school-country,.alphabetical-page .class-meta span,.alphabetical-page .eyebrow,.alphabetical-page .section-kicker,.alphabetical-page .stat-label{font-size:9px!important}
 .alphabetical-page .table-caption,.alphabetical-page .roster-footer{font-size:10px!important}
 @media print{.alphabetical-page .roster-table{font-size:9pt!important}.alphabetical-page .roster-table thead th{font-size:8pt!important}.alphabetical-page .roster-table tbody td{font-size:9pt!important}.alphabetical-page .school-country,.alphabetical-page .class-meta span,.alphabetical-page .eyebrow,.alphabetical-page .section-kicker,.alphabetical-page .stat-label{font-size:8pt!important}.alphabetical-page .table-caption,.alphabetical-page .roster-footer{font-size:8pt!important}}
+/* Keep every age/gender column on the printed page and allow long rosters to flow naturally. */
+.alphabetical-page .age-table{width:100%!important;max-width:none!important;table-layout:fixed;font-size:12px!important;color:#173047!important}
+.alphabetical-page .age-table th,.alphabetical-page .age-table td{white-space:normal;overflow-wrap:anywhere;color:#173047!important;font-size:12px!important}
+.alphabetical-page .age-table thead th{font-weight:850!important;background:#e5edf2!important;color:#173047!important}
+.alphabetical-page .age-table tfoot th{font-weight:900!important;background:#dce7ed!important;color:#173047!important}
+.alphabetical-page .age-table tbody tr:nth-child(even){background:#f3f7f9!important}
+@media print{.alphabetical-page .age-section{break-inside:auto!important;page-break-inside:auto!important}.alphabetical-page .age-section .table-responsive{overflow:visible!important;max-width:none!important}.alphabetical-page .age-table{display:table!important;width:100%!important;table-layout:fixed!important;font-size:10pt!important;break-inside:auto!important;page-break-inside:auto!important}.alphabetical-page .age-table thead{display:table-header-group!important}.alphabetical-page .age-table tfoot{display:table-row-group!important}.alphabetical-page .age-table tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}.alphabetical-page .age-table th,.alphabetical-page .age-table td{padding:2.2mm 3mm!important;font-size:10pt!important;line-height:1.35!important;overflow-wrap:anywhere!important}.alphabetical-page .age-table thead th{background:#e5edf2!important;color:#173047!important}.alphabetical-page .age-table tfoot th{background:#dce7ed!important;color:#173047!important}.alphabetical-page .age-section .section-heading{break-after:avoid-page!important;page-break-after:avoid!important}}
 </style>
 {% endblock %}
