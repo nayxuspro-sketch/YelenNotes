@@ -86,6 +86,29 @@ def test_complete_school_workflow_over_http(app, client):
     )
     assert r.status_code == 200
 
+    # 4 bis. Configuration du cycle proposé avant toute création de classe
+    settings_page = client.get("/etablissement")
+    tok = extract_csrf_token(settings_page.data)
+    r = client.post(
+        "/etablissement",
+        data={
+            "csrf_token": tok,
+            "country": "Burkina Faso",
+            "motto": "La Patrie ou la Mort, nous Vaincrons",
+            "establishment_motto": "Excellence",
+            "ceb": "CEB de Ouagadougou IV",
+            "school_name": "École Primaire Publique de Pissy",
+            "school_code": "PISSY",
+            "locality": "Ouagadougou",
+            "address": "Pissy",
+            "phone": "70000000",
+            "email": "",
+            "educational_cycles": ["primaire"],
+        },
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+
     # 5. Création d'une classe et de deux matières
     tok = extract_csrf_token(client.get("/classes").data)
     r = client.post(
@@ -94,6 +117,7 @@ def test_complete_school_workflow_over_http(app, client):
             "csrf_token": tok,
             "year_id": "1",
             "name": "CM2",
+            "cycle_name": "Primaire",
             "level_label": "CM2",
             "titulaire_name": "Mme OUÉDRAOGO Salimata",
             "director_title": "Le Directeur",

@@ -2,7 +2,7 @@ import json
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import EstablishmentSettings
+from yelen_notes.models import AcademicClass, EstablishmentSettings
 
 
 def _login_admin(client):
@@ -61,3 +61,25 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
     assert 'id="cycle_primaire" name="educational_cycles" value="primaire" checked' in saved_html
     assert 'name="selected_custom_cycles" value="Formation professionnelle" checked' in saved_html
     assert 'name="selected_custom_cycles" value="Arts et métiers" checked' not in saved_html
+
+    class_page = client.get(f"/classes?year_id={configured_school['year_id']}")
+    class_html = class_page.get_data(as_text=True)
+    assert 'name="cycle_name" value="Formation professionnelle"' in class_html
+    class_response = client.post(
+        "/classes",
+        data={
+            "csrf_token": extract_csrf_token(class_page.data),
+            "year_id": configured_school["year_id"],
+            "name": "Classe professionnelle",
+            "cycle_name": "Formation professionnelle",
+            "level_label": "FP1",
+            "director_name": "Direction Test",
+            "director_title": "Le Directeur",
+            "titulaire_name": "Titulaire Test",
+            "display_order": "5",
+        },
+        follow_redirects=True,
+    )
+    assert class_response.status_code == 200
+    with app.app_context():
+        assert AcademicClass.query.filter_by(name="Classe professionnelle").one().cycle_name == "Formation professionnelle"

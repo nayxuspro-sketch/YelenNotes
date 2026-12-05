@@ -23,6 +23,7 @@ from yelen_notes.models import (
     TIE_MODES,
     AcademicClass,
     CalculationPolicy,
+    EstablishmentSettings,
     GradingScaleItem,
     SchoolYear,
     Subject,
@@ -40,6 +41,7 @@ from yelen_notes.security import (
     user_can_manage_class_subjects,
     user_can_view_class,
 )
+from yelen_notes.services.educational_cycles import available_cycles
 from yelen_notes.services.calculation_service import (
     resolve_policy_for_class,
     validate_grading_scale_intervals,
@@ -71,6 +73,7 @@ def classes_list():
         abort(403)
     can_edit = has_permission(current_user, "classes.create")
     can_update_classes = has_permission(current_user, "classes.update")
+    cycle_options = available_cycles(EstablishmentSettings.get_singleton())
 
     if request.method == "POST":
         if not can_edit or selected_year is None:
@@ -79,6 +82,11 @@ def classes_list():
             flash("Impossible de créer une classe dans une année scolaire clôturée.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
+        submitted_cycles = request.form.getlist("cycle_name")
+        if len(submitted_cycles) != 1 or submitted_cycles[0] not in cycle_options:
+            flash("Cochez exactement un cycle activé dans les paramètres de l'établissement.", "danger")
+            return redirect(url_for("academics.classes_list", year_id=selected_year.id))
+        cycle_name = submitted_cycles[0]
         name = (request.form.get("name") or "").strip()
         level_label = (request.form.get("level_label") or "").strip() or None
         director_name = (request.form.get("director_name") or "").strip()
@@ -99,6 +107,7 @@ def classes_list():
             establishment_id=selected_year.establishment_id or 1,
             school_year_id=selected_year.id,
             name=name,
+            cycle_name=cycle_name,
             level_label=level_label,
             director_name=director_name,
             director_title=director_title,
@@ -172,6 +181,7 @@ def classes_list():
         all_existing_classes=all_existing_classes,
         can_edit=can_edit,
         can_update_classes=can_update_classes,
+        cycle_options=cycle_options,
     )
 
 

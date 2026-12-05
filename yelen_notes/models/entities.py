@@ -702,6 +702,7 @@ class AcademicClass(db.Model):
         index=True,
     )
     name = db.Column(String(60), nullable=False)
+    cycle_name = db.Column(String(80), nullable=True)
     level_label = db.Column(String(30), nullable=True)
     director_name = db.Column(String(150), nullable=False)
     director_title = db.Column(String(100), nullable=False, default="Le Directeur")

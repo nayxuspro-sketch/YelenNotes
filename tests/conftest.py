@@ -121,6 +121,9 @@ def configured_school(app):
 
         settings = EstablishmentSettings.get_singleton()
         settings.school_name = "École Primaire Publique de Tanghin"
+        settings.educational_cycles_json = '["primaire"]'
+        settings.custom_cycles_json = "[]"
+        settings.selected_custom_cycles_json = "[]"
         settings.ceb = "CEB de Ouagadougou II"
         settings.locality = "Ouagadougou"
         settings.active_school_year_id = yr.id

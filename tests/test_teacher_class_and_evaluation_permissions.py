@@ -48,6 +48,7 @@ def test_teacher_can_create_class_and_is_assigned_to_it(app, client, configured_
             "csrf_token": extract_csrf_token(page.data),
             "year_id": configured_school["year_id"],
             "name": "CM1 B",
+            "cycle_name": "Primaire",
             "level_label": "CM1",
             "director_name": "Direction Test",
             "director_title": "Le Directeur",
@@ -64,7 +65,31 @@ def test_teacher_can_create_class_and_is_assigned_to_it(app, client, configured_
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=configured_school["titulaire_id"], class_id=academic_class.id
         ).one()
+        assert academic_class.cycle_name == "Primaire"
         assert assignment.can_edit_grades is True
+
+
+def test_class_creation_requires_exactly_one_enabled_cycle(app, client, configured_school):
+    assert _login_teacher(client).status_code == 200
+    page = client.get(f"/classes?year_id={configured_school['year_id']}")
+    response = client.post(
+        "/classes",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "year_id": configured_school["year_id"],
+            "name": "CM1 sans cycle",
+            "level_label": "CM1",
+            "director_name": "Direction Test",
+            "director_title": "Le Directeur",
+            "titulaire_name": "Titulaire CM2",
+            "display_order": "4",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Cochez exactement un cycle activé" in response.get_data(as_text=True)
+    with app.app_context():
+        assert AcademicClass.query.filter_by(name="CM1 sans cycle").first() is None
 
 
 def test_teacher_can_create_and_manage_periods_only_in_assigned_year(app, client, configured_school):

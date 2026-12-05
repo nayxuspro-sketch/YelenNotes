@@ -36,6 +36,7 @@ from yelen_notes.models import (
     utcnow_naive,
 )
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.educational_cycles import ESTABLISHMENT_CYCLES, read_cycle_list
 from yelen_notes.security import (
     any_permission_required,
     get_accessible_years_query,
@@ -51,21 +52,6 @@ from yelen_notes.security import (
 )
 
 settings_bp = Blueprint("settings", __name__)
-
-ESTABLISHMENT_CYCLES = (
-    ("primaire", "Primaire"),
-    ("post_primaire_secondaire", "Post-primaire et Secondaire"),
-    ("prescolaire", "Pré-scolaire"),
-)
-
-
-def _read_json_list(raw: str | None) -> list[str]:
-    try:
-        value = json.loads(raw or "[]")
-    except (TypeError, json.JSONDecodeError):
-        return []
-    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
-
 
 def _parse_optional_date(raw: str | None):
     txt = (raw or "").strip()
@@ -212,9 +198,9 @@ def establishment():
         years=years,
         can_edit=can_edit,
         establishment_cycles=ESTABLISHMENT_CYCLES,
-        selected_cycle_codes=_read_json_list(settings.educational_cycles_json),
-        custom_cycle_names=_read_json_list(settings.custom_cycles_json),
-        selected_custom_cycle_names=_read_json_list(settings.selected_custom_cycles_json),
+        selected_cycle_codes=read_cycle_list(settings.educational_cycles_json),
+        custom_cycle_names=read_cycle_list(settings.custom_cycles_json),
+        selected_custom_cycle_names=read_cycle_list(settings.selected_custom_cycles_json),
     )
 
 
