@@ -821,9 +821,31 @@ def accounting_manage():
         .limit(200)
         .all()
     )
-    student_receipts = StudentPaymentReceipt.query.filter_by(establishment_id=est_id).order_by(
-        StudentPaymentReceipt.payment_date.desc(), StudentPaymentReceipt.id.desc()
-    ).limit(100).all()
+    receipt_search = (request.args.get("receipt_search") or "").strip()[:100]
+    receipts_query = StudentPaymentReceipt.query.filter_by(establishment_id=est_id)
+    if receipt_search:
+        search_pattern = f"%{receipt_search}%"
+        receipts_query = (
+            receipts_query.join(ClassEnrollment, StudentPaymentReceipt.enrollment_id == ClassEnrollment.id)
+            .join(Student, ClassEnrollment.student_id == Student.id)
+            .filter(or_(
+                StudentPaymentReceipt.receipt_number.ilike(search_pattern),
+                Student.last_name.ilike(search_pattern),
+                Student.first_names.ilike(search_pattern),
+                Student.unique_code.ilike(search_pattern),
+            ))
+        )
+    receipt_count = receipts_query.count()
+    receipt_page_size = 50
+    receipt_page_count = max(1, (receipt_count + receipt_page_size - 1) // receipt_page_size)
+    receipt_page = max(1, request.args.get("receipt_page", type=int) or 1)
+    receipt_page = min(receipt_page, receipt_page_count)
+    student_receipts = (
+        receipts_query.order_by(StudentPaymentReceipt.payment_date.desc(), StudentPaymentReceipt.id.desc())
+        .offset((receipt_page - 1) * receipt_page_size)
+        .limit(receipt_page_size)
+        .all()
+    )
     receipt_summaries = [
         (receipt, sum((Decimal(str(line.amount)) for line in receipt.payments), Decimal("0.00")))
         for receipt in student_receipts
@@ -847,6 +869,10 @@ def accounting_manage():
         entries=entries,
         student_receipts=student_receipts,
         receipt_summaries=receipt_summaries,
+        receipt_search=receipt_search,
+        receipt_count=receipt_count,
+        receipt_page=receipt_page,
+        receipt_page_count=receipt_page_count,
         total_recettes=total_recettes,
         total_depenses=total_depenses,
         solde=(total_recettes - total_depenses),
@@ -2082,5 +2108,6 @@ def student_payment_receipt(payment_id: int):
         assigned_statuses=", ".join(assigned_statuses) if assigned_statuses else "Non Affecté",
         cashier_name=(receipt.recorded_by.full_name if receipt and receipt.recorded_by else payment.recorded_by.full_name if payment.recorded_by else "Agent comptable"),
         qr_data_uri=qr_data_uri,
+        auto_print=request.args.get("print") == "1",
         settings=EstablishmentSettings.get_singleton(),
     )

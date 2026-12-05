@@ -189,18 +189,36 @@
 
 <div class="card mt-4">
     <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>Paiements élèves et reçus récents ({{ student_receipts | length }})</span>
-        {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Nouveau paiement</a>{% endif %}
+        <div>
+            <span class="fw-semibold">Historique des reçus élèves</span>
+            <small class="d-block text-muted">{{ receipt_count }} reçu(s) · page {{ receipt_page }} / {{ receipt_page_count }}</small>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+            <form method="get" action="{{ url_for('operations.accounting_manage') }}" class="d-flex gap-2">
+                <input type="search" name="receipt_search" class="form-control form-control-sm" value="{{ receipt_search }}" placeholder="N° reçu, nom ou matricule" aria-label="Rechercher un ancien reçu">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Rechercher</button>
+                {% if receipt_search %}<a href="{{ url_for('operations.accounting_manage') }}" class="btn btn-sm btn-outline-secondary">Effacer</a>{% endif %}
+            </form>
+            {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Nouveau paiement</a>{% endif %}
+        </div>
     </div>
     <div class="table-responsive"><table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Date</th><th>Reçu</th><th>Élève</th><th>Classe</th><th>Lignes de paiement</th><th class="text-end">Montant total (FCFA)</th></tr></thead>
+        <thead><tr><th>Date</th><th>Reçu</th><th>Élève</th><th>Classe</th><th>Lignes de paiement</th><th class="text-end">Montant total (FCFA)</th><th class="no-print">Action</th></tr></thead>
         <tbody>{% for receipt, receipt_amount in receipt_summaries %}<tr>
             <td>{{ receipt.payment_date | date_fr }}</td>
             <td><a href="{{ url_for('operations.student_payment_receipt', payment_id=receipt.payments[0].id) }}"><code>{{ receipt.receipt_number }}</code></a></td>
-            <td>{{ receipt.enrollment.student.full_name }}</td><td>{{ receipt.enrollment.academic_class.name }}</td>
+            <td>{{ receipt.enrollment.student.full_name }}<br><small class="text-muted">{{ receipt.enrollment.student.unique_code }}</small></td><td>{{ receipt.enrollment.academic_class.name }}</td>
             <td><span class="small text-muted">{{ receipt.payments | length }} ligne(s)</span><br>{% for line in receipt.payments %}<span class="badge text-bg-light border">{{ line.fee_category_name_snapshot }} · {{ line.fee_name_snapshot }}</span>{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
             <td class="text-end fw-semibold">{{ receipt_amount | dec_fr }}</td>
-        </tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">Aucun reçu élève enregistré pour l'instant.</td></tr>{% endfor %}</tbody>
+            <td class="no-print"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('operations.student_payment_receipt', payment_id=receipt.payments[0].id, print=1) }}">{{ icon('printer', 14) }} Imprimer</a></td>
+        </tr>{% else %}<tr><td colspan="7" class="text-center text-muted py-4">{% if receipt_search %}Aucun reçu ne correspond à « {{ receipt_search }} ».{% else %}Aucun reçu élève enregistré pour l'instant.{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
+    {% if receipt_page_count > 1 %}
+    <div class="card-footer d-flex justify-content-between align-items-center no-print">
+        {% if receipt_page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage', receipt_search=receipt_search, receipt_page=receipt_page-1) }}">Précédent</a>{% else %}<span></span>{% endif %}
+        <small class="text-muted">Page {{ receipt_page }} sur {{ receipt_page_count }}</small>
+        {% if receipt_page < receipt_page_count %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage', receipt_search=receipt_search, receipt_page=receipt_page+1) }}">Suivant</a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
 </div>
 {% endblock %}

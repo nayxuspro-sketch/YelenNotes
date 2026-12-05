@@ -323,10 +323,19 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
         receipt = db.session.get(StudentPaymentReceipt, payments[0].receipt_id)
         assert receipt.receipt_number.startswith("REC-2026-")
         assert len(receipt.payments) == 2
+        payment_id = payments[0].id
+        receipt_number = receipt.receipt_number
 
-    accounting_html = client.get("/comptabilite").get_data(as_text=True)
-    assert accounting_html.count('/comptabilite/recu/') == 1
+    accounting_html = client.get(
+        "/comptabilite", query_string={"receipt_search": receipt_number}
+    ).get_data(as_text=True)
+    assert accounting_html.count('/comptabilite/recu/') == 2
     assert "2 ligne(s)" in accounting_html
+    assert "Imprimer" in accounting_html
+    assert receipt_number in accounting_html
+    printable_receipt = client.get(f"/comptabilite/recu/{payment_id}?print=1")
+    assert printable_receipt.status_code == 200
+    assert "window.print();" in printable_receipt.get_data(as_text=True)
 
 
 def test_fee_tranche_can_be_modified_with_payment_history_preserved(app, client, configured_school, monkeypatch):

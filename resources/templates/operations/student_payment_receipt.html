@@ -85,6 +85,8 @@
     </footer>
 </article>
 
+{% if auto_print %}<script>window.addEventListener('load', function () { window.print(); });</script>{% endif %}
+
 <style>
 .payment-receipt{--receipt-ink:#172b4d;--receipt-blue:#174a7e;--receipt-muted:#607086;--receipt-line:#dce4ee;box-sizing:border-box;width:min(100%,1100px);min-height:650px;margin:0 auto;padding:28px 32px;background:#fff;color:#172b4d;font-family:Arial,Helvetica,sans-serif;border:1px solid #dce4ee;border-radius:12px;box-shadow:0 12px 34px rgba(23,43,77,.09);font-size:13px}
 .receipt-header{display:grid;grid-template-columns:92px minmax(0,1fr) 248px;gap:16px;align-items:center;padding-bottom:15px;border-bottom:3px solid var(--receipt-blue);position:relative}
