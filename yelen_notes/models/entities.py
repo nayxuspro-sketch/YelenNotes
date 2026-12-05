@@ -635,6 +635,31 @@ class EstablishmentSettings(db.Model):
         return instance
 
 
+class Titulaire(db.Model):
+    """Titulaire identifié, avec son sexe et les cycles d'enseignement auxquels il est lié."""
+
+    __tablename__ = "titulars"
+    __table_args__ = (
+        CheckConstraint("sex IN ('H', 'F')", name="ck_titulars_sex"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(
+        Integer,
+        ForeignKey("establishments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    full_name = db.Column(String(150), nullable=False)
+    sex = db.Column(String(1), nullable=False)
+    cycle_names_json = db.Column(Text, nullable=False, default="[]")
+    is_active = db.Column(Boolean, nullable=False, default=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
+
+
 class SchoolYear(db.Model):
     """Année scolaire (§4.1 CdC)."""
 

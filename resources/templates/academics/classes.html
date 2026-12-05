@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% from "components/ui.html" import icon, empty_state %}
-{% block title %}Classes & Titulaires{% endblock %}
+{% block title %}Gestion de Classe{% endblock %}
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-4">
     <div>
-        <h1 class="yn-page-title mb-1">Classes et titulariat</h1>
-        <p class="text-muted small mb-0">Structure pédagogique de l'année scolaire, titulaires et responsables historisés.</p>
+        <h1 class="yn-page-title mb-1">Gestion de Classe</h1>
+        <p class="text-muted small mb-0">Créez et gérez les classes de l’établissement et leur cycle d’enseignement.</p>
     </div>
     {% if all_years %}
     <form method="get" action="{{ url_for('academics.classes_list') }}" class="d-flex align-items-center gap-2">
@@ -18,6 +18,7 @@
         </select>
     </form>
     {% endif %}
+    <a href="{{ url_for('titulars.manage_titulars') }}" class="btn btn-sm btn-outline-primary">Gestion des Titulaires</a>
 </div>
 
 {% if cycle_options %}
