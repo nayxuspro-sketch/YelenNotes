@@ -13,7 +13,20 @@ depends_on = None
 def upgrade():
     bind = op.get_bind()
     inspector = sa.inspect(bind)
-    if "subjects" not in inspector.get_table_names():
+    table_names = set(inspector.get_table_names())
+
+    # If an earlier SQLite launch stopped during batch recreation, discard the
+    # stale staging copy only when the original table is still present. If the
+    # swap had already removed the original, restore the staged table instead.
+    if bind.dialect.name == "sqlite" and "_alembic_tmp_subjects" in table_names:
+        if "subjects" in table_names:
+            op.drop_table("_alembic_tmp_subjects")
+        else:
+            op.rename_table("_alembic_tmp_subjects", "subjects")
+        inspector = sa.inspect(bind)
+        table_names = set(inspector.get_table_names())
+
+    if "subjects" not in table_names:
         return
     columns = {column["name"] for column in inspector.get_columns("subjects")}
     with op.batch_alter_table("subjects") as batch_op:
