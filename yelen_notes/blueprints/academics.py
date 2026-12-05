@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import and_, or_
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
@@ -24,6 +25,8 @@ from yelen_notes.models import (
     AcademicClass,
     CalculationPolicy,
     EstablishmentSettings,
+    EducationalCycle,
+    EducationalLevel,
     GradingScaleItem,
     SchoolYear,
     Subject,
@@ -43,6 +46,7 @@ from yelen_notes.security import (
     user_can_view_class,
 )
 from yelen_notes.services.educational_cycles import available_cycles, cycle_director_for, read_cycle_directors
+from yelen_notes.services.cycle_registry import ensure_educational_cycle, ensure_educational_level
 from yelen_notes.services.calculation_service import (
     resolve_policy_for_class,
     validate_grading_scale_intervals,
@@ -63,23 +67,47 @@ def _available_establishment_cycles(user) -> list[str]:
     return cycles
 
 
-def _subject_level_options(user, academic_class: AcademicClass) -> list[str]:
-    """Niveaux déjà rencontrés dans les classes accessibles de l'établissement."""
-    levels = {
-        (class_item.level_label or "").strip()
-        for class_item in get_accessible_classes_query(user).all()
-        if (class_item.level_label or "").strip()
-    }
-    if academic_class.level_label:
-        levels.add(academic_class.level_label.strip())
-    if not levels:
-        levels.add(academic_class.name)
-    return sorted(levels, key=str.casefold)
+def _subject_level_options(user, academic_class: AcademicClass, cycle_name: str) -> list[str]:
+    """Niveaux normalisés et rattachés au cycle choisi."""
+    cycle_key = (cycle_name or "").strip().casefold()
+    if not cycle_key:
+        return [academic_class.level_label or academic_class.name]
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = ensure_educational_cycle(
+        establishment_id,
+        cycle_name,
+        is_active=cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+    )
+    accessible_classes = get_accessible_classes_query(user).all()
+    for class_item in accessible_classes:
+        class_cycle = (class_item.cycle_name or "").strip().casefold()
+        level_name = (class_item.level_label or "").strip()
+        if level_name and (class_cycle == cycle_key or (not class_cycle and class_item.id == academic_class.id)):
+            ensure_educational_level(cycle, level_name)
+    if not EducationalLevel.query.filter_by(cycle_id=cycle.id).first():
+        fallback_level = academic_class.level_label or academic_class.name
+        ensure_educational_level(cycle, fallback_level)
+    return [
+        level.name
+        for level in EducationalLevel.query.filter_by(cycle_id=cycle.id).order_by(EducationalLevel.name).all()
+    ]
 
 
 def _teachers_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[User]:
     """Personnels actifs affectés à au moins une classe du cycle, dans le même établissement."""
     establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = EducationalCycle.query.filter(
+        EducationalCycle.establishment_id == establishment_id,
+        db.func.lower(EducationalCycle.name) == cycle_name.strip().casefold(),
+    ).first()
+    cycle_match = (
+        or_(
+            AcademicClass.cycle_id == cycle.id,
+            and_(AcademicClass.cycle_id.is_(None), db.func.lower(AcademicClass.cycle_name) == cycle_name.strip().casefold()),
+        )
+        if cycle
+        else db.func.lower(AcademicClass.cycle_name) == cycle_name.strip().casefold()
+    )
     teachers = (
         db.session.query(User)
         .join(TeacherClassAssignment, TeacherClassAssignment.user_id == User.id)
@@ -87,7 +115,7 @@ def _teachers_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[
         .join(SchoolYear, SchoolYear.id == AcademicClass.school_year_id)
         .filter(
             User.is_active.is_(True),
-            AcademicClass.cycle_name == cycle_name,
+            cycle_match,
             db.func.coalesce(AcademicClass.establishment_id, SchoolYear.establishment_id) == establishment_id,
         )
         .distinct()
@@ -140,7 +168,11 @@ def classes_list():
         level_label = (request.form.get("level_label") or "").strip() or None
         director_name = (request.form.get("director_name") or "").strip()
         director_title = (request.form.get("director_title") or "Le Directeur").strip()
-        cycle_director = cycle_director_for(establishment_settings, cycle_name)
+        cycle_director = cycle_director_for(
+            establishment_settings,
+            cycle_name,
+            selected_year.establishment_id or 1,
+        )
         if cycle_director:
             director_name = cycle_director["name"]
             director_title = cycle_director["title"]
@@ -156,11 +188,17 @@ def classes_list():
             flash(f"La classe « {name} » existe déjà pour l'année {selected_year.label}.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
+        cycle_record = ensure_educational_cycle(
+            selected_year.establishment_id or 1,
+            cycle_name,
+            is_active=cycle_name in available_cycles(establishment_settings),
+        )
         ac = AcademicClass(
             establishment_id=selected_year.establishment_id or 1,
             school_year_id=selected_year.id,
             name=name,
             cycle_name=cycle_name,
+            cycle_id=cycle_record.id,
             level_label=level_label,
             director_name=director_name,
             director_title=director_title,
@@ -185,14 +223,28 @@ def classes_list():
             source_cls = db.session.get(AcademicClass, copy_subjects_from_id)
             if source_cls is not None and user_can_view_class(current_user, source_cls.id):
                 for subj in source_cls.subjects:
+                    copied_cycle_name = ac.cycle_name or subj.cycle_name
+                    copied_cycle = (
+                        ensure_educational_cycle(
+                            ac.establishment_id or selected_year.establishment_id or 1,
+                            copied_cycle_name,
+                            is_active=copied_cycle_name in available_cycles(establishment_settings),
+                        )
+                        if copied_cycle_name
+                        else None
+                    )
+                    copied_level_name = subj.level_label or ac.level_label
+                    copied_level = ensure_educational_level(copied_cycle, copied_level_name) if copied_cycle and copied_level_name else None
                     db.session.add(
                         Subject(
                             class_id=ac.id,
                             name=subj.name,
                             short_label=subj.short_label,
-                            cycle_name=subj.cycle_name,
-                            level_label=subj.level_label,
-                            teacher_id=subj.teacher_id,
+                            cycle_name=copied_cycle_name,
+                            cycle_id=copied_cycle.id if copied_cycle else None,
+                            level_label=copied_level_name,
+                            level_id=copied_level.id if copied_level else None,
+                            teacher_id=subj.teacher_id if (subj.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
                             coefficient=subj.coefficient,
                             min_score=subj.min_score,
                             max_score=subj.max_score,
@@ -295,7 +347,11 @@ def update_class(class_id: int):
     name = (request.form.get("name") or "").strip()
     director_name = (request.form.get("director_name") or "").strip()
     director_title = (request.form.get("director_title") or "Le Directeur").strip()
-    cycle_director = cycle_director_for(establishment_settings, cycle_name)
+    cycle_director = cycle_director_for(
+        establishment_settings,
+        cycle_name,
+        ac.establishment_id or ac.school_year.establishment_id or 1,
+    )
     if cycle_director and cycle_name != ac.cycle_name:
         director_name = cycle_director["name"]
         director_title = cycle_director["title"]
@@ -317,8 +373,14 @@ def update_class(class_id: int):
         flash(f"Une autre classe porte déjà le nom « {name} » cette année.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
+    cycle_record = ensure_educational_cycle(
+        ac.establishment_id or ac.school_year.establishment_id or 1,
+        cycle_name,
+        is_active=cycle_name in available_cycles(establishment_settings),
+    )
     ac.name = name
     ac.cycle_name = cycle_name
+    ac.cycle_id = cycle_record.id
     ac.level_label = level_label
     ac.director_name = director_name
     ac.director_title = director_title
@@ -362,7 +424,13 @@ def subject_teachers(class_id: int):
     if cycle_name not in _available_establishment_cycles(current_user):
         return jsonify({"teachers": []}), 400
     teachers = _teachers_for_cycle(academic_class, cycle_name)
-    return jsonify({"teachers": [{"id": teacher.id, "name": teacher.full_name} for teacher in teachers]})
+    levels = _subject_level_options(current_user, academic_class, cycle_name)
+    return jsonify(
+        {
+            "teachers": [{"id": teacher.id, "name": teacher.full_name} for teacher in teachers],
+            "levels": levels,
+        }
+    )
 
 
 @academics_bp.route("/classes/<int:class_id>/matieres", methods=["GET", "POST"])
@@ -381,8 +449,8 @@ def class_subjects(class_id: int):
     policy = resolve_policy_for_class(ac)
     default_ref_scale = policy.general_average_scale if policy else Decimal("10.00")
     cycle_options = _available_establishment_cycles(current_user)
-    level_options = _subject_level_options(current_user, ac)
     default_cycle = ac.cycle_name if ac.cycle_name in cycle_options else (cycle_options[0] if cycle_options else "")
+    level_options = _subject_level_options(current_user, ac, default_cycle)
     initial_teachers = _teachers_for_cycle(ac, default_cycle) if default_cycle else []
 
     if request.method == "POST":
@@ -423,14 +491,28 @@ def class_subjects(class_id: int):
                 if src_s.name.strip().lower() in existing_names:
                     continue
                 max_ord += 1
+                copied_cycle_name = ac.cycle_name or src_s.cycle_name
+                copied_cycle = (
+                    ensure_educational_cycle(
+                        ac.establishment_id or ac.school_year.establishment_id or 1,
+                        copied_cycle_name,
+                        is_active=copied_cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+                    )
+                    if copied_cycle_name
+                    else None
+                )
+                copied_level_name = src_s.level_label or ac.level_label
+                copied_level = ensure_educational_level(copied_cycle, copied_level_name) if copied_cycle and copied_level_name else None
                 db.session.add(
                     Subject(
                         class_id=ac.id,
                         name=src_s.name,
                         short_label=src_s.short_label,
-                        cycle_name=src_s.cycle_name,
-                        level_label=src_s.level_label,
-                        teacher_id=src_s.teacher_id,
+                        cycle_name=copied_cycle_name,
+                        cycle_id=copied_cycle.id if copied_cycle else None,
+                        level_label=copied_level_name,
+                        level_id=copied_level.id if copied_level else None,
+                        teacher_id=src_s.teacher_id if (src_s.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
                         coefficient=src_s.coefficient,
                         min_score=src_s.min_score,
                         max_score=src_s.max_score,
@@ -479,8 +561,9 @@ def class_subjects(class_id: int):
         errors: list[str] = []
         if len(submitted_cycles) != 1 or cycle_name not in cycle_options:
             errors.append("Cochez exactement un cycle existant dans l'établissement.")
-        if not level_label or level_label not in level_options:
-            errors.append("Le niveau de la matière est obligatoire et doit être sélectionné dans la liste.")
+        submitted_level_options = _subject_level_options(current_user, ac, cycle_name) if cycle_name in cycle_options else []
+        if not level_label or level_label not in submitted_level_options:
+            errors.append("Le niveau de la matière est obligatoire et doit appartenir au cycle sélectionné.")
         eligible_teachers = _teachers_for_cycle(ac, cycle_name) if cycle_name in cycle_options else []
         eligible_teacher_ids = {teacher.id for teacher in eligible_teachers}
         if teacher_id is None or teacher_id not in eligible_teacher_ids:
@@ -511,12 +594,20 @@ def class_subjects(class_id: int):
             )
             display_order = (int(max_ord) + 1) if max_ord else 1
 
+        subject_cycle = ensure_educational_cycle(
+            ac.establishment_id or ac.school_year.establishment_id or 1,
+            cycle_name,
+            is_active=cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+        )
+        subject_level = ensure_educational_level(subject_cycle, level_label)
         subj = Subject(
             class_id=ac.id,
             name=name,
             short_label=short_label,
             cycle_name=cycle_name,
+            cycle_id=subject_cycle.id,
             level_label=level_label,
+            level_id=subject_level.id,
             teacher_id=teacher_id,
             coefficient=coef,
             min_score=min_s,

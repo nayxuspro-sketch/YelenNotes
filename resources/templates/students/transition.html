@@ -28,13 +28,25 @@
                 </select>
             </div>
             <div class="col-md-5">
-                <label class="form-label">Classe d'accueil (nouvelle année ouverte)</label>
-                <select name="target_class_id" class="form-select" onchange="this.form.submit()">
+                <label class="form-label">Cycle de la classe d'accueil</label>
+                <fieldset class="mb-2" data-transition-cycle-group>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for cycle in cycle_options %}
+                        <div class="form-check border rounded px-2 py-1">
+                            <input class="form-check-input" type="checkbox" id="transition-cycle-{{ loop.index }}" name="target_cycle_name" value="{{ cycle }}" {% if cycle == target_cycle_name %}checked{% endif %}>
+                            <label class="form-check-label small" for="transition-cycle-{{ loop.index }}">{{ cycle }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="form-text">Cochez un cycle pour filtrer les classes d'accueil.</div>
+                </fieldset>
+                <label class="form-label" for="target-class-select">Classe d'accueil (nouvelle année ouverte)</label>
+                <select id="target-class-select" name="target_class_id" class="form-select" onchange="this.form.submit()">
                     <option value="">— Choisir la classe cible —</option>
                     {% for cls in open_target_classes %}
                     {% if not source_class or cls.school_year_id != source_class.school_year_id %}
-                    <option value="{{ cls.id }}" {% if target_class and target_class.id == cls.id %}selected{% endif %}>
-                        {{ cls.school_year.label }} — {{ cls.name }}
+                    <option value="{{ cls.id }}" data-cycle="{{ cls.cycle_name or '' }}" {% if target_class and target_class.id == cls.id %}selected{% endif %}>
+                        {{ cls.school_year.label }} — {{ cls.name }}{% if cls.cycle_name %} · {{ cls.cycle_name }}{% endif %}
                     </option>
                     {% endif %}
                     {% endfor %}
@@ -48,10 +60,11 @@
 </div>
 
 {% if source_class and target_class %}
-<form method="post" action="{{ url_for('students.year_transition') }}">
+<form id="transition-post-form" method="post" action="{{ url_for('students.year_transition') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="source_class_id" value="{{ source_class.id }}">
     <input type="hidden" name="target_class_id" value="{{ target_class.id }}">
+    <input type="hidden" name="target_cycle_name" value="{{ target_cycle_name or target_class.cycle_name or '' }}">
 
     <div class="card">
         <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -111,4 +124,34 @@
     </div>
 </form>
 {% endif %}
+<script>
+(() => {
+    const group = document.querySelector('[data-transition-cycle-group]');
+    const targetSelect = document.getElementById('target-class-select');
+    if (!group || !targetSelect) return;
+    const cycleBoxes = Array.from(group.querySelectorAll('input[name="target_cycle_name"]'));
+    const hiddenCycle = document.querySelector('#transition-post-form input[type="hidden"][name="target_cycle_name"]');
+    const syncOptions = () => {
+        const selected = cycleBoxes.find((box) => box.checked);
+        const key = selected ? selected.value.trim().toLocaleLowerCase() : '';
+        Array.from(targetSelect.options).slice(1).forEach((option) => {
+            const allowed = !key || (option.dataset.cycle || '').trim().toLocaleLowerCase() === key;
+            option.hidden = !allowed;
+            option.disabled = !allowed;
+        });
+        const chosen = targetSelect.selectedOptions[0];
+        if (chosen && chosen.value && chosen.disabled) targetSelect.value = '';
+        if (hiddenCycle) {
+            const current = targetSelect.selectedOptions[0];
+            hiddenCycle.value = selected?.value || current?.dataset.cycle || '';
+        }
+    };
+    cycleBoxes.forEach((box) => box.addEventListener('change', () => {
+        if (box.checked) cycleBoxes.forEach((other) => { if (other !== box) other.checked = false; });
+        syncOptions();
+    }));
+    targetSelect.addEventListener('change', syncOptions);
+    syncOptions();
+})();
+</script>
 {% endblock %}

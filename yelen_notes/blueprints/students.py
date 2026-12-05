@@ -42,6 +42,7 @@ from yelen_notes.services.excel_service import (
     import_students_from_excel,
 )
 from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
+from yelen_notes.services.educational_cycles import available_cycles
 from yelen_notes.services.student_card_service import PhotoValidationError, photo_path, store_student_photo
 from yelen_notes.services.student_status_service import (
     StudentStatusError,
@@ -751,7 +752,28 @@ def year_transition():
     if target_class is not None and not user_can_view_class(current_user, target_class.id):
         abort(403)
 
+    cycle_options = available_cycles(EstablishmentSettings.get_singleton())
+    for class_item in all_classes:
+        cycle_name = (class_item.cycle_name or "").strip()
+        if cycle_name and cycle_name.casefold() not in {item.casefold() for item in cycle_options}:
+            cycle_options.append(cycle_name)
+    target_cycle_name = (
+        request.args.get("target_cycle_name")
+        or request.form.get("target_cycle_name")
+        or (target_class.cycle_name if target_class else "")
+        or ""
+    ).strip()
+
     if request.method == "POST" and source_class and target_class:
+        submitted_target_cycles = request.form.getlist("target_cycle_name")
+        selected_target_cycle = submitted_target_cycles[0] if len(submitted_target_cycles) == 1 else target_class.cycle_name
+        if (
+            len(submitted_target_cycles) > 1
+            or (selected_target_cycle and selected_target_cycle not in cycle_options)
+            or (target_class.cycle_name and selected_target_cycle != target_class.cycle_name)
+        ):
+            flash("Sélectionnez exactement le cycle de la classe d'accueil.", "danger")
+            return redirect(url_for("students.year_transition", source_class_id=source_class.id))
         if target_class.school_year.is_closed:
             flash("La classe cible appartient à une année clôturée.", "danger")
             return redirect(url_for("students.year_transition", source_class_id=source_class.id))
@@ -802,4 +824,6 @@ def year_transition():
         source_class=source_class,
         target_class=target_class,
         source_enrollments=source_enrollments,
+        cycle_options=cycle_options,
+        target_cycle_name=target_cycle_name,
     )

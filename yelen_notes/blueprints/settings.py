@@ -42,6 +42,7 @@ from yelen_notes.services.educational_cycles import (
     read_cycle_directors,
     read_cycle_list,
 )
+from yelen_notes.services.cycle_registry import save_cycle_director, sync_cycle_registry
 from yelen_notes.security import (
     any_permission_required,
     get_accessible_years_query,
@@ -160,6 +161,13 @@ def establishment():
             for error in director_errors:
                 flash(error, "danger")
             return redirect(url_for("settings.establishment"))
+
+        cycle_catalog = [label for _code, label in ESTABLISHMENT_CYCLES] + custom_cycle_names
+        registered_cycles = sync_cycle_registry(cur_est_id, cycle_catalog, active_cycle_labels)
+        for cycle_label in active_cycle_labels:
+            profile = cycle_directors[cycle_label]
+            cycle_record = registered_cycles[cycle_label.casefold()]
+            save_cycle_director(cycle_record, profile["title"], profile["name"])
 
         settings.cycle_directors_json = json.dumps(cycle_directors, ensure_ascii=False)
         settings.educational_cycles_json = json.dumps(selected_cycle_codes, ensure_ascii=False)

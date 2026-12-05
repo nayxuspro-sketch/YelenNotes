@@ -279,7 +279,8 @@
 (() => {
     const group = document.querySelector('[data-subject-cycle-group]');
     const teacherSelect = document.getElementById('subject-teacher');
-    if (!group || !teacherSelect) return;
+    const levelSelect = document.getElementById('subject-level');
+    if (!group || !teacherSelect || !levelSelect) return;
 
     const cycleBoxes = Array.from(group.querySelectorAll('input[name="cycle_name"]'));
     const help = document.getElementById('subject-teacher-help');
@@ -292,11 +293,21 @@
         url.searchParams.set('cycle', cycle);
         teacherSelect.disabled = true;
         teacherSelect.innerHTML = '<option value="">Chargement des enseignants…</option>';
+        levelSelect.innerHTML = '<option value="">Chargement des niveaux…</option>';
         try {
             const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
             if (!response.ok) throw new Error('Liste indisponible');
             const data = await response.json();
             if (currentRequest !== requestNumber) return;
+            const previousLevel = levelSelect.value;
+            levelSelect.innerHTML = '<option value="">— Sélectionner un niveau —</option>';
+            data.levels.forEach((level) => {
+                const option = document.createElement('option');
+                option.value = level;
+                option.textContent = level;
+                levelSelect.appendChild(option);
+            });
+            if (data.levels.includes(previousLevel)) levelSelect.value = previousLevel;
             teacherSelect.innerHTML = '<option value="">— Sélectionner un enseignant —</option>';
             data.teachers.forEach((teacher) => {
                 const option = document.createElement('option');

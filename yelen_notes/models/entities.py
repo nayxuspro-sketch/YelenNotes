@@ -17,6 +17,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    event,
+    select,
 )
 from sqlalchemy.orm import validates
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -636,6 +638,55 @@ class EstablishmentSettings(db.Model):
         return instance
 
 
+class EducationalCycle(db.Model):
+    """Cycle d'enseignement normalisé et propre à un établissement."""
+
+    __tablename__ = "educational_cycles"
+    __table_args__ = (UniqueConstraint("establishment_id", "name", name="uq_educational_cycle_establishment_name"),)
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(String(80), nullable=False)
+    is_active = db.Column(Boolean, nullable=False, default=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
+    levels = db.relationship("EducationalLevel", back_populates="cycle", cascade="all, delete-orphan", order_by="EducationalLevel.name")
+    classes = db.relationship("AcademicClass", back_populates="educational_cycle")
+    subjects = db.relationship("Subject", back_populates="educational_cycle")
+    titular_links = db.relationship("TitulaireCycle", back_populates="cycle", cascade="all, delete-orphan")
+    director = db.relationship("CycleDirector", back_populates="cycle", uselist=False, cascade="all, delete-orphan")
+
+
+class EducationalLevel(db.Model):
+    """Niveau pédagogique rattaché à un cycle d'enseignement."""
+
+    __tablename__ = "educational_levels"
+    __table_args__ = (UniqueConstraint("cycle_id", "name", name="uq_educational_level_cycle_name"),)
+
+    id = db.Column(Integer, primary_key=True)
+    cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = db.Column(String(80), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    cycle = db.relationship("EducationalCycle", back_populates="levels")
+    subjects = db.relationship("Subject", back_populates="educational_level")
+
+
+class CycleDirector(db.Model):
+    """Responsable d'établissement désigné pour un cycle."""
+
+    __tablename__ = "cycle_directors"
+
+    cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="CASCADE"), primary_key=True)
+    title = db.Column(String(100), nullable=False)
+    full_name = db.Column(String(150), nullable=False)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    cycle = db.relationship("EducationalCycle", back_populates="director")
+
+
 class Titulaire(db.Model):
     """Titulaire identifié, avec son sexe et les cycles d'enseignement auxquels il est lié."""
 
@@ -659,6 +710,25 @@ class Titulaire(db.Model):
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     establishment = db.relationship("Establishment")
+    cycle_links = db.relationship("TitulaireCycle", back_populates="titulaire", cascade="all, delete-orphan")
+
+    @property
+    def cycles(self) -> list[EducationalCycle]:
+        return [link.cycle for link in self.cycle_links if link.cycle is not None]
+
+
+class TitulaireCycle(db.Model):
+    """Association relationnelle N–N entre titulaires et cycles."""
+
+    __tablename__ = "titulaire_cycles"
+    __table_args__ = (UniqueConstraint("titulaire_id", "cycle_id", name="uq_titulaire_cycle"),)
+
+    id = db.Column(Integer, primary_key=True)
+    titulaire_id = db.Column(Integer, ForeignKey("titulars.id", ondelete="CASCADE"), nullable=False, index=True)
+    cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    titulaire = db.relationship("Titulaire", back_populates="cycle_links")
+    cycle = db.relationship("EducationalCycle", back_populates="titular_links")
 
 
 class SchoolYear(db.Model):
@@ -741,6 +811,7 @@ class AcademicClass(db.Model):
     )
     name = db.Column(String(60), nullable=False)
     cycle_name = db.Column(String(80), nullable=True)
+    cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="RESTRICT"), nullable=True, index=True)
     level_label = db.Column(String(30), nullable=True)
     director_name = db.Column(String(150), nullable=False)
     director_title = db.Column(String(100), nullable=False, default="Le Directeur")
@@ -751,6 +822,7 @@ class AcademicClass(db.Model):
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     school_year = db.relationship("SchoolYear", back_populates="classes")
+    educational_cycle = db.relationship("EducationalCycle", back_populates="classes")
     subjects = db.relationship(
         "Subject",
         back_populates="academic_class",
@@ -1019,7 +1091,9 @@ class Subject(db.Model):
     name = db.Column(String(120), nullable=False)
     short_label = db.Column(String(30), nullable=True)
     cycle_name = db.Column(String(80), nullable=True)
+    cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="RESTRICT"), nullable=True, index=True)
     level_label = db.Column(String(80), nullable=True)
+    level_id = db.Column(Integer, ForeignKey("educational_levels.id", ondelete="RESTRICT"), nullable=True, index=True)
     teacher_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     coefficient = db.Column(Numeric(8, 3), nullable=False, default=Decimal("1.000"))
     min_score = db.Column(Numeric(8, 3), nullable=False, default=Decimal("0.000"))
@@ -1033,6 +1107,8 @@ class Subject(db.Model):
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     academic_class = db.relationship("AcademicClass", back_populates="subjects")
+    educational_cycle = db.relationship("EducationalCycle", back_populates="subjects")
+    educational_level = db.relationship("EducationalLevel", back_populates="subjects")
     teacher = db.relationship("User", foreign_keys=[teacher_id])
 
 
@@ -1091,6 +1167,7 @@ class ClassEnrollment(db.Model):
     __tablename__ = "class_enrollments"
     __table_args__ = (
         UniqueConstraint("class_id", "student_id", name="uq_enrollment_class_student"),
+        UniqueConstraint("student_id", "school_year_id", name="uq_enrollment_student_school_year"),
         CheckConstraint("roll_number > 0", name="ck_enrollment_roll_positive"),
     )
 
@@ -1107,6 +1184,12 @@ class ClassEnrollment(db.Model):
         nullable=False,
         index=True,
     )
+    school_year_id = db.Column(
+        Integer,
+        ForeignKey("school_years.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     roll_number = db.Column(Integer, nullable=False)
     schooling_status = db.Column(String(120), nullable=True)
     repeated_class_detail = db.Column(String(150), nullable=True)
@@ -1120,6 +1203,7 @@ class ClassEnrollment(db.Model):
 
     student = db.relationship("Student", back_populates="enrollments")
     academic_class = db.relationship("AcademicClass", back_populates="enrollments")
+    school_year = db.relationship("SchoolYear")
     grades = db.relationship("Grade", back_populates="enrollment")
     period_observations = db.relationship(
         "StudentPeriodObservation",
@@ -1136,6 +1220,15 @@ class ClassEnrollment(db.Model):
     @property
     def student_statuses(self):
         return [link.status for link in self.student_status_links]
+
+
+@event.listens_for(ClassEnrollment, "before_insert")
+def _populate_enrollment_school_year(_mapper, connection, enrollment):
+    """Keep the year key denormalized for a database-enforced one-enrollment-per-year rule."""
+    if enrollment.school_year_id is None and enrollment.class_id is not None:
+        enrollment.school_year_id = connection.execute(
+            select(AcademicClass.school_year_id).where(AcademicClass.id == enrollment.class_id)
+        ).scalar_one_or_none()
 
 
 class StudentStatus(db.Model):

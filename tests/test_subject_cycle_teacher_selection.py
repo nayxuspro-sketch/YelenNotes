@@ -3,6 +3,7 @@ from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
     EstablishmentSettings,
+    EducationalLevel,
     ROLE_ENSEIGNANT,
     Subject,
     TeacherClassAssignment,
@@ -100,5 +101,9 @@ def test_subject_cycle_filters_teacher_choices_and_required_fields(app, client, 
     with app.app_context():
         subject = Subject.query.filter_by(class_id=class_id, name="Sciences").one()
         assert subject.cycle_name == "Primaire"
+        assert subject.cycle_id is not None
+        assert subject.educational_cycle.name == "Primaire"
         assert subject.level_label == "CM2"
+        assert subject.level_id is not None
+        assert db.session.get(EducationalLevel, subject.level_id).name == "CM2"
         assert subject.teacher_id == primary_teacher_id

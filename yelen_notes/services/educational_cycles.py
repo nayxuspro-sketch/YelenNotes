@@ -2,6 +2,8 @@
 
 import json
 
+from sqlalchemy import func
+
 
 ESTABLISHMENT_CYCLES = (
     ("primaire", "Primaire"),
@@ -37,9 +39,18 @@ def read_cycle_directors(raw: str | None) -> dict[str, dict[str, str]]:
     return directors
 
 
-def cycle_director_for(settings, cycle_name: str) -> dict[str, str] | None:
-    """Get the configured responsible person for a cycle, matching labels case-insensitively."""
+def cycle_director_for(settings, cycle_name: str, establishment_id: int = 1) -> dict[str, str] | None:
+    """Read the normalised cycle director, with a legacy JSON fallback."""
     key = (cycle_name or "").strip().casefold()
+    if key:
+        from yelen_notes.models import EducationalCycle
+
+        cycle = EducationalCycle.query.filter(
+            EducationalCycle.establishment_id == establishment_id,
+            func.lower(EducationalCycle.name) == key,
+        ).first()
+        if cycle and cycle.director:
+            return {"title": cycle.director.title, "name": cycle.director.full_name}
     return next(
         (details for label, details in read_cycle_directors(settings.cycle_directors_json).items() if label.casefold() == key),
         None,

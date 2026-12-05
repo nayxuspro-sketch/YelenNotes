@@ -146,14 +146,10 @@ def create_and_enroll_student(
         db.session.add(student)
         db.session.flush()
     else:
-        already_same_year = (
-            ClassEnrollment.query.join(AcademicClass)
-            .filter(
-                ClassEnrollment.student_id == student.id,
-                AcademicClass.school_year_id == academic_class.school_year_id,
-            )
-            .first()
-        )
+        already_same_year = ClassEnrollment.query.filter_by(
+            student_id=student.id,
+            school_year_id=academic_class.school_year_id,
+        ).first()
         if already_same_year is not None:
             raise StudentValidationError(
                 f"Cet élève ({student.unique_code}) est déjà inscrit dans la classe "
@@ -175,6 +171,7 @@ def create_and_enroll_student(
     enrollment = ClassEnrollment(
         student_id=student.id,
         class_id=academic_class.id,
+        school_year_id=academic_class.school_year_id,
         roll_number=assigned_roll,
         schooling_status=(schooling_status or "").strip()[:120] or None,
         repeated_class_detail=(repeated_class_detail or "").strip()[:150] or None,
@@ -405,14 +402,10 @@ def promote_or_repeat_students(
             continue
 
         # Vérifier si déjà inscrit dans l'année cible
-        already = (
-            ClassEnrollment.query.join(AcademicClass)
-            .filter(
-                ClassEnrollment.student_id == enrollment.student_id,
-                AcademicClass.school_year_id == target_class.school_year_id,
-            )
-            .first()
-        )
+        already = ClassEnrollment.query.filter_by(
+            student_id=enrollment.student_id,
+            school_year_id=target_class.school_year_id,
+        ).first()
         if already is not None:
             counts["skipped_existing"] += 1
             continue
@@ -425,6 +418,7 @@ def promote_or_repeat_students(
         new_enr = ClassEnrollment(
             student_id=enrollment.student_id,
             class_id=target_class.id,
+            school_year_id=target_class.school_year_id,
             roll_number=current_roll,
             schooling_status=enrollment.schooling_status,
             repeated_class_detail=repeated_info,

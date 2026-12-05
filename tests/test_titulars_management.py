@@ -52,6 +52,7 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
         titulaire_id = titulaire.id
         assert titulaire.sex == "F"
         assert json.loads(titulaire.cycle_names_json) == ["Primaire", "Pré-scolaire"]
+        assert {cycle.name for cycle in titulaire.cycles} == {"Primaire", "Pré-scolaire"}
 
     updated_page = client.get("/titulaires")
     response = client.post(

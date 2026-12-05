@@ -2,7 +2,7 @@ import json
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, EstablishmentSettings
+from yelen_notes.models import AcademicClass, CycleDirector, EducationalCycle, EstablishmentSettings
 
 
 def _login_admin(client):
@@ -60,6 +60,11 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "title": "Le Directeur",
             "name": "M. Primaire",
         }
+        primary_cycle = EducationalCycle.query.filter_by(establishment_id=1, name="Primaire").one()
+        primary_director = db.session.get(CycleDirector, primary_cycle.id)
+        assert primary_cycle.is_active is True
+        assert primary_director.title == "Le Directeur"
+        assert primary_director.full_name == "M. Primaire"
         db.session.add(
             AcademicClass(
                 establishment_id=1,
@@ -106,5 +111,6 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
     with app.app_context():
         created_class = AcademicClass.query.filter_by(name="Classe professionnelle").one()
         assert created_class.cycle_name == "Formation professionnelle"
+        assert created_class.cycle_id == EducationalCycle.query.filter_by(name="Formation professionnelle").one().id
         assert created_class.director_title == "Le Directeur de formation"
         assert created_class.director_name == "Mme Formation"

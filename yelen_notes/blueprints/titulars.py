@@ -8,7 +8,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from yelen_notes.extensions import db
-from yelen_notes.models import EstablishmentSettings, Titulaire
+from yelen_notes.models import EstablishmentSettings, Titulaire, TitulaireCycle
 from yelen_notes.security import (
     get_current_establishment_id,
     has_permission,
@@ -17,6 +17,7 @@ from yelen_notes.security import (
     user_can_access_establishment,
 )
 from yelen_notes.services.educational_cycles import available_cycles, read_cycle_list
+from yelen_notes.services.cycle_registry import ensure_educational_cycle
 
 
 titulars_bp = Blueprint("titulars", __name__)
@@ -51,7 +52,10 @@ def _render_titulars(establishment_id: int, can_create: bool, can_update: bool):
     )
     titular_rows = []
     for titulaire in titulars:
-        selected_cycles = read_cycle_list(titulaire.cycle_names_json)
+        selected_cycles = sorted(
+            {link.cycle.name for link in titulaire.cycle_links if link.cycle is not None},
+            key=str.casefold,
+        ) or read_cycle_list(titulaire.cycle_names_json)
         edit_cycles = list(available)
         known = {cycle.casefold() for cycle in edit_cycles}
         for cycle in selected_cycles:
@@ -106,6 +110,9 @@ def manage_titulars():
         )
         db.session.add(titulaire)
         db.session.flush()
+        for cycle_name in cycles:
+            cycle_record = ensure_educational_cycle(establishment_id, cycle_name, is_active=True)
+            db.session.add(TitulaireCycle(titulaire_id=titulaire.id, cycle_id=cycle_record.id))
         record_audit_log(
             "TITULAR_CREATE",
             f"Création du titulaire « {titulaire.full_name} »",
@@ -149,6 +156,15 @@ def update_titulaire(titulaire_id: int):
     titulaire.full_name = full_name
     titulaire.sex = sex
     titulaire.cycle_names_json = json.dumps(cycles, ensure_ascii=False)
+    active_cycle_names = {cycle.casefold() for cycle in available_cycles(EstablishmentSettings.get_singleton())}
+    titulaire.cycle_links.clear()
+    for cycle_name in cycles:
+        cycle_record = ensure_educational_cycle(
+            titulaire.establishment_id,
+            cycle_name,
+            is_active=cycle_name.casefold() in active_cycle_names,
+        )
+        titulaire.cycle_links.append(TitulaireCycle(cycle=cycle_record))
     titulaire.is_active = request.form.get("is_active") == "1"
     record_audit_log(
         "TITULAR_UPDATE",
