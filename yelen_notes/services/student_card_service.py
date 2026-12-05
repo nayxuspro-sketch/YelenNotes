@@ -199,19 +199,29 @@ def make_student_cards_pdf(enrollments, paths, establishment, establishment_sett
             or getattr(enrollment.academic_class, "director_name", None)
             or ""
         )
-        pdf.setFillColor(HexColor("#17394d"))
-        pdf.setFont("Helvetica", 5.5)
-        pdf.drawString(signer_x, y + 44, signer_title[:35])
-        if stamp_image and stamp_image.is_file():
-            pdf.drawImage(ImageReader(str(stamp_image)), signer_x, y + 22, 19, 19,
-                          preserveAspectRatio=True, anchor="c", mask="auto")
-        # Right-align and adapt the title font so the director's name remains legible.
+        # Le titre et le nom partagent le même axe horizontal de centrage.
         visible_name = signer_name.strip()[:32]
         name_size = 8.5
         name_right = x + card_w - 8
         max_name_width = name_right - signer_x
         while visible_name and name_size > 6.5 and stringWidth(visible_name, "Helvetica-Bold", name_size) > max_name_width:
             name_size -= 0.5
+        name_center = (
+            name_right - stringWidth(visible_name, "Helvetica-Bold", name_size) / 2
+            if visible_name
+            else (signer_x + name_right) / 2
+        )
+        title_text = signer_title.strip()[:35]
+        title_size = 5.5
+        while title_text and title_size > 4.5 and stringWidth(title_text, "Helvetica", title_size) > max_name_width:
+            title_size -= 0.25
+
+        pdf.setFillColor(HexColor("#17394d"))
+        pdf.setFont("Helvetica", title_size)
+        pdf.drawCentredString(name_center, y + 44, title_text)
+        if stamp_image and stamp_image.is_file():
+            pdf.drawImage(ImageReader(str(stamp_image)), signer_x, y + 22, 19, 19,
+                          preserveAspectRatio=True, anchor="c", mask="auto")
         pdf.setFont("Helvetica-Bold", name_size)
         pdf.drawRightString(name_right, y + 9, visible_name)
 

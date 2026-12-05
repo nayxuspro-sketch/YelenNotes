@@ -4,6 +4,7 @@ import re
 from types import SimpleNamespace
 
 from PIL import Image
+import fitz
 
 from yelen_notes.services.student_card_service import (
     PhotoValidationError,
@@ -96,6 +97,31 @@ def test_pdf_uses_ten_cards_max_per_page_without_fake_cards(tmp_path):
 
     # 11 cartes entraînent 2 pages ; l'arbre /Pages est exclu par la frontière de mot.
     assert len(re.findall(rb"/Type /Page(?:\s|$)", pdf)) == 2
+
+
+def test_signatory_title_is_centered_on_signatory_name(tmp_path):
+    paths = SimpleNamespace(documents_dir=tmp_path / "documents")
+    enrollment = _fake_enrollment(1)
+    enrollment.academic_class.director_title = "La Directrice de l’établissement"
+    enrollment.academic_class.director_name = "Mme Aïssata OUÉDRAOGO"
+    enrollment.academic_class.school_year.default_director_title = None
+    enrollment.academic_class.school_year.default_director_name = None
+    establishment = SimpleNamespace(name="École de test", locality="Ouagadougou")
+
+    pdf = make_student_cards_pdf([enrollment], paths, establishment)
+    page = fitz.open(stream=pdf, filetype="pdf")[0]
+    spans = [
+        span
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line["spans"]
+    ]
+    title_span = next(span for span in spans if span["text"] == "La Directrice de l’établissement")
+    name_span = next(span for span in spans if span["text"] == "Mme Aïssata OUÉDRAOGO")
+    title_center = (title_span["bbox"][0] + title_span["bbox"][2]) / 2
+    name_center = (name_span["bbox"][0] + name_span["bbox"][2]) / 2
+
+    assert abs(title_center - name_center) <= 0.75
 
 
 def test_pdf_includes_configured_establishment_logo(tmp_path):
