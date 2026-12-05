@@ -186,6 +186,11 @@ def record_student_payment(
         raise FinanceValidationError("Une date d'échéance est obligatoire lorsqu'un paiement est partiel.")
     if payment_date is None:
         raise FinanceValidationError("La date du paiement est obligatoire.")
+    school_year = enrollment.academic_class.school_year
+    if not school_year.start_date <= payment_date <= school_year.end_date:
+        raise FinanceValidationError(
+            f"La date du paiement doit être comprise dans l'année scolaire de la classe ({school_year.label})."
+        )
     clean_method = (payment_method or "").strip()
     if clean_method not in PAYMENT_METHODS:
         raise FinanceValidationError("Choisissez un mode de paiement valide.")

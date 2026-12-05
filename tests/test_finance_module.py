@@ -148,6 +148,24 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     payment_html = pay_page.get_data(as_text=True)
     assert "Montant dû" in payment_html and "Solde à payer" in payment_html
     token = extract_csrf_token(pay_page.data)
+    invalid_payment = client.post(
+        "/comptabilite/paiement",
+        data={
+            "csrf_token": token,
+            "enrollment_id": enrollment_id,
+            "fee_schedule_id": schedule_id,
+            "amount": "5000",
+            "payment_date": "2026-09-30",
+            "payment_method": "Mobile Money",
+            "due_date": "",
+        },
+        follow_redirects=True,
+    )
+    invalid_html = invalid_payment.get_data(as_text=True)
+    assert "année scolaire de la classe" in invalid_html and "2026-2027" in invalid_html
+    with app.app_context():
+        assert StudentPayment.query.filter_by(enrollment_id=enrollment_id).count() == 0
+
     response = client.post(
         "/comptabilite/paiement",
         data={
