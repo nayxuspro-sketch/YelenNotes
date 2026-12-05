@@ -189,7 +189,7 @@
                             <th class="text-center">Moyenne sur</th>
                             <th class="text-center yn-sortable">Coef.</th>
                             <th class="text-center">Options</th>
-                            {% if can_edit %}<th class="text-end">Modifier</th>{% endif %}
+                            {% if can_edit or can_delete %}<th class="text-end">Actions</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -209,11 +209,21 @@
                                 {% if s.include_in_average %}<span class="badge text-bg-secondary">Moyenne</span>{% endif %}
                                 {% if s.allow_exemption %}<span class="badge text-bg-secondary">Disp. autorisée</span>{% endif %}
                             </td>
-                            {% if can_edit %}
+                            {% if can_edit or can_delete %}
                             <td class="text-end">
-                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#editSubj{{ s.id }}">
-                                    Éditer
-                                </button>
+                                <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                                    {% if can_edit %}
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#editSubj{{ s.id }}">
+                                        Éditer
+                                    </button>
+                                    {% endif %}
+                                    {% if can_delete %}
+                                    <form method="post" action="{{ url_for('academics.delete_subject', subject_id=s.id) }}" onsubmit="return confirm('Supprimer la matière « {{ s.name | e }} » ? Cette action est définitive.');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
                             </td>
                             {% endif %}
                         </tr>
@@ -264,7 +274,7 @@
                         {% endif %}
                         {% else %}
                         <tr>
-                            <td colspan="7">
+                            <td colspan="{{ 7 if can_edit or can_delete else 6 }}">
                                 {{ empty_state('book-open', 'Aucune matière configurée', 'Ajoutez les disciplines évaluées et leurs barèmes pour cette classe.') }}
                             </td>
                         </tr>

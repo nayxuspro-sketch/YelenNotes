@@ -27,6 +27,7 @@ from yelen_notes.models import (
     EstablishmentSettings,
     EducationalCycle,
     EducationalLevel,
+    Grade,
     GradingScaleItem,
     SchoolYear,
     Subject,
@@ -159,6 +160,28 @@ def _copyable_titulaire_id(subject: Subject, destination: AcademicClass, cycle_n
     if not cycle_key or not any(cycle.name.strip().casefold() == cycle_key for cycle in titulaire.cycles):
         return None
     return titulaire.id
+
+
+def _user_can_delete_class_subjects(user, academic_class: AcademicClass) -> bool:
+    if (
+        not user.is_authenticated
+        or not user.is_active
+        or user.is_suspended()
+        or academic_class.school_year.is_closed
+        or not user_can_access_establishment(
+            user, academic_class.establishment_id or academic_class.school_year.establishment_id
+        )
+    ):
+        return False
+    if is_strictly_scoped_teacher(user):
+        if not academic_class.is_active:
+            return False
+        assignment = TeacherClassAssignment.query.filter_by(
+            user_id=user.id,
+            class_id=academic_class.id,
+        ).first()
+        return bool(assignment and assignment.can_edit_grades)
+    return True
 
 
 def _parse_dec(raw: str | None, field_label: str) -> Decimal:
@@ -450,6 +473,7 @@ def class_subjects(class_id: int):
         abort(403)
 
     can_edit = user_can_manage_class_subjects(current_user, ac)
+    can_delete = has_permission(current_user, "subjects.delete") and _user_can_delete_class_subjects(current_user, ac)
     policy = resolve_policy_for_class(ac)
     default_ref_scale = policy.general_average_scale if policy else Decimal("10.00")
     cycle_options = _available_establishment_cycles(current_user)
@@ -676,6 +700,7 @@ def class_subjects(class_id: int):
         default_cycle=default_cycle,
         initial_teachers=initial_teachers,
         can_edit=can_edit,
+        can_delete=can_delete,
     )
 
 
@@ -743,6 +768,41 @@ def update_subject(subject_id: int):
         commit=True,
     )
     flash(f"Matière « {subj.name} » enregistrée.", "success")
+    return redirect(url_for("academics.class_subjects", class_id=ac.id))
+
+
+@academics_bp.route("/matieres/<int:subject_id>/supprimer", methods=["POST"])
+@permission_required("subjects.delete", module="subjects")
+def delete_subject(subject_id: int):
+    subj = db.get_or_404(Subject, subject_id)
+    ac = subj.academic_class
+    if not _user_can_delete_class_subjects(current_user, ac):
+        record_audit_log(
+            "ACCESS_DENIED",
+            f"Suppression de matière refusée sur {subj.name} ({ac.name}) pour {current_user.username} ({current_user.role})",
+            commit=True,
+        )
+        abort(403)
+
+    if Grade.query.filter_by(subject_id=subj.id).first() is not None:
+        flash(
+            f"Impossible de supprimer « {subj.name } » : des notes ou saisies y sont déjà associées. "
+            "Désactivez la matière pour préserver l'historique.",
+            "danger",
+        )
+        return redirect(url_for("academics.class_subjects", class_id=ac.id))
+
+    deleted_name = subj.name
+    db.session.delete(subj)
+    db.session.flush()
+    record_audit_log(
+        "SUBJECT_DELETE",
+        f"Suppression de la matière '{deleted_name}' dans {ac.name}",
+        target_type="Subject",
+        target_id=subject_id,
+        commit=True,
+    )
+    flash(f"Matière « {deleted_name} » supprimée.", "success")
     return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
 
