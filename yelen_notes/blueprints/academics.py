@@ -31,6 +31,8 @@ from yelen_notes.models import (
     SchoolYear,
     Subject,
     TeacherClassAssignment,
+    Titulaire,
+    TitulaireCycle,
     User,
 )
 from yelen_notes.security import (
@@ -123,6 +125,40 @@ def _teachers_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[
         .all()
     )
     return [teacher for teacher in teachers if not teacher.is_suspended()]
+
+
+def _titulars_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[Titulaire]:
+    """Titulars enabled for this cycle in the class's establishment."""
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = EducationalCycle.query.filter(
+        EducationalCycle.establishment_id == establishment_id,
+        db.func.lower(EducationalCycle.name) == (cycle_name or "").strip().casefold(),
+    ).first()
+    if cycle is None:
+        return []
+    return (
+        Titulaire.query.join(TitulaireCycle, TitulaireCycle.titulaire_id == Titulaire.id)
+        .filter(
+            Titulaire.establishment_id == establishment_id,
+            Titulaire.is_active.is_(True),
+            TitulaireCycle.cycle_id == cycle.id,
+        )
+        .order_by(Titulaire.full_name, Titulaire.id)
+        .all()
+    )
+
+
+def _copyable_titulaire_id(subject: Subject, destination: AcademicClass, cycle_name: str) -> int | None:
+    titulaire = subject.titulaire
+    if titulaire is None or not titulaire.is_active:
+        return None
+    destination_establishment_id = destination.establishment_id or destination.school_year.establishment_id or 1
+    if titulaire.establishment_id != destination_establishment_id:
+        return None
+    cycle_key = (cycle_name or "").strip().casefold()
+    if not cycle_key or not any(cycle.name.strip().casefold() == cycle_key for cycle in titulaire.cycles):
+        return None
+    return titulaire.id
 
 
 def _parse_dec(raw: str | None, field_label: str) -> Decimal:
@@ -245,6 +281,7 @@ def classes_list():
                             level_label=copied_level_name,
                             level_id=copied_level.id if copied_level else None,
                             teacher_id=subj.teacher_id if (subj.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
+                            titulaire_id=_copyable_titulaire_id(subj, ac, copied_cycle_name),
                             coefficient=subj.coefficient,
                             min_score=subj.min_score,
                             max_score=subj.max_score,
@@ -423,11 +460,11 @@ def subject_teachers(class_id: int):
     cycle_name = (request.args.get("cycle") or "").strip()
     if cycle_name not in _available_establishment_cycles(current_user):
         return jsonify({"teachers": []}), 400
-    teachers = _teachers_for_cycle(academic_class, cycle_name)
+    titulars = _titulars_for_cycle(academic_class, cycle_name)
     levels = _subject_level_options(current_user, academic_class, cycle_name)
     return jsonify(
         {
-            "teachers": [{"id": teacher.id, "name": teacher.full_name} for teacher in teachers],
+            "teachers": [{"id": titulaire.id, "name": titulaire.full_name} for titulaire in titulars],
             "levels": levels,
         }
     )
@@ -451,7 +488,7 @@ def class_subjects(class_id: int):
     cycle_options = _available_establishment_cycles(current_user)
     default_cycle = ac.cycle_name if ac.cycle_name in cycle_options else (cycle_options[0] if cycle_options else "")
     level_options = _subject_level_options(current_user, ac, default_cycle)
-    initial_teachers = _teachers_for_cycle(ac, default_cycle) if default_cycle else []
+    initial_teachers = _titulars_for_cycle(ac, default_cycle) if default_cycle else []
 
     if request.method == "POST":
         if not can_edit or not has_permission(current_user, "subjects.create"):
@@ -513,6 +550,7 @@ def class_subjects(class_id: int):
                         level_label=copied_level_name,
                         level_id=copied_level.id if copied_level else None,
                         teacher_id=src_s.teacher_id if (src_s.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
+                        titulaire_id=_copyable_titulaire_id(src_s, ac, copied_cycle_name),
                         coefficient=src_s.coefficient,
                         min_score=src_s.min_score,
                         max_score=src_s.max_score,
@@ -547,7 +585,8 @@ def class_subjects(class_id: int):
         submitted_cycles = request.form.getlist("cycle_name")
         cycle_name = submitted_cycles[0] if len(submitted_cycles) == 1 else ""
         level_label = (request.form.get("level_label") or "").strip()
-        teacher_id = request.form.get("teacher_id", type=int)
+        titulaire_id = request.form.get("titulaire_id", type=int)
+        legacy_teacher_id = request.form.get("teacher_id", type=int)
 
         try:
             coef = _parse_dec(request.form.get("coefficient"), "Coefficient")
@@ -564,12 +603,24 @@ def class_subjects(class_id: int):
         submitted_level_options = _subject_level_options(current_user, ac, cycle_name) if cycle_name in cycle_options else []
         if not level_label or level_label not in submitted_level_options:
             errors.append("Le niveau de la matière est obligatoire et doit appartenir au cycle sélectionné.")
-        eligible_teachers = _teachers_for_cycle(ac, cycle_name) if cycle_name in cycle_options else []
-        eligible_teacher_ids = {teacher.id for teacher in eligible_teachers}
-        if teacher_id is None or teacher_id not in eligible_teacher_ids:
-            errors.append("Sélectionnez un enseignant actif affecté à une classe de ce cycle.")
+        eligible_titulars = _titulars_for_cycle(ac, cycle_name) if cycle_name in cycle_options else []
+        eligible_titular_ids = {titulaire.id for titulaire in eligible_titulars}
+        if titulaire_id is not None:
+            if titulaire_id not in eligible_titular_ids:
+                errors.append("Sélectionnez un titulaire actif associé au cycle de cette matière.")
+            legacy_teacher_id = None
+        elif legacy_teacher_id is not None:
+            # Compatibilité avec les formulaires/API de l'ancienne version; la nouvelle
+            # interface n'affiche que les titulaires configurés par cycle.
+            eligible_legacy_ids = {teacher.id for teacher in _teachers_for_cycle(ac, cycle_name)}
+            if legacy_teacher_id not in eligible_legacy_ids:
+                errors.append("Sélectionnez un membre du personnel affecté à ce cycle.")
+        else:
+            errors.append("Sélectionnez un titulaire actif associé au cycle de cette matière.")
         if not name:
             errors.append("Le nom de la matière est obligatoire.")
+        if short_label and len(short_label) > 30:
+            errors.append("Le nom abrégé ne peut pas dépasser 30 caractères.")
         if coef <= 0:
             errors.append("Le coefficient doit être strictement supérieur à zéro.")
         if min_s < 0:
@@ -608,7 +659,8 @@ def class_subjects(class_id: int):
             cycle_id=subject_cycle.id,
             level_label=level_label,
             level_id=subject_level.id,
-            teacher_id=teacher_id,
+            titulaire_id=titulaire_id,
+            teacher_id=legacy_teacher_id,
             coefficient=coef,
             min_score=min_s,
             max_score=max_s,
@@ -689,6 +741,9 @@ def update_subject(subject_id: int):
         flash(str(exc), "danger")
         return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
+    if short_label and len(short_label) > 30:
+        flash("Le nom abrégé ne peut pas dépasser 30 caractères.", "danger")
+        return redirect(url_for("academics.class_subjects", class_id=ac.id))
     if not name or coef <= 0 or min_s < 0 or min_s >= max_s or ref_s <= 0:
         flash("Paramètres incohérents : vérifiez que Note min < Note max, Coefficient > 0 et Barème > 0.", "danger")
         return redirect(url_for("academics.class_subjects", class_id=ac.id))

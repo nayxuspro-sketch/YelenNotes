@@ -1095,6 +1095,7 @@ class Subject(db.Model):
     level_label = db.Column(String(80), nullable=True)
     level_id = db.Column(Integer, ForeignKey("educational_levels.id", ondelete="RESTRICT"), nullable=True, index=True)
     teacher_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    titulaire_id = db.Column(Integer, ForeignKey("titulars.id", ondelete="SET NULL"), nullable=True, index=True)
     coefficient = db.Column(Numeric(8, 3), nullable=False, default=Decimal("1.000"))
     min_score = db.Column(Numeric(8, 3), nullable=False, default=Decimal("0.000"))
     max_score = db.Column(Numeric(8, 3), nullable=False)
@@ -1110,6 +1111,7 @@ class Subject(db.Model):
     educational_cycle = db.relationship("EducationalCycle", back_populates="subjects")
     educational_level = db.relationship("EducationalLevel", back_populates="subjects")
     teacher = db.relationship("User", foreign_keys=[teacher_id])
+    titulaire = db.relationship("Titulaire", foreign_keys=[titulaire_id])
 
 
 class Student(db.Model):

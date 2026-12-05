@@ -82,17 +82,17 @@
 
                     <div class="mb-3">
                         <label class="form-label" for="subject-teacher">Enseignant de la matière <span class="text-danger">*</span></label>
-                        <select class="form-select" id="subject-teacher" name="teacher_id" required data-teachers-url="{{ url_for('academics.subject_teachers', class_id=academic_class.id) }}">
-                            <option value="">— Sélectionner un enseignant —</option>
+                        <select class="form-select" id="subject-teacher" name="titulaire_id" required data-teachers-url="{{ url_for('academics.subject_teachers', class_id=academic_class.id) }}">
+                            <option value="">— Sélectionner un titulaire —</option>
                             {% for teacher in initial_teachers %}<option value="{{ teacher.id }}">{{ teacher.full_name }}</option>{% endfor %}
                         </select>
-                        <div class="form-text" id="subject-teacher-help">La liste affiche le personnel affecté à des classes du cycle choisi.</div>
+                        <div class="form-text" id="subject-teacher-help">La liste est alimentée par Gestion des Titulaires et filtrée selon le cycle coché.</div>
                     </div>
 
                     <div class="row g-2 mb-3">
                         <div class="col-7">
-                            <label class="form-label" for="short_label">Abréviation (relevés)</label>
-                            <input type="text" id="short_label" name="short_label" class="form-control" placeholder="ex. Maths">
+                            <label class="form-label" for="short_label">Nom abrégé de la matière</label>
+                            <input type="text" id="short_label" name="short_label" class="form-control" maxlength="30" placeholder="ex. Maths">
                         </div>
                         <div class="col-5">
                             <label class="form-label" for="display_order">Ordre</label>
@@ -199,7 +199,7 @@
                             <td>
                                 <div class="fw-semibold">{{ s.name }}</div>
                                 {% if s.short_label %}<small class="text-muted">Abrév. : {{ s.short_label }}</small>{% endif %}
-                                {% if s.cycle_name or s.level_label or s.teacher %}<small class="text-muted d-block">{% if s.cycle_name %}{{ s.cycle_name }}{% endif %}{% if s.level_label %}{% if s.cycle_name %} · {% endif %}Niveau {{ s.level_label }}{% endif %}{% if s.teacher %}{% if s.cycle_name or s.level_label %} · {% endif %}Enseignant : {{ s.teacher.full_name }}{% endif %}</small>{% endif %}
+                                {% if s.cycle_name or s.level_label or s.titulaire or s.teacher %}<small class="text-muted d-block">{% if s.cycle_name %}{{ s.cycle_name }}{% endif %}{% if s.level_label %}{% if s.cycle_name %} · {% endif %}Niveau {{ s.level_label }}{% endif %}{% if s.titulaire or s.teacher %}{% if s.cycle_name or s.level_label %} · {% endif %}Enseignant : {{ (s.titulaire or s.teacher).full_name }}{% endif %}</small>{% endif %}
                                 {% if not s.is_active %}<span class="badge text-bg-secondary ms-1">Inactive</span>{% endif %}
                             </td>
                             <td class="text-center yn-tabular">{{ s.min_score | compact_fr }} à {{ s.max_score | compact_fr }}</td>
@@ -227,8 +227,8 @@
                                         <input type="text" name="name" class="form-control form-control-sm" value="{{ s.name }}" required>
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small">Abrév.</label>
-                                        <input type="text" name="short_label" class="form-control form-control-sm" value="{{ s.short_label or '' }}">
+                                        <label class="form-label small">Nom abrégé</label>
+                                        <input type="text" name="short_label" class="form-control form-control-sm" maxlength="30" value="{{ s.short_label or '' }}">
                                     </div>
                                     <div class="col-md-1">
                                         <label class="form-label small">Min</label>
@@ -292,7 +292,7 @@
         const url = new URL(teacherSelect.dataset.teachersUrl, window.location.href);
         url.searchParams.set('cycle', cycle);
         teacherSelect.disabled = true;
-        teacherSelect.innerHTML = '<option value="">Chargement des enseignants…</option>';
+        teacherSelect.innerHTML = '<option value="">Chargement des titulaires…</option>';
         levelSelect.innerHTML = '<option value="">Chargement des niveaux…</option>';
         try {
             const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
@@ -308,7 +308,7 @@
                 levelSelect.appendChild(option);
             });
             if (data.levels.includes(previousLevel)) levelSelect.value = previousLevel;
-            teacherSelect.innerHTML = '<option value="">— Sélectionner un enseignant —</option>';
+            teacherSelect.innerHTML = '<option value="">— Sélectionner un titulaire —</option>';
             data.teachers.forEach((teacher) => {
                 const option = document.createElement('option');
                 option.value = teacher.id;
@@ -317,13 +317,13 @@
             });
             teacherSelect.disabled = data.teachers.length === 0;
             help.textContent = data.teachers.length
-                ? 'La liste affiche le personnel affecté à des classes du cycle choisi.'
-                : 'Aucun enseignant n’est affecté à une classe de ce cycle.';
+                ? 'La liste contient les titulaires actifs associés au cycle choisi.'
+                : 'Aucun titulaire actif n’est associé à ce cycle. Ajoutez-en dans Gestion des Titulaires.';
         } catch (_error) {
             if (currentRequest !== requestNumber) return;
-            teacherSelect.innerHTML = '<option value="">Liste des enseignants indisponible</option>';
+            teacherSelect.innerHTML = '<option value="">Liste des titulaires indisponible</option>';
             teacherSelect.disabled = true;
-            help.textContent = 'Impossible de charger les enseignants de ce cycle. Réessayez.';
+            help.textContent = 'Impossible de charger les titulaires de ce cycle. Réessayez.';
         }
     }
 
@@ -335,9 +335,9 @@
             refreshTeachers(selected.value);
         } else {
             requestNumber += 1;
-            teacherSelect.innerHTML = '<option value="">— Choisir d’abord un cycle —</option>';
+            teacherSelect.innerHTML = '<option value="">— Cocher d’abord un cycle —</option>';
             teacherSelect.disabled = true;
-            help.textContent = 'La liste des enseignants dépend du cycle sélectionné.';
+            help.textContent = 'La liste des titulaires dépend du cycle sélectionné.';
         }
     }));
 
