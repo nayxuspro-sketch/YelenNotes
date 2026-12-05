@@ -987,11 +987,12 @@ class EvaluationPeriod(db.Model):
 
 
 class CalculationPolicy(db.Model):
-    """Politique de calcul et d'arrondi rattachée à une année scolaire ou à une classe (§9.3 CdC)."""
+    """Politique de calcul et d'arrondi rattachée à une année, un cycle ou une classe (§9.3 CdC)."""
 
     __tablename__ = "calculation_policies"
     __table_args__ = (
         UniqueConstraint("school_year_id", "class_id", name="uq_policy_year_class"),
+        UniqueConstraint("school_year_id", "cycle_id", name="uq_policy_year_cycle"),
         CheckConstraint("general_average_scale > 0", name="ck_policy_scale_positive"),
         CheckConstraint("decimal_places >= 0 AND decimal_places <= 4", name="ck_policy_decimals"),
         CheckConstraint(
@@ -1025,6 +1026,12 @@ class CalculationPolicy(db.Model):
         nullable=True,
         index=True,
     )
+    cycle_id = db.Column(
+        Integer,
+        ForeignKey("educational_cycles.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     general_average_scale = db.Column(Numeric(8, 2), nullable=False)
     decimal_places = db.Column(Integer, nullable=False, default=2)
     rounding_mode = db.Column(String(25), nullable=False, default=ROUNDING_HALF_UP)
@@ -1037,6 +1044,7 @@ class CalculationPolicy(db.Model):
 
     school_year = db.relationship("SchoolYear", back_populates="policies")
     academic_class = db.relationship("AcademicClass", back_populates="policy_override")
+    educational_cycle = db.relationship("EducationalCycle")
     scale_items = db.relationship(
         "GradingScaleItem",
         back_populates="policy",

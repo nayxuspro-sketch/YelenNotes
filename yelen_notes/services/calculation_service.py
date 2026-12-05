@@ -29,6 +29,7 @@ from yelen_notes.models import (
     CalculationPolicy,
     ClassEnrollment,
     EvaluationPeriod,
+    EducationalCycle,
     Grade,
     GradingScaleItem,
     StudentPeriodObservation,
@@ -211,16 +212,40 @@ def lookup_appreciation(
 
 
 def resolve_policy_for_class(academic_class: AcademicClass) -> CalculationPolicy | None:
-    """Cherche d'abord une politique propre à la classe, puis la politique générale de l'année."""
+    """Priorité : classe, cycle de la classe, puis règle générale de l'année."""
     class_policy = CalculationPolicy.query.filter_by(
         school_year_id=academic_class.school_year_id,
         class_id=academic_class.id,
+        cycle_id=None,
     ).first()
     if class_policy is not None:
         return class_policy
+
+    cycle_id = academic_class.cycle_id
+    if cycle_id is None and academic_class.cycle_name:
+        establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+        cycle = next(
+            (
+                item
+                for item in EducationalCycle.query.filter_by(establishment_id=establishment_id).all()
+                if item.name.strip().casefold() == academic_class.cycle_name.strip().casefold()
+            ),
+            None,
+        )
+        cycle_id = cycle.id if cycle else None
+    if cycle_id is not None:
+        cycle_policy = CalculationPolicy.query.filter_by(
+            school_year_id=academic_class.school_year_id,
+            class_id=None,
+            cycle_id=cycle_id,
+        ).first()
+        if cycle_policy is not None:
+            return cycle_policy
+
     return CalculationPolicy.query.filter_by(
         school_year_id=academic_class.school_year_id,
         class_id=None,
+        cycle_id=None,
     ).first()
 
 

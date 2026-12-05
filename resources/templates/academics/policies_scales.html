@@ -10,18 +10,23 @@
     </div>
 
     {% if all_years %}
-    <form method="get" action="{{ url_for('academics.policies_and_scales') }}" class="d-flex flex-wrap align-items-center gap-2">
-        <select name="year_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+    <form id="policy-scope-filter" method="get" action="{{ url_for('academics.policies_and_scales') }}" class="d-flex flex-wrap align-items-center gap-2">
+        <input type="hidden" name="scope" value="{{ 'class' if target_class else 'cycle' if target_cycle else 'year' }}">
+        <select name="year_id" aria-label="Année scolaire" class="form-select form-select-sm" style="width: auto;" onchange="this.form.elements['class_id'].value=''; this.form.elements['cycle_id'].value=''; this.form.elements['scope'].value='year'; this.form.submit()">
             {% for yr in all_years %}
             <option value="{{ yr.id }}" {% if selected_year and selected_year.id == yr.id %}selected{% endif %}>{{ yr.label }}</option>
             {% endfor %}
         </select>
-        <select name="class_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
-            <option value="">Règle générale de l'année entière</option>
+        <select name="cycle_id" aria-label="Règles par cycle" class="form-select form-select-sm" style="width: auto;" onchange="this.form.elements['class_id'].value=''; this.form.elements['scope'].value=this.value ? 'cycle' : 'year'; this.form.submit()">
+            <option value="">Règle générale de l'année</option>
+            {% for cycle in cycle_options %}
+            <option value="{{ cycle.id }}" {% if target_cycle and target_cycle.id == cycle.id %}selected{% endif %}>Cycle : {{ cycle.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="class_id" aria-label="Règles par classe" class="form-select form-select-sm" style="width: auto;" onchange="this.form.elements['cycle_id'].value=''; this.form.elements['scope'].value=this.value ? 'class' : 'year'; this.form.submit()">
+            <option value="">Sans règle spécifique à une classe</option>
             {% for cls in year_classes %}
-            <option value="{{ cls.id }}" {% if target_class and target_class.id == cls.id %}selected{% endif %}>
-                Règle spécifique : {{ cls.name }}
-            </option>
+            <option value="{{ cls.id }}" {% if target_class and target_class.id == cls.id %}selected{% endif %}>Règle spécifique : {{ cls.name }}</option>
             {% endfor %}
         </select>
         {% if target_class %}
@@ -40,12 +45,13 @@
 </div>
 {% else %}
 
-{% if using_inherited_policy and target_class %}
+{% if using_inherited_policy and (target_class or target_cycle) %}
 <div class="alert alert-info py-2 small d-flex align-items-center gap-2">
     {{ icon('info', 16) }}
     <span>
-        La classe <strong>{{ target_class.name }}</strong> hérite actuellement du barème général de l'année ({{ selected_year.label }}).
-        {% if can_edit %}Vous pouvez ajuster et enregistrer ci-dessous un barème ou une grille d'appréciations propres à cette classe.{% endif %}
+        {% if target_class %}La classe <strong>{{ target_class.name }}</strong>{% else %}Le cycle <strong>{{ target_cycle.name }}</strong>{% endif %}
+        hérite actuellement des paramètres de {{ inherited_policy_source }}.
+        {% if can_edit %}Vous pouvez enregistrer ci-dessous des règles et une grille propres à cette portée.{% endif %}
     </span>
 </div>
 {% endif %}
@@ -63,13 +69,14 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="year_id" value="{{ selected_year.id }}">
     <input type="hidden" name="class_id" value="{{ target_class.id if target_class else '' }}">
+    <input type="hidden" name="cycle_id" value="{{ target_cycle.id if target_cycle else '' }}">
 
     <div class="row g-4">
         <div class="col-lg-6">
             <div class="card h-100">
                 <div class="card-header d-flex align-items-center gap-2">
                     {{ icon('sliders', 17) }}
-                    <span>1. Paramètres de calcul ({{ target_class.name if target_class else 'Année ' + selected_year.label }})</span>
+                    <span>1. Paramètres de calcul ({{ target_class.name if target_class else 'Cycle ' + target_cycle.name if target_cycle else 'Année ' + selected_year.label }})</span>
                 </div>
                 <div class="card-body">
                     <div class="row g-3 mb-3">
@@ -215,10 +222,10 @@
     {% if can_edit %}
     <div class="mt-4 d-flex flex-wrap justify-content-between gap-2">
         <div>
-            {% if target_class and has_class_override %}
+            {% if (target_class and has_class_override) or (target_cycle and has_cycle_override) %}
             <button type="submit" name="action" value="delete_override" class="btn btn-outline-danger"
-                    onclick="return confirm('Supprimer la règle spécifique de cette classe et revenir à la règle de l\'année ?');">
-                Supprimer la règle spécifique à {{ target_class.name }}
+                    onclick="return confirm('Supprimer cette règle spécifique et revenir aux règles héritées ?');">
+                Supprimer la règle spécifique {% if target_class %}à {{ target_class.name }}{% else %}au cycle {{ target_cycle.name }}{% endif %}
             </button>
             {% endif %}
         </div>
