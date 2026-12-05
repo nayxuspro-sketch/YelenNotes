@@ -108,18 +108,21 @@
                 {% endif %}
 
                 <!-- 3. Gestion des élèves -->
-                {% if has_any_perm('students.view', 'enrollments.view', 'absences.view', 'student_cards.view') %}
+                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view') %}
                 {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
                 <div class="yn-nav-category">Scolarité & Élèves</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}is-open has-active{% else %}is-open{% endif %}">
-                    <button type="button" class="yn-nav-group-btn" title="Gestion des élèves">
+                    <button type="button" class="yn-nav-group-btn" title="Élèves & Inscriptions">
                         {{ icon('users', 17) }}
-                        <span class="yn-nav-label">Gestion des élèves</span>
+                        <span class="yn-nav-label">Élèves & Inscriptions</span>
                         <span class="yn-nav-chevron">{{ icon('chevron-right', 14) }}</span>
                     </button>
                     <div class="yn-nav-submenu">
-                        {% if has_any_perm('students.view', 'enrollments.view') %}
-                        <a href="{{ url_for('students.students_list') }}" class="yn-nav-sublink {% if ep in ('students.students_list', 'students.student_detail', 'students.students_bulk_edit') %}active{% endif %}">Élèves & Inscriptions</a>
+                        {% if has_any_perm('students.view', 'students.create') %}
+                        <a href="{{ url_for('students.student_registry') }}" class="yn-nav-sublink {% if ep in ('students.student_registry', 'students.student_record_detail') %}active{% endif %}">Enregistrement élève</a>
+                        {% endif %}
+                        {% if has_any_perm('students.view', 'enrollments.view', 'enrollments.create') %}
+                        <a href="{{ url_for('students.students_list') }}" class="yn-nav-sublink {% if ep in ('students.students_list', 'students.student_detail', 'students.students_bulk_edit') %}active{% endif %}">Inscription & Réinscription</a>
                         {% endif %}
                         {% if can_perm('students.view') %}
                         <a href="{{ url_for('students.alphabetical_class_list') }}" class="yn-nav-sublink {% if ep == 'students.alphabetical_class_list' %}active{% endif %}">Liste alphabétique par classe</a>

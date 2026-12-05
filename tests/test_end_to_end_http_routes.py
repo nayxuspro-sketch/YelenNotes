@@ -163,23 +163,41 @@ def test_complete_school_workflow_over_http(app, client):
         )
         assert r.status_code == 200
 
-    # 6. Inscription de deux élèves
+    # 6. Enregistrement préalable des élèves puis affectation en classe par matricule
     for ln, fn, sx, bd in [("SAWADOGO", "Aïcha", "F", "2015-04-12"), ("ZONGO", "Issa", "M", "2015-06-20")]:
-        tok = extract_csrf_token(client.get("/eleves?class_id=1").data)
+        registration_page = client.get("/eleves")
+        tok = extract_csrf_token(registration_page.data)
         r = client.post(
             "/eleves",
             data={
                 "csrf_token": tok,
-                "class_id": "1",
                 "last_name": ln,
                 "first_names": fn,
                 "sex": sx,
                 "birth_date": bd,
+            },
+            follow_redirects=True,
+        )
+        assert r.status_code == 200
+        assert f"Dossier de {ln}" in r.get_data(as_text=True)
+        with app.app_context():
+            from yelen_notes.models import Student
+
+            matricule = Student.query.filter_by(last_name=ln).one().unique_code
+        enrollment_page = client.get(f"/inscriptions?class_id=1&matricule={matricule}")
+        tok = extract_csrf_token(enrollment_page.data)
+        r = client.post(
+            "/inscriptions",
+            data={
+                "csrf_token": tok,
+                "class_id": "1",
+                "unique_code": matricule,
                 "schooling_status": "Public",
             },
             follow_redirects=True,
         )
         assert r.status_code == 200
+        assert f"{matricule}" in r.get_data(as_text=True)
 
     # 7. Enregistrement groupé des notes et observations
     notes_html = client.get("/notes?class_id=1&period_id=1")

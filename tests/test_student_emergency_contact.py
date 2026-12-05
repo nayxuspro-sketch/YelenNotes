@@ -31,7 +31,7 @@ def test_emergency_contact_is_required_and_saved_with_multiposte(
 ):
     admin_id = _prepare_admin(app, configured_school["admin_id"])
     _login(client, "admin", "test-password")
-    page = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
+    page = client.get("/eleves")
     assert page.status_code == 200
     html = page.get_data(as_text=True)
     assert 'name="emergency_contact_name"' in html
@@ -50,29 +50,43 @@ def test_emergency_contact_is_required_and_saved_with_multiposte(
         },
         follow_redirects=True,
     )
-    assert "Personne à contacter en cas de besoin" in response.get_data(as_text=True)
+    assert "numéro de téléphone sont obligatoires" in response.get_data(as_text=True)
     with app.app_context():
-        assert Student.query.filter_by(last_name="SAWADOGO").first() is None
+        assert Student.query.filter_by(last_name="SAWAGODO").first() is None
 
     response = client.post(
         "/eleves",
         data={
             "csrf_token": csrf,
-            "class_id": str(configured_school["cm2_id"]),
-            "last_name": "SAWADOGO",
+            "last_name": "SAWAGODO",
             "first_names": "Aïcha",
             "sex": "F",
             "birth_date": "2015-02-10",
-            "emergency_contact_name": "Aminata Sawadogo",
+            "emergency_contact_name": "Aminata Sawagodo",
             "emergency_contact_phone": "+226 70 12 34 56",
         },
         follow_redirects=True,
     )
-    assert "inscrit(e)" in response.get_data(as_text=True)
+    assert "Dossier de SAWAGODO Aïcha enregistré" in response.get_data(as_text=True)
     with app.app_context():
-        student = Student.query.filter_by(last_name="SAWADOGO").one()
-        assert student.emergency_contact_name == "Aminata Sawadogo"
+        student = Student.query.filter_by(last_name="SAWAGODO").one()
+        assert student.emergency_contact_name == "Aminata Sawagodo"
         assert student.emergency_contact_phone == "+226 70 12 34 56"
+        matricule = student.unique_code
+        assert ClassEnrollment.query.filter_by(student_id=student.id).count() == 0
+
+    enrollment_page = client.get(
+        f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}"
+    )
+    csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', enrollment_page.get_data(as_text=True)).group(1)
+    response = client.post(
+        "/inscriptions",
+        data={"csrf_token": csrf, "class_id": str(configured_school["cm2_id"]), "unique_code": matricule},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    with app.app_context():
+        student = Student.query.filter_by(last_name="SAWAGODO").one()
         assert ClassEnrollment.query.filter_by(student_id=student.id).count() == 1
 
 
@@ -80,7 +94,7 @@ def test_emergency_contact_fields_are_hidden_in_monoposte(app, client, configure
     _prepare_admin(app, configured_school["admin_id"])
     _login(client, "admin", "test-password")
 
-    response = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
+    response = client.get("/eleves")
 
     assert response.status_code == 200
     html = response.get_data(as_text=True)

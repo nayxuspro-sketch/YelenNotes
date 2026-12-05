@@ -15,6 +15,7 @@ from yelen_notes.models import (
     EvaluationPeriod,
     GradeHistory,
     SchoolYear,
+    Student,
     Subject,
     User,
 )
@@ -243,8 +244,8 @@ def test_bruteforce_lockout_and_admin_cli_recovery(app, client, configured_schoo
     assert ok_resp.status_code == 200
 
 
-def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client, configured_school):
-    """Vérifie que le titulaire peut modifier l'identité et les infos des élèves de sa classe uniquement."""
+def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app, client, configured_school):
+    """Identités via le dossier permanent; données de classe via l’inscription annuelle."""
     with app.app_context():
         cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
         ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
@@ -275,11 +276,12 @@ def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client
         enr_cm2_1_id = enr_cm2_1.id
         enr_cm2_2_id = enr_cm2_2.id
         enr_ce1_id = enr_ce1.id
+        student_cm2_1_id = enr_cm2_1.student_id
 
     # Connexion du titulaire affecté à CM2
     _login_client(client, "titulaire_cm2", "Titulaire2026!")
 
-    # 1. Modification individuelle (identité complète + informations scolaires) sur un élève de CM2 -> 200 OK
+    # 1. La fiche de classe modifie les informations annuelles, pas l'identité permanente.
     detail_page = client.get(f"/eleves/{enr_cm2_1_id}")
     assert detail_page.status_code == 200
     assert "Modification autorisée" in detail_page.data.decode("utf-8")
@@ -308,16 +310,16 @@ def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client
 
     with app.app_context():
         refreshed = db.session.get(ClassEnrollment, enr_cm2_1_id)
-        assert refreshed.student.unique_code == "MAT-CM2-0001"
-        assert refreshed.student.last_name == "SAWADOGO"
-        assert refreshed.student.first_names == "Ibrahim Wendkouni"
-        assert refreshed.student.birth_date == date(2014, 8, 15)
+        assert refreshed.student.unique_code.startswith("ELV-")
+        assert refreshed.student.last_name == "ZONGO"
+        assert refreshed.student.first_names == "Ibrahim"
+        assert refreshed.student.birth_date == date(2015, 5, 10)
         assert refreshed.schooling_status == "6e année"
         assert refreshed.repeated_class_detail == "CM2 (2025-2026)"
         assert refreshed.observations == "État civil vérifié sur extrait de naissance"
         assert AuditLog.query.filter_by(action="STUDENT_UPDATE", target_id=str(enr_cm2_1_id)).count() == 1
 
-    # 2. Modification groupée via le tableau rapide de la classe CM2 + renumérotation alphabétique -> OK
+    # 2. L’identité reste en lecture seule dans l’édition groupée; les données annuelles restent modifiables.
     bulk_get = client.get(f"/eleves/modifier-liste/{cm2_id}")
     assert bulk_get.status_code == 200
     tok_bulk = extract_csrf_token(bulk_get.data)
@@ -342,12 +344,34 @@ def test_teacher_can_edit_assigned_class_student_identities_and_info(app, client
             f"enr_{enr_cm2_2_id}_birth_date": "2015-11-20",
             f"enr_{enr_cm2_2_id}_schooling_status": "6e année",
             f"enr_{enr_cm2_2_id}_repeated_class_detail": "",
-            f"enr_{enr_cm2_2_id}_observations": "RAS",
+            f"enr_{enr_cm2_2_id}_observations": "Dossier vérifié",
         },
         follow_redirects=True,
     )
     assert bulk_post.status_code == 200
     assert "1 élève(s) ont été mises à jour" in bulk_post.data.decode("utf-8")
+
+    # L’identité est modifiée depuis le dossier permanent, non depuis une classe.
+    record_page = client.get(f"/eleves/dossier/{student_cm2_1_id}")
+    assert record_page.status_code == 200
+    record_update = client.post(
+        f"/eleves/dossier/{student_cm2_1_id}",
+        data={
+            "csrf_token": extract_csrf_token(record_page.data),
+            "last_name": "SAWADOGO",
+            "first_names": "Ibrahim Wendkouni",
+            "sex": "M",
+            "birth_date": "2014-08-15",
+        },
+        follow_redirects=True,
+    )
+    assert record_update.status_code == 200
+    with app.app_context():
+        permanent_record = db.session.get(Student, student_cm2_1_id)
+        assert permanent_record.last_name == "SAWADOGO"
+        assert permanent_record.first_names == "Ibrahim Wendkouni"
+        assert permanent_record.birth_date == date(2014, 8, 15)
+        assert permanent_record.unique_code.startswith("ELV-")
 
     renum_resp = client.post(
         f"/eleves/renumeroter/{cm2_id}",

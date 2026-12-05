@@ -77,7 +77,7 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("dashboard.view", "dashboard", "Tableau de bord", PERM_VIEW, "Consulter le tableau de bord et ses indicateurs"),
     # Élèves
     ("students.view", "students", "Dossiers élèves", PERM_VIEW, "Consulter les fiches et listes d'élèves autorisées"),
-    ("students.create", "students", "Dossiers élèves", PERM_CREATE, "Créer un nouveau dossier élève"),
+    ("students.create", "students", "Dossiers élèves", PERM_CREATE, "Enregistrer un dossier permanent d'élève et générer son matricule, sans affectation à une classe"),
     ("students.update", "students", "Identités & infos élèves", PERM_UPDATE, "Modifier l'identité et les informations scolaires des élèves"),
     ("students.delete", "students", "Statut élève", PERM_DELETE, "Désactiver ou réactiver un élève dans une classe"),
     ("students.export", "students", "Listes élèves", PERM_EXPORT, "Exporter la liste des élèves au format Excel"),
@@ -86,7 +86,7 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("student_cards.print", "student_cards", "Cartes scolaires", PERM_PRINT, "Générer et imprimer les cartes scolaires PDF"),
     # Inscriptions
     ("enrollments.view", "enrollments", "Inscriptions", PERM_VIEW, "Consulter les inscriptions scolaires"),
-    ("enrollments.create", "enrollments", "Inscriptions", PERM_CREATE, "Inscrire des élèves individuellement ou par import Excel"),
+    ("enrollments.create", "enrollments", "Inscriptions", PERM_CREATE, "Affecter un dossier élève déjà enregistré à une classe à partir de son matricule"),
     ("enrollments.update", "enrollments", "Inscriptions", PERM_UPDATE, "Modifier les données d'inscription et renuméroter"),
     ("enrollments.validate", "enrollments", "Passage d'année", PERM_VALIDATE, "Valider le passage d'année et les redoublements"),
     # Classes

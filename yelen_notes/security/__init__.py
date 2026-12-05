@@ -392,6 +392,25 @@ def user_can_create_class_students(user: User, academic_class: AcademicClass | N
     return True
 
 
+def user_can_create_enrollment(user: User, academic_class: AcademicClass | None) -> bool:
+    """Vérifie le droit explicite d'affecter un dossier élève à une classe pour l'année."""
+    if academic_class is None or not user or not user.is_authenticated or not user.is_active or user.is_suspended():
+        return False
+    if academic_class.school_year.is_closed:
+        return False
+    if not user_can_access_establishment(
+        user, academic_class.establishment_id or academic_class.school_year.establishment_id
+    ):
+        return False
+    if not has_permission(user, "enrollments.create"):
+        return False
+    if is_strictly_scoped_teacher(user):
+        return academic_class.is_active and TeacherClassAssignment.query.filter_by(
+            user_id=user.id, class_id=academic_class.id
+        ).first() is not None
+    return True
+
+
 def user_can_edit_class_students(user: User, academic_class: AcademicClass | None) -> bool:
     """Vérifie si l'utilisateur peut modifier les identités et informations des élèves de la classe."""
     if academic_class is None or not user.is_authenticated or not user.is_active or user.is_suspended():
@@ -686,6 +705,7 @@ __all__ = [
     "user_can_access_establishment",
     "user_can_close_year_periods",
     "user_can_create_class_students",
+    "user_can_create_enrollment",
     "user_can_edit_class_students",
     "user_can_edit_grades",
     "user_can_manage_class_subjects",

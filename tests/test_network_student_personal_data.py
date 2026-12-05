@@ -15,7 +15,7 @@ def test_network_student_fields_are_shown_with_multiposte_license(
     network_license, client, configured_school
 ):
     assert _login_admin(client).status_code == 200
-    response = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
+    response = client.get("/eleves")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert 'name="birth_place"' in html
@@ -25,7 +25,7 @@ def test_network_student_fields_are_shown_with_multiposte_license(
 
 def test_unlicensed_student_creation_ignores_network_personal_data(client, configured_school):
     assert _login_admin(client).status_code == 200
-    page = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
+    page = client.get("/eleves")
     assert page.status_code == 200
     html = page.get_data(as_text=True)
     assert 'name="birth_place"' not in html

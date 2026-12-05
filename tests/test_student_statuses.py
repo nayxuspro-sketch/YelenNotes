@@ -55,7 +55,7 @@ def test_status_selection_rejects_other_establishment_and_new_inactive_status(ap
             validate_student_status_ids([str(status.id)], 2)
 
 
-def test_student_status_catalog_and_student_form_render(client, configured_school):
+def test_student_status_catalog_and_student_form_render(app, client, configured_school):
     assert _login(client).status_code == 200
     catalog = client.get(f"/eleves/statuts?class_id={configured_school['cm2_id']}")
     assert catalog.status_code == 200
@@ -65,9 +65,29 @@ def test_student_status_catalog_and_student_form_render(client, configured_schoo
     assert "Scolarité obligatoire" in catalog_html
     assert 'name="is_schooling_mandatory"' in catalog_html
 
-    listing = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
-    assert listing.status_code == 200
-    assert "student_status_ids" in listing.get_data(as_text=True)
+    listing = client.get("/eleves")
+    registration_token = extract_csrf_token(listing.data)
+    registered = client.post(
+        "/eleves",
+        data={
+            "csrf_token": registration_token,
+            "last_name": "FORMTEST",
+            "first_names": "Élève",
+            "sex": "F",
+            "birth_date": "2016-04-01",
+        },
+        follow_redirects=True,
+    )
+    assert registered.status_code == 200
+    with app.app_context():
+        from yelen_notes.models import Student
+
+        matricule = Student.query.filter_by(last_name="FORMTEST").one().unique_code
+    enrollment_form = client.get(
+        f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}"
+    )
+    assert enrollment_form.status_code == 200
+    assert "student_status_ids" in enrollment_form.get_data(as_text=True)
 
 
 def test_new_student_status_can_be_created_as_mandatory_schooling(client, app, configured_school):
@@ -94,18 +114,33 @@ def test_new_student_status_can_be_created_as_mandatory_schooling(client, app, c
         assert status.is_schooling_mandatory is True
         status_id = status.id
 
-    enrollment_form = client.get(f"/eleves?class_id={configured_school['cm2_id']}")
-    assert "Scolarité obligatoire" in enrollment_form.get_data(as_text=True)
-    enrollment_token = extract_csrf_token(enrollment_form.data)
-    enrolled = client.post(
+    registration_page = client.get("/eleves")
+    registration_token = extract_csrf_token(registration_page.data)
+    registered = client.post(
         "/eleves",
         data={
-            "csrf_token": enrollment_token,
-            "class_id": configured_school["cm2_id"],
+            "csrf_token": registration_token,
             "last_name": "TESTBLOCK",
             "first_names": "Élève",
             "sex": "F",
             "birth_date": "2016-04-01",
+        },
+        follow_redirects=True,
+    )
+    assert registered.status_code == 200
+    with app.app_context():
+        from yelen_notes.models import Student
+
+        matricule = Student.query.filter_by(last_name="TESTBLOCK").one().unique_code
+    enrollment_form = client.get(f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}")
+    assert "Scolarité obligatoire" in enrollment_form.get_data(as_text=True)
+    enrollment_token = extract_csrf_token(enrollment_form.data)
+    enrolled = client.post(
+        "/inscriptions",
+        data={
+            "csrf_token": enrollment_token,
+            "class_id": configured_school["cm2_id"],
+            "unique_code": matricule,
             "student_status_ids": [str(status_id)],
         },
         follow_redirects=True,

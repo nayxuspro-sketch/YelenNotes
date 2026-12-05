@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Enregistrement élève{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <div class="text-uppercase small fw-semibold text-primary mb-1">Scolarité · Dossiers permanents</div>
+        <h1 class="yn-page-title mb-1">Enregistrement élève</h1>
+        <p class="text-muted small mb-0">Créez d’abord le dossier de l’élève. Son matricule servira ensuite à l’inscrire ou le réinscrire dans une classe.</p>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('students.students_list') }}">
+        {{ icon('clipboard-list', 15) }} Inscription & Réinscription
+    </a>
+</div>
+
+<div class="row g-4 align-items-start">
+    {% if can_create_record %}
+    <div class="col-xl-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-3">
+                {{ icon('user-plus', 17) }}
+                <span class="fw-semibold">Nouveau dossier élève</span>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" action="{{ url_for('students.student_registry') }}" class="row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-6">
+                        <label class="form-label">Nom <span class="text-danger">*</span></label>
+                        <input type="text" name="last_name" class="form-control" maxlength="100" required autocomplete="family-name">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Prénoms <span class="text-danger">*</span></label>
+                        <input type="text" name="first_names" class="form-control" maxlength="150" required autocomplete="given-name">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">Sexe <span class="text-danger">*</span></label>
+                        <select name="sex" class="form-select" required>
+                            <option value="">Choisir…</option>
+                            <option value="F">Féminin</option>
+                            <option value="M">Masculin</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label">Date de naissance <span class="text-danger">*</span></label>
+                        <input type="date" name="birth_date" class="form-control" required>
+                    </div>
+                    {% if network_personal_data_enabled %}
+                    <div class="col-12"><hr class="my-1"><div class="small text-muted fw-semibold">Informations complémentaires</div></div>
+                    <div class="col-12">
+                        <label class="form-label">Lieu de naissance</label>
+                        <input type="text" name="birth_place" class="form-control" maxlength="120">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Nom du père</label>
+                        <input type="text" name="father_name" class="form-control" maxlength="150">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Nom de la mère</label>
+                        <input type="text" name="mother_name" class="form-control" maxlength="150">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Contact d’urgence <span class="text-danger">*</span></label>
+                        <input type="text" name="emergency_contact_name" class="form-control" maxlength="150" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Téléphone du contact <span class="text-danger">*</span></label>
+                        <input type="tel" name="emergency_contact_phone" class="form-control" maxlength="40" required>
+                    </div>
+                    {% endif %}
+                    {% if network_personal_data_enabled and can_perm('student_cards.update') %}
+                    <div class="col-12">
+                        <label class="form-label">Photo d’identité <span class="text-muted small">(facultative)</span></label>
+                        <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png">
+                        <div class="form-text">JPG ou PNG, 8 Mo maximum.</div>
+                    </div>
+                    {% endif %}
+                    <div class="col-12 d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary">{{ icon('check', 15) }} Enregistrer le dossier</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="col-xl-{% if can_create_record %}7{% else %}12{% endif %}">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                <div class="fw-semibold d-flex align-items-center gap-2">{{ icon('users', 17) }} Dossiers enregistrés</div>
+                <form method="get" action="{{ url_for('students.student_registry') }}" class="d-flex gap-2">
+                    <input class="form-control form-control-sm" type="search" name="q" value="{{ search_q }}" placeholder="Matricule, nom ou prénom" aria-label="Rechercher un dossier élève">
+                    <button class="btn btn-sm btn-outline-secondary" type="submit">Rechercher</button>
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>Matricule</th><th>Nom et prénoms</th><th>Sexe</th><th>Date de naissance</th><th class="text-end">Dossier</th></tr></thead>
+                    <tbody>
+                    {% for student in students %}
+                    <tr>
+                        <td><code class="fw-semibold">{{ student.unique_code }}</code></td>
+                        <td class="fw-semibold">{{ student.full_name }}</td>
+                        <td>{{ 'Féminin' if student.sex == 'F' else 'Masculin' }}</td>
+                        <td>{{ student.birth_date | date_fr }}</td>
+                        <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('students.student_record_detail', student_id=student.id) }}">Ouvrir</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-5">{% if search_q %}Aucun dossier ne correspond à cette recherche.{% else %}Aucun dossier élève enregistré pour le moment.{% endif %}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer bg-white small text-muted">{{ students|length }} dossier(s) affiché(s) · L’affectation à une classe se fait dans le menu Inscription & Réinscription.</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
