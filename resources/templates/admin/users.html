@@ -69,13 +69,14 @@
 
                     {% if all_classes %}
                     <div class="mb-3">
-                        <label class="form-label">Classes affectées (pour un Enseignant)</label>
+                        <label class="form-label">Classes affectées au personnel</label>
+                        <div class="form-text mb-2">Les cycles sont déduits des classes cochées. Une personne peut intervenir dans plusieurs cycles.</div>
                         <div class="border rounded p-2" style="max-height: 130px; overflow-y: auto;">
                             {% for cls in all_classes %}
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}">
                                 <label class="form-check-label small" for="new_cls_{{ cls.id }}">
-                                    {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong> ({{ cls.titulaire_name }})
+                                    {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong>{% if cls.cycle_name %}<span class="badge text-bg-light border ms-1">{{ cls.cycle_name }}</span>{% endif %} ({{ cls.titulaire_name }})
                                 </label>
                             </div>
                             {% endfor %}
@@ -161,6 +162,9 @@
                                         <span class="badge text-bg-primary">{{ ca.academic_class.name }}</span>
                                     {% endfor %}
                                 </div>
+                                {% if u.assigned_cycles %}
+                                <div class="mt-1">Cycles : {% for cycle in u.assigned_cycles %}<span class="badge text-bg-info">{{ cycle }}</span> {% endfor %}</div>
+                                {% endif %}
                                 {% endif %}
                                 {% if u.parent_links %}
                                 <div>
@@ -286,7 +290,8 @@
 
                                             {% if all_classes %}
                                             <div class="mb-2">
-                                                <label class="form-label small">Classes affectées (Enseignant)</label>
+                                                <label class="form-label small">Classes affectées au personnel</label>
+                                                <div class="form-text mb-2">Les cycles du personnel sont calculés automatiquement à partir de ces affectations.</div>
                                                 <div class="border bg-white rounded p-2" style="max-height: 110px; overflow-y: auto;">
                                                     {% set assigned_cids = u.class_assignments | map(attribute='class_id') | list %}
                                                     {% for cls in all_classes %}
@@ -294,7 +299,7 @@
                                                         <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}"
                                                                id="u{{ u.id }}_cls{{ cls.id }}" {% if cls.id in assigned_cids %}checked{% endif %}>
                                                         <label class="form-check-label small" for="u{{ u.id }}_cls{{ cls.id }}">
-                                                            {{ cls.school_year.label }} : {{ cls.name }}
+                                                            {{ cls.school_year.label }} : {{ cls.name }}{% if cls.cycle_name %} · {{ cls.cycle_name }}{% endif %}
                                                         </label>
                                                     </div>
                                                     {% endfor %}

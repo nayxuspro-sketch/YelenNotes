@@ -8,6 +8,7 @@ from yelen_notes.models import (
     Role,
     SchoolYear,
     TeacherClassAssignment,
+    User,
     ROLE_ENSEIGNANT,
 )
 
@@ -67,6 +68,48 @@ def test_teacher_can_create_class_and_is_assigned_to_it(app, client, configured_
         ).one()
         assert academic_class.cycle_name == "Primaire"
         assert assignment.can_edit_grades is True
+
+
+def test_personnel_cycles_are_derived_from_all_assigned_classes(app, client, configured_school):
+    with app.app_context():
+        primary_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        primary_class.cycle_name = "Primaire"
+        second_cycle_class = AcademicClass(
+            establishment_id=1,
+            school_year_id=configured_school["year_id"],
+            name="6e A",
+            cycle_name="Post-primaire et Secondaire",
+            level_label="6e",
+            director_name="Direction Test",
+            director_title="Le Directeur",
+            titulaire_name="Titulaire Test",
+        )
+        db.session.add(second_cycle_class)
+        db.session.flush()
+        db.session.add(TeacherClassAssignment(
+            user_id=configured_school["titulaire_id"],
+            class_id=second_cycle_class.id,
+            can_edit_grades=True,
+        ))
+        db.session.commit()
+        assigned_cycles = db.session.get(User, configured_school["titulaire_id"]).assigned_cycles
+        assert assigned_cycles == ["Post-primaire et Secondaire", "Primaire"]
+
+    login_page = client.get("/connexion", follow_redirects=True)
+    client.post(
+        "/connexion",
+        data={
+            "username": "admin",
+            "password": "AdminPass2026!",
+            "csrf_token": extract_csrf_token(login_page.data),
+        },
+        follow_redirects=True,
+    )
+    users_page = client.get("/administration/utilisateurs")
+    assert users_page.status_code == 200
+    users_html = users_page.get_data(as_text=True)
+    assert "Post-primaire et Secondaire" in users_html
+    assert "Primaire" in users_html
 
 
 def test_class_creation_requires_exactly_one_enabled_cycle(app, client, configured_school):

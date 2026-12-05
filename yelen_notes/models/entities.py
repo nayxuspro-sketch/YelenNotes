@@ -524,6 +524,18 @@ class User(UserMixin, db.Model):
         return bool(self.suspended_until and self.suspended_until > ref)
 
     @property
+    def assigned_cycles(self) -> list[str]:
+        """Cycles déduits des classes affectées; une personne peut couvrir plusieurs cycles."""
+        cycles = set()
+        for assignment in self.class_assignments:
+            if not assignment.academic_class:
+                continue
+            cycle_name = (assignment.academic_class.cycle_name or "").strip()
+            if cycle_name:
+                cycles.add(cycle_name)
+        return sorted(cycles, key=str.casefold)
+
+    @property
     def active_roles(self) -> list["Role"]:
         return [ur.role for ur in self.user_roles if ur.role and ur.role.is_active]
 
