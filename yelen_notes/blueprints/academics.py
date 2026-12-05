@@ -225,6 +225,15 @@ def update_class(class_id: int):
         flash("L'année scolaire est clôturée : les informations historisées de la classe sont figées.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
+    cycle_options = available_cycles(EstablishmentSettings.get_singleton())
+    if ac.cycle_name and ac.cycle_name not in cycle_options:
+        cycle_options.append(ac.cycle_name)
+    submitted_cycles = request.form.getlist("cycle_name")
+    if len(submitted_cycles) != 1 or submitted_cycles[0] not in cycle_options:
+        flash("Cochez exactement un cycle activé pour cette classe.", "danger")
+        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
+    cycle_name = submitted_cycles[0]
+
     name = (request.form.get("name") or "").strip()
     director_name = (request.form.get("director_name") or "").strip()
     director_title = (request.form.get("director_title") or "Le Directeur").strip()
@@ -247,6 +256,7 @@ def update_class(class_id: int):
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
     ac.name = name
+    ac.cycle_name = cycle_name
     ac.level_label = level_label
     ac.director_name = director_name
     ac.director_title = director_title

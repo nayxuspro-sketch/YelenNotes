@@ -22,6 +22,30 @@ def test_director_can_change_class_titulaire_from_classes_screen(app, client, co
     page = client.get(f"/classes?year_id={configured_school['year_id']}")
     assert page.status_code == 200
     assert "Changer le titulaire" in page.get_data(as_text=True)
+    assert "Modifier la classe" in page.get_data(as_text=True)
+
+    updated_class = client.post(
+        f"/classes/{class_id}/modifier",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "name": "CM2 A rénovée",
+            "cycle_name": "Primaire",
+            "level_label": "CM2",
+            "director_name": "Directeur rénové",
+            "director_title": "Le Directeur",
+            "titulaire_name": "Mme SAWADOGO Rasmata",
+            "display_order": "2",
+            "is_active": "1",
+        },
+        follow_redirects=True,
+    )
+    assert updated_class.status_code == 200
+    with app.app_context():
+        changed = db.session.get(AcademicClass, class_id)
+        assert changed.name == "CM2 A rénovée"
+        assert changed.cycle_name == "Primaire"
+        assert changed.director_name == "Directeur rénové"
+        assert changed.display_order == 2
 
     updated = client.post(
         f"/classes/{class_id}/titulaire",
@@ -32,7 +56,7 @@ def test_director_can_change_class_titulaire_from_classes_screen(app, client, co
         follow_redirects=True,
     )
     assert updated.status_code == 200
-    assert "Titulaire de « CM2 A » mis à jour." in updated.get_data(as_text=True)
+    assert "Titulaire de « CM2 A rénovée » mis à jour." in updated.get_data(as_text=True)
     with app.app_context():
         academic_class = db.session.get(AcademicClass, class_id)
         assert academic_class.titulaire_name == "M. OUÉDRAOGO Issa"
