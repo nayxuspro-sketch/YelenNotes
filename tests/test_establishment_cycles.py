@@ -92,6 +92,7 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
         assert cycle in class_html
     assert 'name="cycle_name" value="Formation professionnelle"' in class_html
     assert 'name="cycle_name" value="Ancien cycle"' in class_html
+    assert 'name="titulaire_name"' not in class_html
     class_response = client.post(
         "/classes",
         data={
@@ -102,7 +103,6 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "level_label": "FP1",
             "director_name": "Direction Test",
             "director_title": "Le Directeur",
-            "titulaire_name": "Titulaire Test",
             "display_order": "5",
         },
         follow_redirects=True,
@@ -114,3 +114,4 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
         assert created_class.cycle_id == EducationalCycle.query.filter_by(name="Formation professionnelle").one().id
         assert created_class.director_title == "Le Directeur de formation"
         assert created_class.director_name == "Mme Formation"
+        assert created_class.titulaire_name == ""

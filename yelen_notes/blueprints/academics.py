@@ -212,12 +212,11 @@ def classes_list():
         if cycle_director:
             director_name = cycle_director["name"]
             director_title = cycle_director["title"]
-        titulaire_name = (request.form.get("titulaire_name") or "").strip()
         display_order = request.form.get("display_order", type=int) or 1
         copy_subjects_from_id = request.form.get("copy_subjects_from_id", type=int)
 
-        if not name or not director_name or not titulaire_name:
-            flash("L'intitulé de la classe, le nom du directeur/directrice et le nom du titulaire sont obligatoires.", "danger")
+        if not name or not director_name:
+            flash("L'intitulé de la classe et le nom du directeur/directrice sont obligatoires.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
         if AcademicClass.query.filter_by(school_year_id=selected_year.id, name=name).first():
@@ -238,7 +237,7 @@ def classes_list():
             level_label=level_label,
             director_name=director_name,
             director_title=director_title,
-            titulaire_name=titulaire_name,
+            titulaire_name="",
             display_order=max(1, display_order),
             is_active=True,
         )
@@ -331,36 +330,6 @@ def classes_list():
     )
 
 
-@academics_bp.route("/classes/<int:class_id>/titulaire", methods=["POST"])
-@permission_required("classes.update", module="classes")
-def change_class_titulaire(class_id: int):
-    """Met à jour le nom du titulaire affiché sur les documents de la classe."""
-    ac = db.get_or_404(AcademicClass, class_id)
-    if not user_can_access_establishment(current_user, ac.establishment_id or ac.school_year.establishment_id):
-        abort(403)
-    if ac.school_year.is_closed:
-        flash("L'année scolaire est clôturée : le titulaire historisé ne peut plus être modifié.", "danger")
-        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
-
-    titulaire_name = (request.form.get("titulaire_name") or "").strip()
-    if not titulaire_name:
-        flash("Le nom du titulaire est obligatoire.", "danger")
-        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
-
-    previous_name = ac.titulaire_name
-    ac.titulaire_name = titulaire_name[:150]
-    record_audit_log(
-        "CLASS_TITULAR_UPDATE",
-        f"Changement du titulaire de la classe '{ac.name}' : '{previous_name}' -> '{ac.titulaire_name}'",
-        module="classes",
-        target_type="AcademicClass",
-        target_id=ac.id,
-        commit=True,
-    )
-    flash(f"Titulaire de « {ac.name} » mis à jour.", "success")
-    return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
-
-
 @academics_bp.route("/classes/<int:class_id>/modifier", methods=["POST"])
 @permission_required("classes.update", module="classes")
 def update_class(class_id: int):
@@ -392,13 +361,12 @@ def update_class(class_id: int):
     if cycle_director and cycle_name != ac.cycle_name:
         director_name = cycle_director["name"]
         director_title = cycle_director["title"]
-    titulaire_name = (request.form.get("titulaire_name") or "").strip()
     level_label = (request.form.get("level_label") or "").strip() or None
     display_order = request.form.get("display_order", type=int) or ac.display_order
     is_active = request.form.get("is_active") == "1"
 
-    if not name or not director_name or not titulaire_name:
-        flash("Intitulé, directeur/directrice et titulaire sont obligatoires.", "danger")
+    if not name or not director_name:
+        flash("L'intitulé de la classe et le nom du directeur/directrice sont obligatoires.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
     dup = AcademicClass.query.filter(
@@ -421,7 +389,6 @@ def update_class(class_id: int):
     ac.level_label = level_label
     ac.director_name = director_name
     ac.director_title = director_title
-    ac.titulaire_name = titulaire_name
     ac.display_order = max(1, display_order)
     ac.is_active = is_active
 
