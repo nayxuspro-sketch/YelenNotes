@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% from "components/ui.html" import icon %}
-{% block title %}Relevé de notes — {{ subject.name }}{% endblock %}
+{% block title %}Relevé de notes — {{ 'toutes les matières' if all_subjects else subjects[0].name }}{% endblock %}
 
 {% block content %}
 <div class="grade-sheet-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <a href="{{ url_for('grades.grade_entry', class_id=academic_class.id, period_id=period.id, subject_id=subject.id) }}"
+    <a href="{{ url_for('grades.grade_entry', class_id=academic_class.id, period_id=period.id, subject_id=subjects[0].id) }}"
        class="btn btn-sm btn-outline-secondary">{{ icon('arrow-left', 15) }} Retour à la saisie</a>
     <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
         {{ icon('printer', 15) }} Imprimer la fiche
     </button>
 </div>
 
-<article class="grade-sheet">
+<article class="grade-sheet{% if all_subjects %} grade-sheet-all{% endif %}">
     <header class="sheet-masthead">
         <div class="sheet-country">
             <strong>{{ settings.country or 'BURKINA FASO' }}</strong>
@@ -39,14 +39,14 @@
     <section class="sheet-meta" aria-label="Informations de la fiche">
         <div><span>CLASSE</span><strong>{{ academic_class.name }}</strong></div>
         <div><span>PÉRIODE</span><strong>{{ period.name }}</strong></div>
-        <div><span>MATIÈRE</span><strong>{{ subject.name }}</strong></div>
-        <div><span>BARÈME</span><strong>/ {{ subject.max_score | compact_fr }}</strong></div>
+        <div><span>{{ 'MATIÈRES' if all_subjects else 'MATIÈRE' }}</span><strong>{{ 'Toutes les matières (' ~ subjects|length ~ ')' if all_subjects else subjects[0].name }}</strong></div>
+        <div><span>{{ 'NOTES' if all_subjects else 'BARÈME' }}</span><strong>{{ 'Relevé complet' if all_subjects else '/ ' ~ subjects[0].max_score | compact_fr }}</strong></div>
     </section>
 
     <div class="sheet-summary">
         <span><strong>{{ rows|length }}</strong> élèves inscrits</span>
         <span><strong>{{ recorded_count }}</strong> notes renseignées</span>
-        <span>Coefficient <strong>{{ subject.coefficient | compact_fr }}</strong></span>
+        <span>{% if all_subjects %}Coefficient total des matières{% else %}Coefficient{% endif %} <strong>{% if all_subjects %}{{ subjects|sum(attribute='coefficient') | compact_fr }}{% else %}{{ subjects[0].coefficient | compact_fr }}{% endif %}</strong></span>
     </div>
 
     <table class="grade-sheet-table">
@@ -54,8 +54,10 @@
             <tr>
                 <th class="number">N°</th>
                 <th>Nom et prénoms de l’élève</th>
-                <th class="score">Note / {{ subject.max_score | compact_fr }}</th>
-                <th class="comment">Observations</th>
+                {% for subj in subjects %}
+                <th class="score subject-score">{{ subj.name }}<small>/ {{ subj.max_score | compact_fr }}</small></th>
+                {% endfor %}
+                {% if not all_subjects %}<th class="comment">Observations</th>{% endif %}
             </tr>
         </thead>
         <tbody>
@@ -63,25 +65,28 @@
             <tr>
                 <td class="number">{{ row.enrollment.roll_number }}</td>
                 <td class="student-name">{{ row.enrollment.student.full_name }}</td>
+                {% for subj in subjects %}
+                {% set cell = row.subject_cells[subj.id] %}
                 <td class="score score-value">
-                    {% if row.cell.status == 'NON_SAISIE' %}<span class="not-entered">—</span>
-                    {% else %}{{ row.cell.display_raw }}{% endif %}
+                    {% if cell.status == 'NON_SAISIE' %}<span class="not-entered">—</span>
+                    {% else %}{{ cell.display_raw }}{% endif %}
                 </td>
-                <td class="comment"></td>
+                {% endfor %}
+                {% if not all_subjects %}<td class="comment"></td>{% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="4" class="empty-row">Aucun élève actif dans cette classe.</td></tr>
+            <tr><td colspan="{{ 2 + subjects|length + (0 if all_subjects else 1) }}" class="empty-row">Aucun élève actif dans cette classe.</td></tr>
             {% endfor %}
         </tbody>
     </table>
 
     <footer class="sheet-signature">
         <div class="signature-caption">Visa de l’enseignant(e)</div>
-        <div class="signature-name">{{ teacher.full_name if teacher else 'Enseignant(e) non affecté(e)' }}</div>
+        <div class="signature-name">{{ teacher_name }}</div>
         <div class="signature-line"></div>
         <div class="signature-hint">Nom, signature et date</div>
     </footer>
-    <div class="sheet-footnote">Document de travail — Relevé de notes par matière</div>
+    <div class="sheet-footnote">Document de travail — {{ 'Relevé complet des notes' if all_subjects else 'Relevé de notes par matière' }}</div>
 </article>
 
 <style>
@@ -93,10 +98,11 @@
 .sheet-title{text-align:center;padding:23px 0 18px}.title-kicker{text-transform:uppercase;letter-spacing:.16em;font-size:10px;font-weight:700;color:#708797}.sheet-title h1{font-size:23px;letter-spacing:.09em;margin:6px 0 10px;font-weight:800;color:#102f43}.title-rule{height:3px;width:68px;margin:auto;background:#c18b3d;border-radius:4px}
 .sheet-meta{display:grid;grid-template-columns:1fr 1fr 1.5fr .8fr;gap:10px;padding:13px 15px;background:#f2f6f8;border:1px solid #e2e9ed;border-radius:8px}.sheet-meta>div{display:flex;flex-direction:column;gap:4px;min-width:0}.sheet-meta span{font-size:9px;font-weight:700;letter-spacing:.09em;color:#718797}.sheet-meta strong{font-size:13px;color:#193a4e;overflow-wrap:anywhere}
 .sheet-summary{display:flex;justify-content:flex-end;gap:22px;padding:13px 2px 8px;color:var(--muted);font-size:11px}.sheet-summary strong{color:var(--ink)}
-.grade-sheet-table{width:100%;border-collapse:collapse;font-size:12px}.grade-sheet-table th{padding:9px 10px;text-align:left;background:#173b52;color:#fff;font-size:10px;letter-spacing:.05em;text-transform:uppercase}.grade-sheet-table td{height:35px;padding:6px 10px;border:1px solid var(--line)}.grade-sheet-table tbody tr:nth-child(even){background:#f8fafb}.grade-sheet-table .number{width:52px;text-align:center}.grade-sheet-table .score{width:120px;text-align:center}.grade-sheet-table .comment{width:27%}.student-name{font-weight:600}.score-value{font-weight:700;font-variant-numeric:tabular-nums}.not-entered{color:#96a5af;font-weight:400}.empty-row{text-align:center;color:var(--muted);padding:24px!important}
+.grade-sheet-table{width:100%;border-collapse:collapse;font-size:12px}.grade-sheet-table th{padding:9px 10px;text-align:left;background:#173b52;color:#fff;font-size:10px;letter-spacing:.05em;text-transform:uppercase}.grade-sheet-table th small{display:block;margin-top:3px;font-size:9px;font-weight:400;letter-spacing:0;text-transform:none}.grade-sheet-table td{height:35px;padding:6px 10px;border:1px solid var(--line)}.grade-sheet-table tbody tr:nth-child(even){background:#f8fafb}.grade-sheet-table .number{width:52px;text-align:center}.grade-sheet-table .score{width:120px;text-align:center}.grade-sheet-table .comment{width:27%}.student-name{font-weight:600}.score-value{font-weight:700;font-variant-numeric:tabular-nums}.not-entered{color:#96a5af;font-weight:400}.empty-row{text-align:center;color:var(--muted);padding:24px!important}.grade-sheet-all .grade-sheet-table{table-layout:auto;font-size:10px}.grade-sheet-all .grade-sheet-table .subject-score{min-width:45px;padding-left:5px;padding-right:5px;text-align:center}.grade-sheet-all .grade-sheet-table .score{width:auto}.grade-sheet-all .grade-sheet-table td{padding:5px 4px}.grade-sheet-all .student-name{min-width:160px}
 .sheet-signature{width:250px;margin:34px 0 0 auto;text-align:center;color:var(--ink)}.signature-caption{text-transform:uppercase;letter-spacing:.08em;font-size:10px;font-weight:700;color:var(--muted)}.signature-name{margin-top:14px;font-size:13px;font-weight:700}.signature-line{height:30px;border-bottom:1px solid #8093a0}.signature-hint{padding-top:5px;font-size:9px;color:var(--muted)}.sheet-footnote{margin-top:23px;padding-top:8px;border-top:1px solid var(--line);font-size:9px;color:#8495a0;text-align:center}
-@page{size:A4 portrait;margin:13mm}
+@page{size:A4 {{ 'landscape' if all_subjects else 'portrait' }};margin:13mm}
 @media print{html,body{background:#fff!important;color:#16364a!important}.yn-sidebar,.yn-topbar,nav,aside,.grade-sheet-actions,.no-print,footer:not(.sheet-signature){display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.grade-sheet{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;font-size:10pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.sheet-masthead{padding-bottom:4mm;grid-template-columns:1fr 22mm 1fr}.sheet-country,.sheet-school{font-size:8pt}.sheet-title{padding:5mm 0 4mm}.sheet-title h1{font-size:18pt}.sheet-meta{padding:3mm;gap:2mm;border-radius:0}.sheet-meta span{font-size:7pt}.sheet-meta strong{font-size:9pt}.sheet-summary{padding:3mm 0 2mm;font-size:8pt}.grade-sheet-table{font-size:9pt}.grade-sheet-table thead{display:table-header-group}.grade-sheet-table th{padding:2mm 2.5mm;font-size:7.5pt;background:#173b52!important;color:#fff!important}.grade-sheet-table td{height:8mm;padding:1.2mm 2.5mm}.grade-sheet-table tbody tr{break-inside:avoid;page-break-inside:avoid}.sheet-signature{margin-top:12mm;break-inside:avoid;page-break-inside:avoid}.sheet-footnote{margin-top:7mm;font-size:7pt}}
+@media print{.grade-sheet-all .grade-sheet-table{font-size:7.5pt}.grade-sheet-all .grade-sheet-table th{padding:1.5mm 1mm;font-size:6.5pt}.grade-sheet-all .grade-sheet-table td{height:7mm;padding:.8mm 1mm}.grade-sheet-all .grade-sheet-table .student-name{min-width:38mm}.grade-sheet-all .sheet-meta{grid-template-columns:1fr 1fr 1.5fr .8fr}}
 @media(max-width:650px){.grade-sheet{padding:20px 14px}.sheet-masthead{grid-template-columns:1fr 58px 1fr;gap:6px}.sheet-country,.sheet-school{font-size:9px}.sheet-meta{grid-template-columns:1fr 1fr}.sheet-summary{justify-content:flex-start;flex-wrap:wrap;gap:8px 16px}.grade-sheet-table{font-size:11px}.grade-sheet-table td,.grade-sheet-table th{padding:7px 6px}.grade-sheet-table .comment{width:20%}}
 </style>
 {% endblock %}

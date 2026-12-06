@@ -53,6 +53,19 @@ from yelen_notes.services.pedagogy_service import build_remediation_signals, bui
 grades_bp = Blueprint("grades", __name__)
 
 
+def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+    if academic_class is None:
+        return False
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    normalized = " ".join((cycle_name or "").casefold().replace("_", " ").replace("-", " ").split())
+    return (
+        ("primaire" in normalized or "primary" in normalized)
+        and "post" not in normalized.split()
+    )
+
+
 def _resolve_class_and_period():
     selected_year = get_selected_school_year()
     classes = (
@@ -170,48 +183,67 @@ def grade_entry():
         can_edit=can_edit,
         edit_lock_reason=edit_lock_reason,
         subject_limited=subject_limited,
+        primary_class=_is_primary_class(selected_class),
     )
 
 
 @grades_bp.route("/notes/releve/imprimer")
 @permission_required("grades.view", module="grades")
 def print_subject_grade_sheet():
-    """Fiche imprimable du relevé d'une matière, avec son enseignant responsable."""
+    """Fiche imprimable par matière, ou relevé complet signé au primaire."""
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)
     subject_id = request.args.get("subject_id", type=int)
-    if not class_id or not period_id or not subject_id:
+    print_all = request.args.get("all") == "1"
+    if not class_id or not period_id or (not subject_id and not print_all):
         abort(400)
 
     academic_class = db.get_or_404(AcademicClass, class_id)
     period = db.get_or_404(EvaluationPeriod, period_id)
-    subject = db.get_or_404(Subject, subject_id)
-    if (
-        academic_class.school_year_id != period.school_year_id
-        or subject.class_id != academic_class.id
-        or not subject.is_active
-        or not user_can_view_subject(current_user, subject)
-    ):
+    if academic_class.school_year_id != period.school_year_id:
         abort(403)
 
+    if print_all:
+        if not _is_primary_class(academic_class) or not user_can_view_grade_class(current_user, academic_class.id):
+            abort(403)
+        subjects = Subject.query.filter_by(class_id=academic_class.id, is_active=True).order_by(
+            Subject.display_order, Subject.name
+        ).all()
+        if not subjects:
+            abort(404)
+        teacher_name = academic_class.titulaire_name
+    else:
+        subject = db.get_or_404(Subject, subject_id)
+        if (
+            subject.class_id != academic_class.id
+            or not subject.is_active
+            or not user_can_view_subject(current_user, subject)
+        ):
+            abort(403)
+        subjects = [subject]
+        teacher_name = (
+            subject.titulaire.full_name if subject.titulaire
+            else subject.teacher.full_name if subject.teacher
+            else "Enseignant(e) non affecté(e)"
+        )
+
     results = compute_period_class_results(academic_class, period)
-    rows = [
-        {
-            "enrollment": row.enrollment,
-            "cell": row.subject_cells[subject.id],
-        }
-        for row in results.active_rows
-    ]
+    rows = results.active_rows
+    recorded_count = sum(
+        row.subject_cells[subj.id].status != "NON_SAISIE"
+        for row in rows for subj in subjects
+    )
     settings = EstablishmentSettings.get_singleton()
     return render_template(
         "grades/subject_grade_sheet.html",
         settings=settings,
         academic_class=academic_class,
         period=period,
-        subject=subject,
-        teacher=subject.teacher,
+        subjects=subjects,
+        all_subjects=print_all,
+        teacher_name=teacher_name,
         rows=rows,
-        recorded_count=sum(row["cell"].status != "NON_SAISIE" for row in rows),
+        recorded_count=recorded_count,
     )
 
 

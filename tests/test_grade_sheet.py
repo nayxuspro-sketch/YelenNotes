@@ -3,8 +3,8 @@ from datetime import date
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, EvaluationPeriod, Subject, User
-from yelen_notes.services.student_service import create_and_enroll_student
 from yelen_notes.services.grade_service import upsert_single_grade
+from yelen_notes.services.student_service import create_and_enroll_student
 
 
 def _login(client, username, password):
@@ -61,6 +61,47 @@ def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, 
     assert "8,5" in html
     assert "Titulaire CM2" in html
     assert "Imprimer la fiche" in html
+
+
+def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Primaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        lecture = db.session.get(Subject, configured_school["s_lec_id"])
+        calcul = db.session.get(Subject, configured_school["s_calc_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=lecture, raw_input="8.5", actor=teacher
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=calcul, raw_input="17", actor=teacher
+        )
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Imprimer le relev\xc3\xa9 complet" in entry.data
+
+    sheet = client.get(
+        "/notes/releve/imprimer?all=1"
+        f"&class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    html = sheet.data.decode("utf-8")
+    assert sheet.status_code == 200
+    assert "Lecture" in html and "Calcul" in html and "Sport" in html
+    assert "8,5" in html and "17" in html
+    assert "Mme SAWADOGO Rasmata" in html
+    assert "size:A4 landscape" in html
 
 
 def test_grade_sheet_rejects_subject_from_another_class(app, client, configured_school):
