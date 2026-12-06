@@ -141,6 +141,12 @@
                     {{ icon('printer', 15) }} Imprimer le relevé de {{ displayed_subjects[0].name }}
                 </a>
                 {% endif %}
+                {% if secondary_class and subject_filter_id and displayed_subjects %}
+                <a href="{{ url_for('grades.print_blank_subject_grade_sheet', class_id=selected_class.id, period_id=selected_period.id, subject_id=displayed_subjects[0].id) }}"
+                   target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary">
+                    {{ icon('file-text', 15) }} Fiche vierge à imprimer
+                </a>
+                {% endif %}
                 {% if can_edit %}
                 <button type="submit" class="btn btn-sm btn-primary">
                     {{ icon('check', 15) }} Enregistrer toutes les notes affichées

@@ -118,3 +118,59 @@ def test_grade_sheet_rejects_subject_from_another_class(app, client, configured_
         f"&subject_id={subject_id}"
     )
     assert response.status_code == 403
+
+
+def test_secondary_blank_sheet_is_empty_and_signed_by_subject_teacher(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Post-primaire et secondaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        subject = db.session.get(Subject, configured_school["s_lec_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        subject.teacher_id = teacher.id
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=subject, raw_input="8.5", actor=teacher
+        )
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
+
+    sheet = client.get(
+        "/notes/releve-vierge/imprimer"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    html = sheet.data.decode("utf-8")
+    assert sheet.status_code == 200
+    assert "DIALLO Fatou" in html
+    assert "Titulaire CM2" in html
+    assert "D1" in html and "D2" in html and "D3" in html
+    assert "NOTE<br>CLASSE" in html and "COMPOS." in html and "NOTE<br>POND." in html
+    assert "8,5" not in html
+    assert "Imprimer la fiche vierge" in html
+
+
+def test_blank_grade_sheet_is_forbidden_outside_post_primary_secondary(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Primaire"
+
+    _login(client, "admin", "AdminPass2026!")
+    response = client.get(
+        "/notes/releve-vierge/imprimer"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    assert response.status_code == 403

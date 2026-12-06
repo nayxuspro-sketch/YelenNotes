@@ -53,17 +53,23 @@ from yelen_notes.services.pedagogy_service import build_remediation_signals, bui
 grades_bp = Blueprint("grades", __name__)
 
 
-def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+def _class_cycle_label(academic_class: AcademicClass | None) -> str:
     if academic_class is None:
-        return False
+        return ""
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
     )
-    normalized = " ".join((cycle_name or "").casefold().replace("_", " ").replace("-", " ").split())
-    return (
-        ("primaire" in normalized or "primary" in normalized)
-        and "post" not in normalized.split()
-    )
+    return " ".join((cycle_name or "").casefold().replace("_", " ").replace("-", " ").split())
+
+
+def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+    cycle_label = _class_cycle_label(academic_class)
+    return ("primaire" in cycle_label or "primary" in cycle_label) and "post" not in cycle_label.split()
+
+
+def _is_post_primary_secondary_class(academic_class: AcademicClass | None) -> bool:
+    cycle_label = _class_cycle_label(academic_class)
+    return ("post" in cycle_label.split() and "primaire" in cycle_label) or "secondaire" in cycle_label or "secondary" in cycle_label
 
 
 def _resolve_class_and_period():
@@ -184,6 +190,7 @@ def grade_entry():
         edit_lock_reason=edit_lock_reason,
         subject_limited=subject_limited,
         primary_class=_is_primary_class(selected_class),
+        secondary_class=_is_post_primary_secondary_class(selected_class),
     )
 
 
@@ -244,6 +251,48 @@ def print_subject_grade_sheet():
         teacher_name=teacher_name,
         rows=rows,
         recorded_count=recorded_count,
+    )
+
+
+@grades_bp.route("/notes/releve-vierge/imprimer")
+@permission_required("grades.view", module="grades")
+def print_blank_subject_grade_sheet():
+    """Fiche vierge de relevé, réservée aux cycles post-primaires et secondaires."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    subject_id = request.args.get("subject_id", type=int)
+    if not class_id or not period_id or not subject_id:
+        abort(400)
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    subject = db.get_or_404(Subject, subject_id)
+    if (
+        not _is_post_primary_secondary_class(academic_class)
+        or academic_class.school_year_id != period.school_year_id
+        or subject.class_id != academic_class.id
+        or not subject.is_active
+        or not user_can_view_subject(current_user, subject)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    teacher_name = (
+        subject.titulaire.full_name if subject.titulaire
+        else subject.teacher.full_name if subject.teacher
+        else "Enseignant(e) non affecté(e)"
+    )
+    settings = EstablishmentSettings.get_singleton()
+    return render_template(
+        "grades/blank_subject_grade_sheet.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        subject=subject,
+        rows=results.active_rows,
+        teacher_name=teacher_name,
+        girls_count=sum(row.enrollment.student.sex == "F" for row in results.active_rows),
+        boys_count=sum(row.enrollment.student.sex == "M" for row in results.active_rows),
     )
 
 
