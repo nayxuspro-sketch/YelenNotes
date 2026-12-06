@@ -22,7 +22,6 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen import canvas as reportlab_canvas
 from reportlab.platypus import (
     Image as RLImage,
     KeepTogether,
@@ -36,6 +35,7 @@ from reportlab.platypus import (
 
 from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
 from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
     sign_bulletin_pdf,
@@ -282,9 +282,7 @@ def _footer_canvas_callback(canvas, doc):
     canvas.saveState()
     canvas.setFont(FONT_REGULAR if _FONTS_REGISTERED else "Helvetica", 7.5)
     canvas.setFillColor(colors.HexColor("#4B5563"))
-    w, _ = doc.pagesize
-    canvas.drawString(12 * mm, 8 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
-    canvas.drawRightString(w - 12 * mm, 8 * mm, f"Page {doc.page}")
+    canvas.drawString(12 * mm, 4 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
     canvas.restoreState()
 
 
@@ -310,7 +308,7 @@ def generate_school_enrollment_certificate_pdf(
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
     buffer = io.BytesIO()
     page_width, page_height = A5
-    pdf = reportlab_canvas.Canvas(buffer, pagesize=A5, pageCompression=1)
+    pdf = NumberedCanvas(buffer, pagesize=A5, pageCompression=1)
     pdf.setTitle(f"Certificat de scolarité - {student_name} - {school_year_label}")
     pdf.setAuthor(settings.school_name or APP_NAME)
 
@@ -553,7 +551,7 @@ def generate_non_debtor_certificate_pdf(
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
     buffer = io.BytesIO()
     page_width, page_height = A4
-    pdf = reportlab_canvas.Canvas(buffer, pagesize=A4, pageCompression=1)
+    pdf = NumberedCanvas(buffer, pagesize=A4, pageCompression=1)
     pdf.setTitle(f"Attestation de non-redevance - {student_name} - {school_year_label}")
     pdf.setAuthor(settings.school_name or APP_NAME)
     left = 40 * mm
@@ -676,7 +674,7 @@ def generate_payment_reminders_pdf(
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
     buffer = io.BytesIO()
     page_width, page_height = A5
-    pdf = reportlab_canvas.Canvas(buffer, pagesize=A5, pageCompression=1)
+    pdf = NumberedCanvas(buffer, pagesize=A5, pageCompression=1)
     pdf.setTitle(f"Relances de paiement - {category_name} - {school_year_label}")
     pdf.setAuthor(settings.school_name or APP_NAME)
 
@@ -947,7 +945,12 @@ def generate_debtor_register_pdf(
     if not class_sections:
         story.append(Paragraph("Aucun solde impayé pour cette année scolaire.", styles["cell_center"]))
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buffer.getvalue()
 
 
@@ -1137,7 +1140,12 @@ def generate_period_releve_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -1276,7 +1284,12 @@ def generate_merit_ranking_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -1511,6 +1524,7 @@ def _generate_signed_bulletin_batch(
             [Paragraph(empty_message, styles["doc_title"])],
             onFirstPage=_footer_canvas_callback,
             onLaterPages=_footer_canvas_callback,
+            canvasmaker=NumberedCanvas,
         )
         empty_pdf = fitz.open(stream=buffer.getvalue(), filetype="pdf")
         try:
@@ -1533,6 +1547,7 @@ def _generate_signed_bulletin_batch(
                 build_flowables(row, styles, usable_width),
                 onFirstPage=_footer_canvas_callback,
                 onLaterPages=_footer_canvas_callback,
+                canvasmaker=NumberedCanvas,
             )
             signed_bytes = sign_bulletin_pdf(
                 buffer.getvalue(),
@@ -2078,7 +2093,12 @@ def generate_synoptic_period_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -2283,6 +2303,11 @@ def generate_end_of_year_proposition_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 

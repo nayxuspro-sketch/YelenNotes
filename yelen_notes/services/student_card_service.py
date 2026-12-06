@@ -9,7 +9,7 @@ from reportlab.lib.colors import HexColor, white
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfgen import canvas
+from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
 
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 MAX_STAMP_BYTES = 4 * 1024 * 1024
@@ -107,7 +107,7 @@ def make_student_cards_pdf(enrollments, paths, establishment, establishment_sett
     margin_x, margin_y, gap_x, gap_y = 22, 20, 8, 7
     card_w = (page_w - 2 * margin_x - gap_x) / 2
     card_h = (page_h - 2 * margin_y - 4 * gap_y) / 5
-    pdf = canvas.Canvas(output, pagesize=A4, pageCompression=1)
+    pdf = NumberedCanvas(output, pagesize=A4, pageCompression=1)
     pdf.setTitle("Cartes d'identité scolaires")
     for index, enrollment in enumerate(enrollments):
         slot = index % 10
