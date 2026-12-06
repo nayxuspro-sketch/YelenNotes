@@ -47,7 +47,7 @@
              ============================================================== -->
         <aside class="yn-sidebar no-print" aria-label="Navigation principale">
             <div class="yn-sidebar-header">
-                <a href="{{ url_for('operations.parent_portal') if is_parent_only else url_for('dashboard.index') }}" class="yn-brand-link">
+                <a href="{{ url_for('operations.parent_portal') if is_parent_only else (url_for('grades.grade_entry') if is_secondary_network_teacher else url_for('dashboard.index')) }}" class="yn-brand-link">
                     <span class="yn-brand-badge">OC</span>
                     <div class="yn-brand-meta">
                         <div class="yn-brand-title">{{ app_name }}</div>
@@ -176,9 +176,11 @@
                     </button>
                     <div class="yn-nav-submenu">
                         <a href="{{ url_for('grades.grade_entry') }}" class="yn-nav-sublink {% if ep == 'grades.grade_entry' %}active{% endif %}">Saisie des notes</a>
+                        {% if not is_secondary_network_teacher %}
                         <a href="{{ url_for('grades.progress_remediation') }}" class="yn-nav-sublink {% if ep == 'grades.progress_remediation' %}active{% endif %}">Progression & remédiation</a>
                         <a href="{{ url_for('grades.period_observations') }}" class="yn-nav-sublink {% if ep == 'grades.period_observations' %}active{% endif %}">Observations bulletins</a>
                         <a href="{{ url_for('grades.grade_history_view') }}" class="yn-nav-sublink {% if ep == 'grades.grade_history_view' %}active{% endif %}">Historique des saisies</a>
+                        {% endif %}
                     </div>
                 </div>
                 {% endif %}
@@ -303,7 +305,7 @@
 
                     <!-- Fil d'Ariane dynamique (Breadcrumbs) -->
                     <nav class="yn-breadcrumbs" aria-label="Fil d'Ariane">
-                        <a href="{{ url_for('operations.parent_portal') if is_parent_only else url_for('dashboard.index') }}">Accueil</a>
+                        <a href="{{ url_for('operations.parent_portal') if is_parent_only else (url_for('grades.grade_entry') if is_secondary_network_teacher else url_for('dashboard.index')) }}">Accueil</a>
                         {% block breadcrumb %}
                             {% if ep != 'dashboard.index' %}
                                 {{ icon('chevron-right', 13) }}

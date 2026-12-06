@@ -28,6 +28,7 @@ from werkzeug.utils import secure_filename
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
     ROLE_SUPER_ADMIN,
     AcademicClass,
     AuditLog,
@@ -142,6 +143,8 @@ def users_manage():
                 role_ids = [r_obj.id]
 
         selected_roles = Role.query.filter(Role.id.in_(role_ids), Role.is_active.is_(True)).all() if role_ids else []
+        selected_role_codes = {role.code for role in selected_roles}
+        secondary_network_role = ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in selected_role_codes
         est_id = request.form.get("establishment_id", type=int) or get_current_establishment_id(current_user)
         if not is_super_admin(current_user):
             est_id = current_user.establishment_id or 1
@@ -194,11 +197,18 @@ def users_manage():
         valid_assigned_ids: set[int] = set()
         for cid in assigned_ids:
             cls_obj = db.session.get(AcademicClass, cid)
-            if cls_obj and user_can_access_establishment(current_user, cls_obj.establishment_id):
+            if (
+                cls_obj
+                and user_can_access_establishment(current_user, cls_obj.establishment_id)
+                and (
+                    not secondary_network_role
+                    or _is_post_primary_secondary_cycle(cls_obj.cycle_name)
+                )
+            ):
                 db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))
                 valid_assigned_ids.add(cid)
 
-        if ROLE_ENSEIGNANT in {role.code for role in selected_roles} and valid_assigned_ids:
+        if selected_role_codes & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU} and valid_assigned_ids:
             requested_subject_ids = {
                 int(sid) for sid in request.form.getlist("subject_ids[]") if sid.isdigit()
             }
@@ -402,12 +412,21 @@ def update_user(user_id: int):
             return redirect(url_for("admin.users_manage"))
 
     # Mise à jour des classes affectées et matières enseignées
+    active_role_codes = {role.code for role in ensure_user_role_synced(user)}
+    secondary_network_role = ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in active_role_codes
     TeacherClassAssignment.query.filter_by(user_id=user.id).delete()
     assigned_ids = list(dict.fromkeys(int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()))
     valid_assigned_ids: set[int] = set()
     for cid in assigned_ids:
         cls_obj = db.session.get(AcademicClass, cid)
-        if cls_obj and user_can_access_establishment(current_user, cls_obj.establishment_id):
+        if (
+            cls_obj
+            and user_can_access_establishment(current_user, cls_obj.establishment_id)
+            and (
+                not secondary_network_role
+                or _is_post_primary_secondary_cycle(cls_obj.cycle_name)
+            )
+        ):
             db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))
             valid_assigned_ids.add(cid)
 
@@ -423,11 +442,14 @@ def update_user(user_id: int):
                 Subject.teacher_id == user.id,
                 Subject.class_id.in_(accessible_subject_class_ids),
             ).update({Subject.teacher_id: None}, synchronize_session=False)
-        active_role_codes = {role.code for role in ensure_user_role_synced(user)}
         requested_subject_ids = {
             int(sid) for sid in request.form.getlist("subject_ids[]") if sid.isdigit()
         }
-        if ROLE_ENSEIGNANT in active_role_codes and valid_assigned_ids and requested_subject_ids:
+        if (
+            active_role_codes & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU}
+            and valid_assigned_ids
+            and requested_subject_ids
+        ):
             subjects = Subject.query.filter(
                 Subject.id.in_(requested_subject_ids),
                 Subject.class_id.in_(valid_assigned_ids),

@@ -74,7 +74,7 @@
                         <div class="border rounded p-2" style="max-height: 130px; overflow-y: auto;">
                             {% for cls in all_classes %}
                             <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}" data-new-class-id="{{ cls.id }}">
+                                <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}" data-new-class-id="{{ cls.id }}" data-new-class-cycle="{{ cls.cycle_name or (cls.educational_cycle.name if cls.educational_cycle else '') }}">
                                 <label class="form-check-label small" for="new_cls_{{ cls.id }}">
                                     {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong>{% if cls.cycle_name %}<span class="badge text-bg-light border ms-1">{{ cls.cycle_name }}</span>{% endif %} ({{ cls.titulaire_name }})
                                 </label>
@@ -313,7 +313,7 @@
                                                     {% for cls in all_classes %}
                                                     <div class="form-check form-check-inline">
                                                         <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}"
-                                                               id="u{{ u.id }}_cls{{ cls.id }}" data-edit-class-id="{{ cls.id }}" {% if cls.id in assigned_cids %}checked{% endif %}>
+                                                               id="u{{ u.id }}_cls{{ cls.id }}" data-edit-class-id="{{ cls.id }}" data-edit-class-cycle="{{ cls.cycle_name or (cls.educational_cycle.name if cls.educational_cycle else '') }}" {% if cls.id in assigned_cids %}checked{% endif %}>
                                                         <label class="form-check-label small" for="u{{ u.id }}_cls{{ cls.id }}">
                                                             {{ cls.school_year.label }} : {{ cls.name }}{% if cls.cycle_name %} · {{ cls.cycle_name }}{% endif %}
                                                         </label>
@@ -383,13 +383,25 @@
     if (!form) return;
     const roleInputs = [...form.querySelectorAll('[data-new-role-code]')];
     const classInputs = [...form.querySelectorAll('[data-new-class-id]')];
+    const isSecondaryCycle = value => {
+        const cycle = (value || '').toLowerCase();
+        return cycle.includes('post') && cycle.includes('secondaire');
+    };
     const syncSubjectPickers = () => {
-        const isTeacher = roleInputs.some(input => input.checked && input.dataset.newRoleCode === 'ENSEIGNANT');
+        const selectedSecondaryRole = roleInputs.find(input => input.checked && input.dataset.newRoleCode === 'ENS_SEC_RESEAU');
+        if (selectedSecondaryRole) roleInputs.forEach(input => { if (input !== selectedSecondaryRole) input.checked = false; });
+        const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.newRoleCode);
+        const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU'].includes(code));
+        const isSecondaryNetworkRole = selectedCodes.includes('ENS_SEC_RESEAU');
         classInputs.forEach(classInput => {
+            const wrapper = classInput.closest('.form-check');
+            const keepClass = !isSecondaryNetworkRole || isSecondaryCycle(classInput.dataset.newClassCycle);
+            if (wrapper) wrapper.hidden = !keepClass;
+            if (!keepClass) classInput.checked = false;
             const picker = form.querySelector(`[data-subject-class-id="${classInput.dataset.newClassId}"]`);
             if (!picker) return;
-            picker.hidden = !(isTeacher && classInput.checked);
-            if (!isTeacher || !classInput.checked) {
+            picker.hidden = !(isTeacher && keepClass && classInput.checked);
+            if (!isTeacher || !keepClass || !classInput.checked) {
                 picker.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = false; });
             }
         });
@@ -403,13 +415,25 @@
     document.querySelectorAll('.edit-user-form').forEach(form => {
         const roleInputs = [...form.querySelectorAll('[data-edit-role-code]')];
         const classInputs = [...form.querySelectorAll('[data-edit-class-id]')];
+        const isSecondaryCycle = value => {
+            const cycle = (value || '').toLowerCase();
+            return cycle.includes('post') && cycle.includes('secondaire');
+        };
         const syncSubjectPickers = () => {
-            const isTeacher = roleInputs.some(input => input.checked && input.dataset.editRoleCode === 'ENSEIGNANT');
+            const selectedSecondaryRole = roleInputs.find(input => input.checked && input.dataset.editRoleCode === 'ENS_SEC_RESEAU');
+            if (selectedSecondaryRole) roleInputs.forEach(input => { if (input !== selectedSecondaryRole) input.checked = false; });
+            const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.editRoleCode);
+            const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU'].includes(code));
+            const isSecondaryNetworkRole = selectedCodes.includes('ENS_SEC_RESEAU');
             classInputs.forEach(classInput => {
+                const wrapper = classInput.closest('.form-check');
+                const keepClass = !isSecondaryNetworkRole || isSecondaryCycle(classInput.dataset.editClassCycle);
+                if (wrapper) wrapper.hidden = !keepClass;
+                if (!keepClass) classInput.checked = false;
                 const picker = form.querySelector(`[data-edit-subject-class-id="${classInput.dataset.editClassId}"]`);
                 if (!picker) return;
-                picker.hidden = !(isTeacher && classInput.checked);
-                if (!isTeacher || !classInput.checked) {
+                picker.hidden = !(isTeacher && keepClass && classInput.checked);
+                if (!isTeacher || !keepClass || !classInput.checked) {
                     picker.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = false; });
                 }
             });

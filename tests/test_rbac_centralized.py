@@ -17,6 +17,7 @@ from yelen_notes.models import (
     ROLE_CONSULTATION,
     ROLE_DIRECTEUR,
     ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
     ROLE_PARENT,
     ROLE_SECRETAIRE,
     ROLE_SUPER_ADMIN,
@@ -61,7 +62,7 @@ def _login(client, username: str, password: str, follow_redirects: bool = True):
 
 
 def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_school):
-    """§2, §3, §4, §5, §10 : Catalogue des 8 rôles prédéfinis, refus par défaut, CRUD rôles, matrice et extensibilité."""
+    """§2, §3, §4, §5, §10 : Catalogue des rôles prédéfinis, refus par défaut, CRUD rôles, matrice et extensibilité."""
     admin_client = app.test_client()
     assert _login(admin_client, "admin", "AdminPass2026!").status_code == 200
 
@@ -73,6 +74,7 @@ def test_predefined_roles_catalog_default_deny_and_matrix_crud(app, configured_s
             ROLE_DIRECTEUR,
             ROLE_SECRETAIRE,
             ROLE_ENSEIGNANT,
+            ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
             ROLE_COMPTABLE,
             ROLE_SURVEILLANT,
             ROLE_PARENT,

@@ -24,6 +24,7 @@ from yelen_notes.models import (
     ROLE_CONSULTATION,
     ROLE_DIRECTEUR,
     ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
     ROLE_PARENT,
     ROLE_SECRETAIRE,
     ROLE_SUPER_ADMIN,
@@ -243,6 +244,16 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
             "proposition.view", "proposition.create", "proposition.print", "proposition.export",
             "absences.view", "absences.create", "absences.update",
             "settings.view",
+        ],
+    ),
+    (
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        "Enseignant Secondaire Multipostes Réseau",
+        False,
+        "Saisie des notes et suivi des absences pour les classes secondaires affectées, sans accès aux autres menus pédagogiques, administratifs ou aux résultats imprimables.",
+        [
+            "grades.view", "grades.create", "grades.update", "grades.delete",
+            "absences.view", "absences.create", "absences.update",
         ],
     ),
     (
@@ -534,6 +545,15 @@ def is_super_admin(user: User | None) -> bool:
     return False
 
 
+def is_secondary_network_teacher(user: User | None) -> bool:
+    """Vrai pour un compte auquel le rôle secondaire multipostes réseau est attribué."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in {
+        role.code for role in ensure_user_role_synced(user)
+    }
+
+
 def is_strictly_scoped_teacher(user: User) -> bool:
     """Vrai si l'utilisateur agit uniquement sous le périmètre restreint aux classes affectées (Enseignant)."""
     if is_super_admin(user):
@@ -542,7 +562,7 @@ def is_strictly_scoped_teacher(user: User) -> bool:
     broad_roles = {ROLE_ADMIN_ETAB, ROLE_DIRECTEUR, ROLE_SECRETAIRE, ROLE_SURVEILLANT, ROLE_CONSULTATION}
     if active_codes & broad_roles:
         return False
-    return ROLE_ENSEIGNANT in active_codes
+    return bool(active_codes & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU})
 
 
 def is_strictly_scoped_parent(user: User) -> bool:
@@ -841,6 +861,10 @@ def assign_roles_to_user(
 
     new_codes = {r.code for r in roles}
     old_codes = {r.code for r in ensure_user_role_synced(target_user)}
+    if ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in new_codes and len(new_codes) > 1:
+        raise RBACSecurityError(
+            "Le rôle « Enseignant Secondaire Multipostes Réseau » doit être attribué seul afin de préserver ses restrictions d'accès."
+        )
 
     # Interdiction absolue d'auto-attribution de nouveaux rôles / privilèges (§12)
     if actor.id == target_user.id and new_codes != old_codes:
@@ -886,6 +910,7 @@ def assign_roles_to_user(
         ROLE_SUPER_ADMIN,
         ROLE_ADMIN_ETAB,
         ROLE_DIRECTEUR,
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
         ROLE_ENSEIGNANT,
         ROLE_SECRETAIRE,
         ROLE_COMPTABLE,

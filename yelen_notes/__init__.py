@@ -39,6 +39,7 @@ from yelen_notes.security import (
     has_any_permission,
     has_permission,
     is_ajax_or_json_request,
+    is_secondary_network_teacher,
     is_strictly_scoped_parent,
     is_super_admin,
 )
@@ -327,6 +328,7 @@ def create_app(
             "can_perm": _can_perm,
             "has_any_perm": _has_any_perm,
             "is_parent_only": (is_strictly_scoped_parent(_cu) if getattr(_cu, "is_authenticated", False) else False),
+            "is_secondary_network_teacher": is_secondary_network_teacher(_cu),
             "is_super_admin_user": (is_super_admin(_cu) if getattr(_cu, "is_authenticated", False) else False),
             "is_deployment_edition": is_deployment_edition(
                 paths, force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False))

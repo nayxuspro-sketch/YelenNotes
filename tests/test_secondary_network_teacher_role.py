@@ -1,0 +1,148 @@
+from tests.conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import (
+    AcademicClass,
+    EvaluationPeriod,
+    Role,
+    Subject,
+    TeacherClassAssignment,
+    User,
+    UserRole,
+    ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+)
+from yelen_notes.security import invalidate_rbac_cache, is_strictly_scoped_teacher
+
+
+def _login(client, username, password):
+    page = client.get("/connexion")
+    return client.post(
+        "/connexion",
+        data={
+            "username": username,
+            "password": password,
+            "csrf_token": extract_csrf_token(page.data),
+        },
+        follow_redirects=False,
+    )
+
+
+def test_secondary_network_role_is_predefined_and_restricted(app):
+    with app.app_context():
+        role = Role.query.filter_by(code=ROLE_ENSEIGNANT_SECONDAIRE_RESEAU).one()
+        codes = {link.permission.code for link in role.role_permissions}
+
+        assert role.name == "Enseignant Secondaire Multipostes Réseau"
+        assert role.is_system is True
+        assert codes == {
+            "grades.view",
+            "grades.create",
+            "grades.update",
+            "grades.delete",
+            "absences.view",
+            "absences.create",
+            "absences.update",
+        }
+        assert ROLE_ENSEIGNANT != role.code
+
+
+def test_secondary_network_teacher_only_sees_allowed_menus_and_grade_page(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Post-primaire et Secondaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        subject = db.session.get(Subject, configured_school["s_lec_id"])
+        teacher = User(
+            username="enseignant_reseau",
+            full_name="M. Enseignant Réseau",
+            role=ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+            establishment_id=academic_class.establishment_id,
+            is_active=True,
+        )
+        teacher.set_password("ReseauTeacher2026!")
+        db.session.add(teacher)
+        db.session.flush()
+        role = Role.query.filter_by(code=ROLE_ENSEIGNANT_SECONDAIRE_RESEAU).one()
+        db.session.add(UserRole(user_id=teacher.id, role_id=role.id))
+        db.session.add(
+            TeacherClassAssignment(
+                user_id=teacher.id,
+                class_id=academic_class.id,
+                can_edit_grades=True,
+            )
+        )
+        subject.teacher_id = teacher.id
+        class_id = academic_class.id
+        period_id = period.id
+        db.session.commit()
+        invalidate_rbac_cache()
+        assert is_strictly_scoped_teacher(teacher)
+
+    login_response = _login(client, "enseignant_reseau", "ReseauTeacher2026!")
+    assert login_response.status_code == 302
+    assert login_response.headers["Location"].endswith("/notes")
+
+    absence_page = client.get(f"/suivi-absences?class_id={class_id}")
+    assert absence_page.status_code == 200
+    absence_html = absence_page.get_data(as_text=True)
+    assert "Absences & Discipline" in absence_html
+    assert "Élèves & Inscriptions" in absence_html
+    assert '<span class="yn-nav-label">Tableau de bord</span>' not in absence_html
+    for hidden_menu_markup in (
+        '<span class="yn-nav-label">Années & Périodes</span>',
+        '<span class="yn-nav-label">Gestion pédagogique</span>',
+        '<span class="yn-nav-label">Bulletins et résultats</span>',
+        '<span class="yn-nav-label">Tableau synoptique</span>',
+        '<span class="yn-nav-label">Établissement & Logo</span>',
+        'title="Paramètres de l\'établissement"',
+    ):
+        assert hidden_menu_markup not in absence_html
+    assert "Enregistrement élève" not in absence_html
+    assert "Inscription & Réinscription" not in absence_html
+
+    grade_page = client.get(f"/notes?class_id={class_id}&period_id={period_id}")
+    assert grade_page.status_code == 200
+    grade_html = grade_page.get_data(as_text=True)
+    assert "Saisie des notes" in grade_html
+    assert "Progression & remédiation" not in grade_html
+    assert "Observations bulletins" not in grade_html
+    assert "Historique des saisies" not in grade_html
+    assert "Bilan du trimestre" not in grade_html
+
+    for path in (
+        "/",
+        "/annees-scolaires",
+        "/periodes",
+        "/eleves",
+        "/classes",
+        "/notes/bilan-trimestriel?class_id={class_id}&period_id={period_id}",
+        "/notes/progression-remediation",
+        "/notes/observations",
+        "/notes/historique",
+        "/resultats/bulletins",
+        "/resultats/tableau-synoptique",
+        "/etablissement",
+    ):
+        response = client.get(path.format(class_id=class_id, period_id=period_id))
+        assert response.status_code == 403, f"Accès inattendu à {path}: {response.status_code}"
+
+
+def test_secondary_network_role_cannot_be_combined_with_other_roles(app, configured_school):
+    from yelen_notes.security import RBACSecurityError, assign_roles_to_user
+
+    with app.app_context():
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        actor = db.session.get(User, configured_school["admin_id"])
+        secondary_role = Role.query.filter_by(code=ROLE_ENSEIGNANT_SECONDAIRE_RESEAU).one()
+        regular_role = Role.query.filter_by(code=ROLE_ENSEIGNANT).one()
+
+        try:
+            assign_roles_to_user(
+                target_user=teacher,
+                role_ids=[secondary_role.id, regular_role.id],
+                actor=actor,
+            )
+        except RBACSecurityError as exc:
+            assert "doit être attribué seul" in str(exc)
+        else:
+            raise AssertionError("Le rôle restreint doit être exclusif.")

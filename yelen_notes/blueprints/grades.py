@@ -27,6 +27,7 @@ from yelen_notes.security import (
     any_permission_required,
     get_accessible_grade_classes_query,
     has_any_permission,
+    is_secondary_network_teacher,
     is_strictly_scoped_parent,
     has_permission,
     is_strictly_scoped_teacher,
@@ -202,6 +203,8 @@ def grade_entry():
 @permission_required("grades.view", module="grades")
 def class_period_balance():
     """Bilan de classe imprimable avec diagnostic pédagogique local et explicable."""
+    if is_secondary_network_teacher(current_user):
+        abort(403)
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)
     if not class_id or not period_id:
@@ -427,6 +430,8 @@ def print_blank_subject_grade_sheet():
 @any_permission_required("grades.view", "bulletins.view", module="grades")
 def progress_remediation():
     """Repères transparents de progression et pistes imprimables, sans diagnostic automatisé."""
+    if is_secondary_network_teacher(current_user):
+        abort(403)
     if is_strictly_scoped_parent(current_user):
         return redirect(url_for("operations.parent_portal"))
 
@@ -665,6 +670,8 @@ def save_grid_form():
 @grades_bp.route("/notes/observations", methods=["GET", "POST"])
 @permission_required("grades.view", module="grades")
 def period_observations():
+    if is_secondary_network_teacher(current_user):
+        abort(403)
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
     if selected_class and is_subject_limited_teacher_for_class(current_user, selected_class):
         abort(403)
@@ -784,6 +791,8 @@ def period_observations():
 @permission_required("grades.view", module="grades")
 def grade_history_view():
     """Consultation de l'historique horodaté des saisies et corrections de notes (§8.2 CdC)."""
+    if is_secondary_network_teacher(current_user):
+        abort(403)
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
     entries = []
     enr_lookup = {}

@@ -25,6 +25,7 @@ from yelen_notes.security import (
     ensure_rbac_initialized,
     get_client_ip,
     invalidate_rbac_cache,
+    is_secondary_network_teacher,
     record_audit_log,
 )
 from yelen_notes.security.password_policy import password_policy_error
@@ -95,11 +96,16 @@ def _clear_login_failures(username: str) -> None:
 
 
 def _safe_next_url(target: str | None) -> str:
+    default_url = (
+        url_for("grades.grade_entry")
+        if is_secondary_network_teacher(current_user)
+        else url_for("dashboard.index")
+    )
     if not target:
-        return url_for("dashboard.index")
+        return default_url
     parts = urlsplit(target)
     if parts.scheme or parts.netloc or not target.startswith("/"):
-        return url_for("dashboard.index")
+        return default_url
     return target
 
 
@@ -201,7 +207,7 @@ def login():
         return redirect(url_for("auth.bootstrap_admin"))
 
     if current_user.is_authenticated:
-        return redirect(url_for("dashboard.index"))
+        return redirect(_safe_next_url(None))
 
     if request.method == "POST":
         username = (request.form.get("username") or "").strip().lower()
@@ -322,6 +328,6 @@ def change_password():
         _bind_session_to_user_state(current_user)
         clear_login_attempts_for_username(current_user.username)
         flash("Votre mot de passe a été mis à jour avec succès.", "success")
-        return redirect(url_for("dashboard.index"))
+        return redirect(_safe_next_url(None))
 
     return render_template("auth/change_password.html")

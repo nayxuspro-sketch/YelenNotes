@@ -44,6 +44,7 @@ from yelen_notes.security.rbac_service import (
     has_any_permission,
     has_permission,
     invalidate_rbac_cache,
+    is_secondary_network_teacher,
     is_strictly_scoped_parent,
     is_strictly_scoped_teacher,
     is_super_admin,
@@ -346,10 +347,12 @@ def get_accessible_grade_classes_query(user: User, school_year_id: int | None = 
         TeacherClassAssignment, TeacherClassAssignment.class_id == AcademicClass.id
     ).filter(TeacherClassAssignment.user_id == user.id).all()
     accessible_ids = []
+    secondary_network_role = is_secondary_network_teacher(user)
     for academic_class in assigned_classes:
-        if not _is_post_primary_secondary_class(academic_class):
-            accessible_ids.append(academic_class.id)
-        elif Subject.query.filter_by(
+        is_secondary_class = _is_post_primary_secondary_class(academic_class)
+        if secondary_network_role and not is_secondary_class:
+            continue
+        if not is_secondary_class or Subject.query.filter_by(
             class_id=academic_class.id, teacher_id=user.id, is_active=True
         ).first():
             accessible_ids.append(academic_class.id)
@@ -388,10 +391,11 @@ def get_accessible_classes_query(user: User, school_year_id: int | None = None):
         assigned_classes = query.join(
             TeacherClassAssignment, TeacherClassAssignment.class_id == AcademicClass.id
         ).filter(TeacherClassAssignment.user_id == user.id).all()
+        secondary_network_role = is_secondary_network_teacher(user)
         visible_ids = [
             academic_class.id
             for academic_class in assigned_classes
-            if not _is_post_primary_secondary_class(academic_class)
+            if _is_post_primary_secondary_class(academic_class) == secondary_network_role
         ]
         return query.filter(AcademicClass.id.in_(visible_ids)).order_by(
             AcademicClass.display_order, AcademicClass.name
@@ -426,9 +430,8 @@ def user_can_view_class(user: User, class_id: int) -> bool:
         ).first()
         if assignment is None:
             return False
-        if _is_post_primary_secondary_class(ac):
-            return False
-        return True
+        is_secondary_class = _is_post_primary_secondary_class(ac)
+        return is_secondary_class == is_secondary_network_teacher(user)
     return True
 
 
@@ -644,8 +647,11 @@ def user_can_edit_grades(
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
+        is_secondary_class = _is_post_primary_secondary_class(academic_class)
+        if is_secondary_network_teacher(user) and not is_secondary_class:
+            return False, "Cette classe ne correspond pas au périmètre du rôle attribué."
         if assignment and assignment.can_edit_grades:
-            if _is_post_primary_secondary_class(academic_class) and not Subject.query.filter_by(
+            if is_secondary_class and not Subject.query.filter_by(
                 class_id=academic_class.id, teacher_id=user.id, is_active=True
             ).first():
                 return False, "Aucune matière enseignée ne vous est affectée dans cette classe."
@@ -804,6 +810,7 @@ __all__ = [
     "has_permission",
     "invalidate_rbac_cache",
     "is_ajax_or_json_request",
+    "is_secondary_network_teacher",
     "is_strictly_scoped_parent",
     "is_strictly_scoped_teacher",
     "is_super_admin",
