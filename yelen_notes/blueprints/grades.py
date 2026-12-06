@@ -15,6 +15,7 @@ from yelen_notes.models import (
     AcademicClass,
     ClassEnrollment,
     EvaluationPeriod,
+    EstablishmentSettings,
     Grade,
     GradeHistory,
     StudentPeriodObservation,
@@ -169,6 +170,48 @@ def grade_entry():
         can_edit=can_edit,
         edit_lock_reason=edit_lock_reason,
         subject_limited=subject_limited,
+    )
+
+
+@grades_bp.route("/notes/releve/imprimer")
+@permission_required("grades.view", module="grades")
+def print_subject_grade_sheet():
+    """Fiche imprimable du relevé d'une matière, avec son enseignant responsable."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    subject_id = request.args.get("subject_id", type=int)
+    if not class_id or not period_id or not subject_id:
+        abort(400)
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    subject = db.get_or_404(Subject, subject_id)
+    if (
+        academic_class.school_year_id != period.school_year_id
+        or subject.class_id != academic_class.id
+        or not subject.is_active
+        or not user_can_view_subject(current_user, subject)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    rows = [
+        {
+            "enrollment": row.enrollment,
+            "cell": row.subject_cells[subject.id],
+        }
+        for row in results.active_rows
+    ]
+    settings = EstablishmentSettings.get_singleton()
+    return render_template(
+        "grades/subject_grade_sheet.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        subject=subject,
+        teacher=subject.teacher,
+        rows=rows,
+        recorded_count=sum(row["cell"].status != "NON_SAISIE" for row in rows),
     )
 
 

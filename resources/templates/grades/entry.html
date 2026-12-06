@@ -129,11 +129,19 @@
                 <span class="text-muted">({{ results.ranked_count }} complets / {{ results.active_count }} élèves actifs)</span>
                 {% endif %}
             </span>
-            {% if can_edit %}
-            <button type="submit" class="btn btn-sm btn-primary">
-                {{ icon('check', 15) }} Enregistrer toutes les notes affichées
-            </button>
-            {% endif %}
+            <div class="d-flex flex-wrap gap-2">
+                {% if subject_filter_id and displayed_subjects %}
+                <a href="{{ url_for('grades.print_subject_grade_sheet', class_id=selected_class.id, period_id=selected_period.id, subject_id=displayed_subjects[0].id) }}"
+                   target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                    {{ icon('printer', 15) }} Imprimer le relevé de {{ displayed_subjects[0].name }}
+                </a>
+                {% endif %}
+                {% if can_edit %}
+                <button type="submit" class="btn btn-sm btn-primary">
+                    {{ icon('check', 15) }} Enregistrer toutes les notes affichées
+                </button>
+                {% endif %}
+            </div>
         </div>
 
         <div class="table-responsive">
