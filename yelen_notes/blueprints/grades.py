@@ -270,8 +270,8 @@ def class_period_balance():
         establishment_id=academic_class.establishment_id or academic_class.school_year.establishment_id or 1,
     )
     cycle_signatory = {
-        "role": "Responsable du cycle",
-        "title": cycle_profile["title"] if cycle_profile else "",
+        "role": cycle_profile["title"] if cycle_profile else "Responsable du cycle",
+        "title": "",
         "name": cycle_profile["name"] if cycle_profile else "",
     }
     signatories = (

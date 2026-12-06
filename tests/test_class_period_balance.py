@@ -73,7 +73,8 @@ def test_primary_class_balance_has_offline_analysis_and_two_signatories(app, cli
     assert "Prioriser un diagnostic" in html
     assert "Titulaire de la classe" in html
     assert "Mme SAWADOGO Rasmata" in html
-    assert "Responsable du cycle" in html
+    assert "Responsable pédagogique" in html
+    assert "Responsable du cycle" not in html
     assert "Mme Cycle Test" in html
     assert "Imprimer le bilan" in html
     assert 'counter(page) " / " counter(pages)' in html
@@ -96,7 +97,8 @@ def test_secondary_class_balance_only_has_cycle_signatory(app, client, configure
     )
     html = response.data.decode("utf-8")
     assert response.status_code == 200
-    assert "Responsable du cycle" in html
+    assert "Coordonnateur" in html
+    assert "Responsable du cycle" not in html
     assert "M. Cycle Test" in html
     assert "Titulaire de la classe" not in html
 
