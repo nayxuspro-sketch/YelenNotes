@@ -102,7 +102,9 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     assert "Lecture" in blank_html and "Calcul" in blank_html and "Sport" in blank_html
     assert "Mme SAWADOGO Rasmata" in blank_html
     assert "8,5" not in blank_html and ">17<" not in blank_html
-    assert "MOYENNE" in blank_html and "size:A4 landscape" in blank_html
+    assert '<th class="col-total">TOTAL</th>' in blank_html
+    assert blank_html.index('class="col-total">TOTAL') < blank_html.index('class="col-average">MOYENNE')
+    assert "size:A4 landscape" in blank_html
     print_css = client.get("/static/css/app.css").data.decode("utf-8")
     assert 'counter(page) "/" counter(pages)' in print_css
 
