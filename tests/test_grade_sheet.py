@@ -101,6 +101,8 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     assert "Lecture" in html and "Calcul" in html and "Sport" in html
     assert "8,5" in html and "17" in html
     assert "Mme SAWADOGO Rasmata" in html
+    assert html.index("Visa de l’enseignant(e)") < html.index("signature-line") < html.index("Mme SAWADOGO Rasmata")
+    assert ".signature-line{height:24mm}" in html
     assert "size:A4 landscape" in html
 
 
