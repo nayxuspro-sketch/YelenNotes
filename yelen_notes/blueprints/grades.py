@@ -257,19 +257,42 @@ def print_subject_grade_sheet():
 @grades_bp.route("/notes/releve-vierge/imprimer")
 @permission_required("grades.view", module="grades")
 def print_blank_subject_grade_sheet():
-    """Fiche vierge de relevé, réservée aux cycles post-primaires et secondaires."""
+    """Fiche vierge par matière au secondaire, ou toutes matières au primaire."""
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)
     subject_id = request.args.get("subject_id", type=int)
-    if not class_id or not period_id or not subject_id:
+    print_all = request.args.get("all") == "1"
+    if not class_id or not period_id or (not subject_id and not print_all):
         abort(400)
 
     academic_class = db.get_or_404(AcademicClass, class_id)
     period = db.get_or_404(EvaluationPeriod, period_id)
+    if academic_class.school_year_id != period.school_year_id:
+        abort(403)
+
+    if print_all:
+        if not _is_primary_class(academic_class) or not user_can_view_grade_class(current_user, academic_class.id):
+            abort(403)
+        results = compute_period_class_results(academic_class, period)
+        settings = EstablishmentSettings.get_singleton()
+        subjects = results.subjects
+        if not subjects:
+            abort(404)
+        return render_template(
+            "grades/blank_primary_grade_sheet.html",
+            settings=settings,
+            academic_class=academic_class,
+            period=period,
+            subjects=subjects,
+            rows=results.active_rows,
+            teacher_name=academic_class.titulaire_name or "Titulaire non renseigné",
+            girls_count=sum(row.enrollment.student.sex == "F" for row in results.active_rows),
+            boys_count=sum(row.enrollment.student.sex == "M" for row in results.active_rows),
+        )
+
     subject = db.get_or_404(Subject, subject_id)
     if (
         not _is_post_primary_secondary_class(academic_class)
-        or academic_class.school_year_id != period.school_year_id
         or subject.class_id != academic_class.id
         or not subject.is_active
         or not user_can_view_subject(current_user, subject)
@@ -277,12 +300,12 @@ def print_blank_subject_grade_sheet():
         abort(403)
 
     results = compute_period_class_results(academic_class, period)
+    settings = EstablishmentSettings.get_singleton()
     teacher_name = (
         subject.titulaire.full_name if subject.titulaire
         else subject.teacher.full_name if subject.teacher
         else "Enseignant(e) non affecté(e)"
     )
-    settings = EstablishmentSettings.get_singleton()
     return render_template(
         "grades/blank_subject_grade_sheet.html",
         settings=settings,

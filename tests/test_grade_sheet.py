@@ -91,6 +91,20 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     )
     assert entry.status_code == 200
     assert b"Imprimer le relev\xc3\xa9 complet" in entry.data
+    assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
+
+    blank_sheet = client.get(
+        "/notes/releve-vierge/imprimer?all=1"
+        f"&class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    blank_html = blank_sheet.data.decode("utf-8")
+    assert blank_sheet.status_code == 200
+    assert "Lecture" in blank_html and "Calcul" in blank_html and "Sport" in blank_html
+    assert "Mme SAWADOGO Rasmata" in blank_html
+    assert "8,5" not in blank_html and ">17<" not in blank_html
+    assert "MOYENNE" in blank_html and "size:A4 landscape" in blank_html
+    print_css = client.get("/static/css/app.css").data.decode("utf-8")
+    assert 'counter(page) "/" counter(pages)' in print_css
 
     sheet = client.get(
         "/notes/releve/imprimer?all=1"
