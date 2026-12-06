@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -229,6 +231,35 @@ def class_period_balance():
         else None
     )
     analysis = analyze_class_period(results, previous_results)
+    threshold = results.general_scale / 2
+    student_rows = [*results.ranked_rows, *results.unranked_active_rows]
+    summary_rows = []
+    for sex, label in (("F", "Filles"), ("M", "Garçons")):
+        students_of_sex = [
+            row for row in results.active_rows if row.enrollment.student.sex == sex
+        ]
+        ranked_of_sex = [
+            row for row in results.ranked_rows if row.enrollment.student.sex == sex
+        ]
+        summary_rows.append(
+            {
+                "label": label,
+                "enrolled": len(students_of_sex),
+                "composed": sum(row.entered_count > 0 for row in students_of_sex),
+                "passed": sum(
+                    row.rounded_average is not None and row.rounded_average >= threshold
+                    for row in ranked_of_sex
+                ),
+            }
+        )
+    summary_rows.append(
+        {
+            "label": "Total",
+            "enrolled": results.active_count,
+            "composed": sum(row.entered_count > 0 for row in results.active_rows),
+            "passed": results.pass_count,
+        }
+    )
     settings = EstablishmentSettings.get_singleton()
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
@@ -259,8 +290,11 @@ def class_period_balance():
         results=results,
         analysis=analysis,
         previous_period=previous_period,
+        student_rows=student_rows,
+        summary_rows=summary_rows,
         signatories=signatories,
         cycle_signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
+        issue_date=date.today(),
     )
 
 

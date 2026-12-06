@@ -63,11 +63,62 @@
         </div>
     </section>
 
+    <section class="balance-section roster-section">
+        <div class="section-heading">
+            <div><span class="section-index">01</span><h3>Résultats individuels et classement</h3></div>
+            <p>Le rang est calculé selon la politique de classement de l’établissement; les dossiers incomplets restent non classés.</p>
+        </div>
+        <div class="balance-table-wrap">
+            <table class="balance-roster-table">
+                <thead>
+                    <tr><th>Nom</th><th>Prénom(s)</th><th class="numeric">Sexe</th><th class="numeric">Total pondéré</th><th class="numeric">Moyenne</th><th class="numeric">Rang</th></tr>
+                </thead>
+                <tbody>
+                    {% for row in student_rows %}
+                    <tr>
+                        <td class="roster-last-name">{{ row.enrollment.student.last_name }}</td>
+                        <td>{{ row.enrollment.student.first_names }}</td>
+                        <td class="numeric">{{ row.enrollment.student.sex }}</td>
+                        <td class="numeric">{% if row.is_rankable %}{{ row.total_weighted_points | dec_fr(results.decimal_places) }}{% else %}—{% endif %}</td>
+                        <td class="numeric roster-average">{% if row.rounded_average is not none %}{{ row.display_average }}{% else %}—{% endif %}</td>
+                        <td class="numeric">{% if row.is_rankable %}{{ row.rank_label }}{% else %}<span class="unranked-label">Non classé</span>{% endif %}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="table-empty">Aucun élève actif dans cette classe.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="balance-summary-grid">
+        <div class="balance-summary-panel">
+            <div class="summary-panel-heading">Récapitulatif des résultats</div>
+            <table class="balance-sex-summary">
+                <thead><tr><th>Groupe</th><th class="numeric">Effectif</th><th class="numeric">Ayant composé</th><th class="numeric">Réussite (≥ seuil)</th></tr></thead>
+                <tbody>
+                    {% for item in summary_rows %}
+                    <tr><td>{{ item.label }}</td><td class="numeric">{{ item.enrolled }}</td><td class="numeric">{{ item.composed }}</td><td class="numeric">{{ item.passed }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="balance-summary-panel">
+            <div class="summary-panel-heading">Repères de la classe</div>
+            <dl class="class-summary-stats">
+                <div><dt>Plus forte moyenne</dt><dd>{% if results.max_average is not none %}{{ results.max_average | dec_fr(results.decimal_places) }}{% else %}—{% endif %}</dd></div>
+                <div><dt>Plus faible moyenne</dt><dd>{% if results.min_average is not none %}{{ results.min_average | dec_fr(results.decimal_places) }}{% else %}—{% endif %}</dd></div>
+                <div><dt>Moyenne de la classe</dt><dd>{% if results.class_average is not none %}{{ results.class_average | dec_fr(results.decimal_places) }} / {{ results.general_scale | compact_fr }}{% else %}—{% endif %}</dd></div>
+                <div><dt>Taux de réussite</dt><dd>{% if results.pass_rate_percent is not none %}{{ results.pass_rate_percent | dec_fr(1) }} %{% else %}N/A{% endif %}</dd></div>
+            </dl>
+        </div>
+    </section>
+
     <section class="offline-analysis {% if analysis.status == 'Dynamique favorable' %}analysis-positive{% elif analysis.status == 'Vigilance pédagogique' %}analysis-alert{% else %}analysis-neutral{% endif %}">
         <div class="analysis-topline">
             <div class="analysis-icon">{{ icon('bar-chart-3', 17) }}</div>
             <div>
-                <div class="analysis-label">{{ analysis.engine_label }} · hors ligne</div>
+                <div class="analysis-label">ANALYSE DU RÉSULTAT ET RECOMMANDATIONS</div>
                 <h3>{{ analysis.status }}</h3>
             </div>
             {% if analysis.comparison is not none and previous_period %}
@@ -78,12 +129,12 @@
             {% endif %}
         </div>
         <p class="analysis-overview">{{ analysis.overview }}</p>
-        <div class="analysis-note">{{ analysis.method_note }}</div>
+        <div class="analysis-note">Les pistes proposées sont à apprécier et à adapter par l’équipe pédagogique.</div>
     </section>
 
     <section class="balance-section">
         <div class="section-heading">
-            <div><span class="section-index">01</span><h3>Résultats par matière</h3></div>
+            <div><span class="section-index">02</span><h3>Résultats par matière</h3></div>
             <p>Les moyennes et taux sont calculés à partir des notes enregistrées pour la période.</p>
         </div>
         <div class="balance-table-wrap">
@@ -149,8 +200,8 @@
 
     <section class="recommendations-section">
         <div class="section-heading">
-            <div><span class="section-index">02</span><h3>Recommandations pédagogiques</h3></div>
-            <p>Pistes d’action proposées par le moteur local, à valider et adapter par l’équipe éducative.</p>
+            <div><span class="section-index">03</span><h3>Recommandations pédagogiques</h3></div>
+            <p>Actions à valider et à adapter par l’équipe pédagogique.</p>
         </div>
         <ol class="recommendation-list">
             {% for recommendation in analysis.recommendations %}
@@ -159,6 +210,7 @@
         </ol>
     </section>
 
+    <div class="balance-issue-date">Fait à {{ settings.locality or '........................' }}, le {{ issue_date | date_fr }}</div>
     <footer class="balance-signatures">
         <div class="signature-section-title">Visa et validation du bilan</div>
         <div class="signature-grid {% if signatories|length == 1 %}one-signatory{% endif %}">
@@ -173,7 +225,7 @@
             {% endfor %}
         </div>
     </footer>
-    <div class="balance-document-footer">Bilan du trimestre · {{ academic_class.name }} · {{ period.name }} · Analyse réalisée localement</div>
+    <div class="balance-document-footer">Bilan du trimestre · {{ academic_class.name }} · {{ period.name }}</div>
 </article>
 
 <style>
@@ -183,11 +235,12 @@
 .balance-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.balance-kpi{min-height:86px;padding:11px 13px;border:1px solid #e1e8ec;border-radius:8px;background:linear-gradient(145deg,#fbfdfe,#f5f8fa)}.balance-kpi>span{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.09em;font-weight:800;color:#6b8292}.balance-kpi>strong{display:block;margin:4px 0 1px;font-size:23px;line-height:1.05;color:#183b50;font-variant-numeric:tabular-nums}.balance-kpi>strong i{font-size:13px;font-style:normal;color:#8093a0}.balance-kpi small{display:block;font-size:8px;color:#718797}.kpi-success{border-top:3px solid #3b9b83}.kpi-average{border-top:3px solid #467da2}.kpi-classed{border-top:3px solid #7c8fb1}.kpi-completion{border-top:3px solid #be9658}
 .offline-analysis{padding:14px 16px;border:1px solid #d8e5e9;border-left:4px solid #68889a;border-radius:8px;background:#f6f9fa}.analysis-positive{border-left-color:#258675;background:#f1f8f6}.analysis-alert{border-left-color:#bd7b42;background:#fff8ef}.analysis-neutral{border-left-color:#69889b}.analysis-topline{display:flex;align-items:center;gap:10px}.analysis-icon{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:#e5eef1;color:#315c72}.analysis-label{font-size:8px;text-transform:uppercase;letter-spacing:.09em;font-weight:800;color:#6b8292}.analysis-topline h3{margin:2px 0 0;font-size:14px;color:#17394d}.analysis-delta{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px}.analysis-delta span{font-size:8px;color:var(--muted)}.analysis-delta strong{font-size:14px;font-variant-numeric:tabular-nums}.delta-up strong{color:#197966}.delta-down strong{color:#a14b43}.analysis-overview{margin:10px 0 7px;font-size:10px;line-height:1.55;color:#314d5e}.analysis-note{padding-top:7px;border-top:1px solid rgba(88,117,135,.18);font-size:8px;line-height:1.45;color:#6e818e}
 .balance-section,.recommendations-section{margin-top:20px}.section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:8px}.section-heading>div{display:flex;align-items:center;gap:8px}.section-index{font-size:9px;font-weight:850;color:#b18445;letter-spacing:.08em}.section-heading h3{margin:0;font-size:13px;font-weight:800;color:#17394d}.section-heading p{margin:0;max-width:55%;font-size:8px;text-align:right;color:#728695;line-height:1.45}.balance-table-wrap{overflow:visible;border:1px solid var(--line);border-radius:7px}.balance-subject-table{width:100%;border-collapse:collapse;font-size:9px}.balance-subject-table thead{display:table-header-group}.balance-subject-table th{padding:8px 8px;background:#183e54;color:#fff;font-size:8px;text-align:left;letter-spacing:.04em}.balance-subject-table th.numeric,.balance-subject-table td.numeric{text-align:right}.balance-subject-table td{padding:7px 8px;border-top:1px solid #e3eaee;vertical-align:middle}.balance-subject-table tbody tr:nth-child(even){background:#f8fafb}.subject-name-cell strong{display:block;font-size:9px;color:#203e51}.subject-name-cell small,.score-cell small,.balance-subject-table td.numeric small{display:block;margin-top:2px;font-size:7px;color:#718596}.score-cell{font-weight:800;font-variant-numeric:tabular-nums}.number-warning{color:#ae6939;font-weight:800}.table-empty{text-align:center;padding:18px!important;color:var(--muted)}
+.balance-roster-table{width:100%;border-collapse:collapse;font-size:8.5px}.balance-roster-table thead{display:table-header-group}.balance-roster-table th{padding:7px 8px;background:#183e54;color:#fff;font-size:8px;text-align:left;letter-spacing:.04em}.balance-roster-table th.numeric,.balance-roster-table td.numeric{text-align:right}.balance-roster-table td{padding:6px 8px;border-top:1px solid #e3eaee}.balance-roster-table tbody tr:nth-child(even){background:#f8fafb}.roster-last-name{font-weight:700}.roster-average{font-weight:800;color:#1e5269}.unranked-label{font-size:7.5px;color:#8797a1}.balance-summary-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;margin:12px 0;break-inside:avoid;page-break-inside:avoid}.balance-summary-panel{padding:10px 12px;border:1px solid #e1e8ec;border-radius:7px;background:#fbfcfd}.summary-panel-heading{margin-bottom:7px;font-size:9px;font-weight:850;letter-spacing:.05em;color:#24485c}.balance-sex-summary{width:100%;border-collapse:collapse;font-size:8px}.balance-sex-summary th{padding:5px;background:#edf3f6;color:#4f6b7b;text-align:left;font-size:7px}.balance-sex-summary td{padding:5px;border-top:1px solid #e3eaee}.balance-sex-summary th.numeric,.balance-sex-summary td.numeric{text-align:right}.balance-sex-summary tbody tr:last-child{font-weight:850;background:#f1f5f7}.class-summary-stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:0}.class-summary-stats>div{padding:5px 7px;border-left:2px solid #c3d4dd;background:#f5f8fa}.class-summary-stats dt{font-size:7px;color:#718596}.class-summary-stats dd{margin:2px 0 0;font-size:10px;font-weight:850;color:#183f55;font-variant-numeric:tabular-nums}
 .balance-insights-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.balance-insight{padding:11px 13px;border:1px solid #e1e8ec;border-radius:7px;background:#fbfcfd;break-inside:avoid;page-break-inside:avoid}.insight-heading{display:flex;align-items:center;gap:7px;margin-bottom:7px}.insight-heading h3{margin:0;font-size:10px;font-weight:800;color:#214457}.insight-mark{width:20px;height:20px;display:grid;place-items:center;border-radius:50%;font-size:13px;font-weight:900}.insight-strengths .insight-mark{background:#e2f1ec;color:#237866}.insight-vigilance .insight-mark{background:#fff0df;color:#a96b31}.balance-insight ul{margin:0;padding:0;list-style:none}.balance-insight li{padding:5px 0;border-top:1px solid #edf1f3}.balance-insight li strong,.balance-insight li span{display:block}.balance-insight li strong{font-size:8.5px;color:#29495b}.balance-insight li span,.balance-insight p{font-size:8px;line-height:1.4;color:#6a7f8e}.balance-insight p{margin:0}
 .recommendation-list{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0;padding:0;list-style:none;counter-reset:recommendation}.recommendation-list li{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid #e2e9ed;border-radius:6px;background:#fbfcfd;break-inside:avoid;page-break-inside:avoid}.recommendation-number{flex:0 0 21px;width:21px;height:21px;display:grid;place-items:center;border-radius:6px;background:#e9f0f3;color:#315a70;font-size:9px;font-weight:850}.recommendation-list p{margin:1px 0 0;font-size:8.5px;line-height:1.45;color:#385363}
-.balance-signatures{margin-top:24px;padding-top:12px;border-top:1.5px solid #cbd8df;break-inside:avoid;page-break-inside:avoid}.signature-section-title{margin-bottom:12px;text-align:center;text-transform:uppercase;font-size:9px;font-weight:850;letter-spacing:.1em;color:#667d8c}.signature-grid{display:grid;grid-template-columns:1fr 1fr;gap:50px;max-width:760px;margin:0 auto}.signature-grid.one-signatory{grid-template-columns:minmax(250px,340px);justify-content:center}.balance-signatory{text-align:center}.signatory-title{font-size:9px;color:#526d7d}.signatory-role{font-size:10px;font-weight:800;color:#1c4056}.signatory-space{height:30px}.signatory-line{height:1px;background:#8296a3}.balance-signatory strong{display:block;margin-top:5px;font-size:10px;color:#23485e}.balance-signatory .signatory-unset{font-size:8px;font-weight:600;color:#9a6d3e}.balance-document-footer{margin-top:17px;padding-top:7px;border-top:1px solid #e1e8ec;text-align:center;font-size:7.5px;color:#81919b}
-@page{size:A4 portrait;margin:11mm}
-@media print{html,body{background:#fff!important;color:#1d3748!important}.yn-sidebar,.yn-topbar,nav,aside,.balance-actions,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.class-balance{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;font-size:8pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.balance-masthead{padding:2.5mm 4mm;border-radius:0}.balance-school img{max-width:14mm;max-height:14mm}.balance-logo{width:13mm;height:13mm}.balance-school h1{font-size:12pt}.balance-document-mark{width:15mm;height:15mm;font-size:8pt}.balance-heading{padding:4mm 0 3mm}.balance-heading h2{font-size:15pt}.balance-kicker,.balance-period{font-size:8pt}.balance-class-meta{gap:2mm}.balance-class-meta>div{padding:2mm 2.5mm}.balance-class-meta span{font-size:6.5pt}.balance-class-meta strong{font-size:8pt}.balance-kpis{gap:2.5mm;margin:3mm 0}.balance-kpi{min-height:19mm;padding:2.5mm 3mm;border-radius:1.5mm}.balance-kpi>span{font-size:6.5pt}.balance-kpi>strong{font-size:17pt}.balance-kpi small{font-size:6.5pt}.offline-analysis{padding:3mm 4mm;border-radius:1.5mm}.analysis-icon{width:7mm;height:7mm}.analysis-label{font-size:6.5pt}.analysis-topline h3{font-size:10pt}.analysis-overview{margin:2mm 0;font-size:8pt}.analysis-note{padding-top:1.5mm;font-size:6.5pt}.balance-section,.recommendations-section{margin-top:4mm}.section-heading{margin-bottom:2mm}.section-heading h3{font-size:10pt}.section-heading p{font-size:6.5pt}.balance-table-wrap{border-radius:0}.balance-subject-table{font-size:7.5pt}.balance-subject-table th{padding:1.7mm 2mm;font-size:7pt;background:#183e54!important;color:#fff!important}.balance-subject-table td{padding:1.6mm 2mm}.subject-name-cell strong{font-size:7.5pt}.subject-name-cell small,.score-cell small,.balance-subject-table td.numeric small{font-size:6.5pt}.balance-insights-grid{gap:2.5mm;margin-top:3mm}.balance-insight{padding:2.5mm 3mm}.insight-heading{margin-bottom:1mm}.insight-heading h3{font-size:8.5pt}.balance-insight li{padding:1.1mm 0}.balance-insight li strong{font-size:7.5pt}.balance-insight li span,.balance-insight p{font-size:7pt}.recommendation-list{gap:1.8mm}.recommendation-list li{padding:2mm 2.5mm;gap:2mm}.recommendation-number{width:5mm;height:5mm;flex-basis:5mm;font-size:7pt}.recommendation-list p{font-size:7.3pt;line-height:1.35}.balance-signatures{margin-top:5mm;padding-top:2mm}.signature-section-title{margin-bottom:2mm;font-size:7pt}.signature-grid{gap:15mm}.signatory-title{font-size:7pt}.signatory-role{font-size:8pt}.signatory-space{height:8mm}.balance-signatory strong{margin-top:1mm;font-size:8pt}.balance-document-footer{margin-top:3mm;padding-top:1mm;font-size:6.5pt}.balance-section,.offline-analysis{break-inside:avoid-page}}
+.balance-issue-date{margin-top:18px;text-align:center;font-size:9px;color:#657b89}.balance-signatures{margin-top:10px;padding-top:10px;border-top:1.5px solid #cbd8df;break-inside:avoid;page-break-inside:avoid}.signature-section-title{margin-bottom:12px;text-align:center;text-transform:uppercase;font-size:9px;font-weight:850;letter-spacing:.1em;color:#667d8c}.signature-grid{display:grid;grid-template-columns:1fr 1fr;gap:50px;max-width:760px;margin:0 auto}.signature-grid.one-signatory{grid-template-columns:minmax(250px,340px);justify-content:center}.balance-signatory{text-align:center}.signatory-title{font-size:9px;color:#526d7d}.signatory-role{font-size:10px;font-weight:800;color:#1c4056}.signatory-space{height:30px}.signatory-line{height:1px;background:#8296a3}.balance-signatory strong{display:block;margin-top:5px;font-size:10px;color:#23485e}.balance-signatory .signatory-unset{font-size:8px;font-weight:600;color:#9a6d3e}.balance-document-footer{margin-top:17px;padding-top:7px;border-top:1px solid #e1e8ec;text-align:center;font-size:7.5px;color:#81919b}
+@page{size:A4 portrait;margin:11mm;@bottom-center{content:"Page " counter(page) " / " counter(pages);font-family:Arial,sans-serif;font-size:7pt;color:#657b89}}
+@media print{html,body{background:#fff!important;color:#1d3748!important}.yn-sidebar,.yn-topbar,nav,aside,.balance-actions,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.class-balance{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;font-size:8pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.balance-masthead{padding:2.5mm 4mm;border-radius:0}.balance-school img{max-width:14mm;max-height:14mm}.balance-logo{width:13mm;height:13mm}.balance-school h1{font-size:12pt}.balance-document-mark{width:15mm;height:15mm;font-size:8pt}.balance-heading{padding:4mm 0 3mm}.balance-heading h2{font-size:15pt}.balance-kicker,.balance-period{font-size:8pt}.balance-class-meta{gap:2mm}.balance-class-meta>div{padding:2mm 2.5mm}.balance-class-meta span{font-size:6.5pt}.balance-class-meta strong{font-size:8pt}.balance-kpis{gap:2.5mm;margin:3mm 0}.balance-kpi{min-height:19mm;padding:2.5mm 3mm;border-radius:1.5mm}.balance-kpi>span{font-size:6.5pt}.balance-kpi>strong{font-size:17pt}.balance-kpi small{font-size:6.5pt}.offline-analysis{padding:3mm 4mm;border-radius:1.5mm}.analysis-icon{width:7mm;height:7mm}.analysis-label{font-size:6.5pt}.analysis-topline h3{font-size:10pt}.analysis-overview{margin:2mm 0;font-size:8pt}.analysis-note{padding-top:1.5mm;font-size:6.5pt}.balance-section,.recommendations-section{margin-top:4mm}.section-heading{margin-bottom:2mm}.section-heading h3{font-size:10pt}.section-heading p{font-size:6.5pt}.balance-table-wrap{border-radius:0}.balance-subject-table{font-size:7.5pt}.balance-subject-table th{padding:1.7mm 2mm;font-size:7pt;background:#183e54!important;color:#fff!important}.balance-subject-table td{padding:1.6mm 2mm}.subject-name-cell strong{font-size:7.5pt}.subject-name-cell small,.score-cell small,.balance-subject-table td.numeric small{font-size:6.5pt}.balance-insights-grid{gap:2.5mm;margin-top:3mm}.balance-insight{padding:2.5mm 3mm}.insight-heading{margin-bottom:1mm}.insight-heading h3{font-size:8.5pt}.balance-insight li{padding:1.1mm 0}.balance-insight li strong{font-size:7.5pt}.balance-insight li span,.balance-insight p{font-size:7pt}.recommendation-list{gap:1.8mm}.recommendation-list li{padding:2mm 2.5mm;gap:2mm}.recommendation-number{width:5mm;height:5mm;flex-basis:5mm;font-size:7pt}.recommendation-list p{font-size:7.3pt;line-height:1.35}.balance-issue-date{margin-top:4mm;font-size:7pt}.balance-signatures{margin-top:2mm;padding-top:2mm}.signature-section-title{margin-bottom:2mm;font-size:7pt}.signature-grid{gap:15mm}.signatory-title{font-size:7pt}.signatory-role{font-size:8pt}.signatory-space{height:8mm}.balance-signatory strong{margin-top:1mm;font-size:8pt}.balance-document-footer{margin-top:3mm;padding-top:1mm;font-size:6.5pt}.balance-section:not(.roster-section),.offline-analysis{break-inside:avoid-page}.roster-section .balance-table-wrap{overflow:visible}.balance-roster-table{font-size:7.5pt}.balance-roster-table th{padding:1.5mm 2mm;font-size:7pt;background:#183e54!important;color:#fff!important}.balance-roster-table td{padding:1.4mm 2mm}.balance-roster-table tbody tr{break-inside:avoid;page-break-inside:avoid}.balance-summary-grid{gap:2.5mm;margin:3mm 0}.balance-summary-panel{padding:2.5mm 3mm;border-radius:1mm}.summary-panel-heading{margin-bottom:1.5mm;font-size:7.5pt}.balance-sex-summary{font-size:7pt}.balance-sex-summary th,.balance-sex-summary td{padding:1.2mm 1.5mm}.class-summary-stats{gap:1.5mm 2mm}.class-summary-stats>div{padding:1.3mm 1.8mm}.class-summary-stats dt{font-size:6.5pt}.class-summary-stats dd{font-size:8pt}.roster-section .section-heading{break-after:avoid-page;page-break-after:avoid}}
 @media(max-width:760px){.class-balance{padding:18px 12px}.balance-masthead{padding:12px}.balance-school h1{font-size:14px}.balance-document-mark{width:52px;height:52px;font-size:9px}.balance-class-meta{grid-template-columns:1fr 1fr}.balance-kpis{grid-template-columns:1fr 1fr}.section-heading{align-items:flex-start;flex-direction:column}.section-heading p{max-width:none;text-align:left}.balance-table-wrap{overflow-x:auto}.balance-subject-table{min-width:700px}.balance-insights-grid,.recommendation-list{grid-template-columns:1fr}.primary-signatures{grid-template-columns:1fr}}
 </style>
 {% endblock %}

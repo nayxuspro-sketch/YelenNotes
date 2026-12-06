@@ -66,14 +66,17 @@ def test_primary_class_balance_has_offline_analysis_and_two_signatories(app, cli
     html = response.data.decode("utf-8")
     assert response.status_code == 200
     assert "BILAN TRIMESTRIEL DE LA CLASSE" in html
-    assert "Moteur expert pédagogique local" in html
-    assert "sans connexion Internet" in html
+    assert "Moteur expert pédagogique local hors ligne" not in html
+    assert "Résultats individuels et classement" in html
+    assert "Total pondéré" in html
+    assert "Récapitulatif des résultats" in html
     assert "Prioriser un diagnostic" in html
     assert "Titulaire de la classe" in html
     assert "Mme SAWADOGO Rasmata" in html
     assert "Responsable du cycle" in html
     assert "Mme Cycle Test" in html
     assert "Imprimer le bilan" in html
+    assert 'counter(page) " / " counter(pages)' in html
 
 
 def test_secondary_class_balance_only_has_cycle_signatory(app, client, configured_school):
