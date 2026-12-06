@@ -25,6 +25,7 @@ from yelen_notes.models import (
     ROLE_DIRECTEUR,
     ROLE_ENSEIGNANT,
     ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
     ROLE_PARENT,
     ROLE_SECRETAIRE,
     ROLE_SUPER_ADMIN,
@@ -123,6 +124,7 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("evaluations.manage", "evaluations", "Réouverture admin", PERM_MANAGE, "Rouvrir exceptionnellement une année scolaire clôturée"),
     # Bulletins & Relevés
     ("bulletins.view", "bulletins", "Bulletins & Relevés", PERM_VIEW, "Consulter les relevés, classements, tableaux synoptiques et bulletins"),
+    ("synoptic.view", "bulletins", "Tableau synoptique", PERM_VIEW, "Consulter le tableau synoptique des résultats de ses classes affectées"),
     ("bulletins.create", "bulletins", "Bulletins & Relevés", PERM_CREATE, "Générer les bulletins périodiques et annuels"),
     ("bulletins.print", "bulletins", "Bulletins & Relevés", PERM_PRINT, "Imprimer et télécharger les PDF officiels"),
     ("bulletins.export", "bulletins", "Bulletins & Relevés", PERM_EXPORT, "Exporter les relevés, classements et tableaux synoptiques en Excel"),
@@ -254,6 +256,17 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "grades.view", "grades.create", "grades.update", "grades.delete",
             "absences.view", "absences.create", "absences.update",
+        ],
+    ),
+    (
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+        "Enseignant Primaire Multipostes Réseau",
+        False,
+        "Saisie des notes, suivi des absences et consultation du tableau synoptique pour les classes primaires affectées, sans accès aux autres menus pédagogiques, administratifs ou aux résultats imprimables.",
+        [
+            "grades.view", "grades.create", "grades.update", "grades.delete",
+            "absences.view", "absences.create", "absences.update",
+            "synoptic.view",
         ],
     ),
     (
@@ -554,6 +567,20 @@ def is_secondary_network_teacher(user: User | None) -> bool:
     }
 
 
+def is_primary_network_teacher(user: User | None) -> bool:
+    """Vrai pour un compte auquel le rôle primaire multipostes réseau est attribué."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return ROLE_ENSEIGNANT_PRIMAIRE_RESEAU in {
+        role.code for role in ensure_user_role_synced(user)
+    }
+
+
+def is_multipostes_network_teacher(user: User | None) -> bool:
+    """Vrai pour l'un des deux profils enseignants multipostes à menus restreints."""
+    return is_secondary_network_teacher(user) or is_primary_network_teacher(user)
+
+
 def is_strictly_scoped_teacher(user: User) -> bool:
     """Vrai si l'utilisateur agit uniquement sous le périmètre restreint aux classes affectées (Enseignant)."""
     if is_super_admin(user):
@@ -562,7 +589,10 @@ def is_strictly_scoped_teacher(user: User) -> bool:
     broad_roles = {ROLE_ADMIN_ETAB, ROLE_DIRECTEUR, ROLE_SECRETAIRE, ROLE_SURVEILLANT, ROLE_CONSULTATION}
     if active_codes & broad_roles:
         return False
-    return bool(active_codes & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU})
+    return bool(
+        active_codes
+        & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU, ROLE_ENSEIGNANT_PRIMAIRE_RESEAU}
+    )
 
 
 def is_strictly_scoped_parent(user: User) -> bool:
@@ -861,9 +891,13 @@ def assign_roles_to_user(
 
     new_codes = {r.code for r in roles}
     old_codes = {r.code for r in ensure_user_role_synced(target_user)}
-    if ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in new_codes and len(new_codes) > 1:
+    restricted_network_roles = {
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+    }
+    if new_codes & restricted_network_roles and len(new_codes) > 1:
         raise RBACSecurityError(
-            "Le rôle « Enseignant Secondaire Multipostes Réseau » doit être attribué seul afin de préserver ses restrictions d'accès."
+            "Le rôle Enseignant Multipostes Réseau doit être attribué seul afin de préserver ses restrictions d'accès."
         )
 
     # Interdiction absolue d'auto-attribution de nouveaux rôles / privilèges (§12)
@@ -911,6 +945,7 @@ def assign_roles_to_user(
         ROLE_ADMIN_ETAB,
         ROLE_DIRECTEUR,
         ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
         ROLE_ENSEIGNANT,
         ROLE_SECRETAIRE,
         ROLE_COMPTABLE,

@@ -25,7 +25,7 @@ from yelen_notes.security import (
     ensure_rbac_initialized,
     get_client_ip,
     invalidate_rbac_cache,
-    is_secondary_network_teacher,
+    is_multipostes_network_teacher,
     record_audit_log,
 )
 from yelen_notes.security.password_policy import password_policy_error
@@ -98,7 +98,7 @@ def _clear_login_failures(username: str) -> None:
 def _safe_next_url(target: str | None) -> str:
     default_url = (
         url_for("grades.grade_entry")
-        if is_secondary_network_teacher(current_user)
+        if is_multipostes_network_teacher(current_user)
         else url_for("dashboard.index")
     )
     if not target:

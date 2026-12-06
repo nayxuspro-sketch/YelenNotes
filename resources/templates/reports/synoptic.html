@@ -26,10 +26,12 @@
            class="btn btn-sm btn-primary">
             {{ icon('download', 15) }} Exporter PDF
         </a>
+        {% if can_perm('bulletins.export') %}
         <a href="{{ url_for('reports.synoptic_report_excel', class_id=selected_class.id, period_id=selected_period.id, subject_id=selected_subject_id) }}"
            class="btn btn-sm btn-outline-secondary">
             {{ icon('file-spreadsheet', 15) }} Exporter Excel (.xlsx)
         </a>
+        {% endif %}
     </div>
     {% endif %}
 </div>

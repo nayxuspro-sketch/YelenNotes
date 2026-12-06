@@ -29,6 +29,7 @@ from yelen_notes.extensions import db
 from yelen_notes.models import (
     ROLE_ENSEIGNANT,
     ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
     ROLE_SUPER_ADMIN,
     AcademicClass,
     AuditLog,
@@ -115,6 +116,12 @@ def _is_post_primary_secondary_cycle(cycle_name: str | None) -> bool:
     return "post" in normalized and "secondaire" in normalized
 
 
+def _is_primary_cycle(cycle_name: str | None) -> bool:
+    normalized = unicodedata.normalize("NFKD", cycle_name or "").encode("ascii", "ignore").decode().casefold()
+    normalized = re.sub(r"[^a-z0-9]+", " ", normalized).strip()
+    return ("primaire" in normalized or "primary" in normalized) and "post" not in normalized.split()
+
+
 @admin_bp.route("/utilisateurs", methods=["GET", "POST"])
 @permission_required("users.view", module="users")
 def users_manage():
@@ -145,6 +152,7 @@ def users_manage():
         selected_roles = Role.query.filter(Role.id.in_(role_ids), Role.is_active.is_(True)).all() if role_ids else []
         selected_role_codes = {role.code for role in selected_roles}
         secondary_network_role = ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in selected_role_codes
+        primary_network_role = ROLE_ENSEIGNANT_PRIMAIRE_RESEAU in selected_role_codes
         est_id = request.form.get("establishment_id", type=int) or get_current_establishment_id(current_user)
         if not is_super_admin(current_user):
             est_id = current_user.establishment_id or 1
@@ -201,8 +209,8 @@ def users_manage():
                 cls_obj
                 and user_can_access_establishment(current_user, cls_obj.establishment_id)
                 and (
-                    not secondary_network_role
-                    or _is_post_primary_secondary_cycle(cls_obj.cycle_name)
+                    (not secondary_network_role or _is_post_primary_secondary_cycle(cls_obj.cycle_name))
+                    and (not primary_network_role or _is_primary_cycle(cls_obj.cycle_name))
                 )
             ):
                 db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))
@@ -414,6 +422,7 @@ def update_user(user_id: int):
     # Mise à jour des classes affectées et matières enseignées
     active_role_codes = {role.code for role in ensure_user_role_synced(user)}
     secondary_network_role = ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in active_role_codes
+    primary_network_role = ROLE_ENSEIGNANT_PRIMAIRE_RESEAU in active_role_codes
     TeacherClassAssignment.query.filter_by(user_id=user.id).delete()
     assigned_ids = list(dict.fromkeys(int(cid) for cid in request.form.getlist("class_ids[]") if cid.isdigit()))
     valid_assigned_ids: set[int] = set()
@@ -423,8 +432,8 @@ def update_user(user_id: int):
             cls_obj
             and user_can_access_establishment(current_user, cls_obj.establishment_id)
             and (
-                not secondary_network_role
-                or _is_post_primary_secondary_cycle(cls_obj.cycle_name)
+                (not secondary_network_role or _is_post_primary_secondary_cycle(cls_obj.cycle_name))
+                and (not primary_network_role or _is_primary_cycle(cls_obj.cycle_name))
             )
         ):
             db.session.add(TeacherClassAssignment(user_id=user.id, class_id=cid, can_edit_grades=True))

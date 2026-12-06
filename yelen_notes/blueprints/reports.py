@@ -34,6 +34,7 @@ from yelen_notes.models import (
 )
 from yelen_notes.paths import RuntimePaths
 from yelen_notes.security import (
+    any_permission_required,
     get_accessible_classes_query,
     get_accessible_years_query,
     has_permission,
@@ -610,7 +611,7 @@ def bulletin_verify_offline():
 
 
 @reports_bp.route("/resultats/tableau-synoptique")
-@permission_required("bulletins.view", module="bulletins")
+@any_permission_required("bulletins.view", "synoptic.view", module="bulletins")
 def synoptic_report():
     """Fiche statistique « TABLEAU SYNOPTIQUE DES RÉSULTATS SCOLAIRES » par période d'évaluation."""
     from datetime import datetime
@@ -662,7 +663,7 @@ def synoptic_report():
 
 
 @reports_bp.route("/resultats/tableau-synoptique/pdf")
-@permission_required("bulletins.print", module="bulletins")
+@any_permission_required("bulletins.print", "synoptic.view", module="bulletins")
 def synoptic_report_pdf():
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)

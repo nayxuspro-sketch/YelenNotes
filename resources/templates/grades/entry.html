@@ -25,7 +25,7 @@
         </a>
         {% endif %}
         {% endif %}
-        {% if selected_class and selected_period and not is_secondary_network_teacher %}
+        {% if selected_class and selected_period and not is_multipostes_network_teacher %}
         <a href="{{ url_for('grades.grade_history_view', class_id=selected_class.id, period_id=selected_period.id) }}"
            class="btn btn-sm btn-outline-secondary">
             {{ icon('history', 15) }} Historique

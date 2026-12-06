@@ -387,15 +387,21 @@
         const cycle = (value || '').toLowerCase();
         return cycle.includes('post') && cycle.includes('secondaire');
     };
+    const isPrimaryCycle = value => {
+        const cycle = (value || '').toLowerCase();
+        return (cycle.includes('primaire') || cycle.includes('primary')) && !cycle.includes('post');
+    };
     const syncSubjectPickers = () => {
-        const selectedSecondaryRole = roleInputs.find(input => input.checked && input.dataset.newRoleCode === 'ENS_SEC_RESEAU');
-        if (selectedSecondaryRole) roleInputs.forEach(input => { if (input !== selectedSecondaryRole) input.checked = false; });
+        const selectedRestrictedRole = roleInputs.find(input => input.checked && ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(input.dataset.newRoleCode));
+        if (selectedRestrictedRole) roleInputs.forEach(input => { if (input !== selectedRestrictedRole) input.checked = false; });
         const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.newRoleCode);
-        const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU'].includes(code));
+        const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(code));
         const isSecondaryNetworkRole = selectedCodes.includes('ENS_SEC_RESEAU');
+        const isPrimaryNetworkRole = selectedCodes.includes('ENS_PRI_RESEAU');
         classInputs.forEach(classInput => {
             const wrapper = classInput.closest('.form-check');
-            const keepClass = !isSecondaryNetworkRole || isSecondaryCycle(classInput.dataset.newClassCycle);
+            const cycle = classInput.dataset.newClassCycle;
+            const keepClass = (!isSecondaryNetworkRole || isSecondaryCycle(cycle)) && (!isPrimaryNetworkRole || isPrimaryCycle(cycle));
             if (wrapper) wrapper.hidden = !keepClass;
             if (!keepClass) classInput.checked = false;
             const picker = form.querySelector(`[data-subject-class-id="${classInput.dataset.newClassId}"]`);
@@ -419,15 +425,21 @@
             const cycle = (value || '').toLowerCase();
             return cycle.includes('post') && cycle.includes('secondaire');
         };
+        const isPrimaryCycle = value => {
+            const cycle = (value || '').toLowerCase();
+            return (cycle.includes('primaire') || cycle.includes('primary')) && !cycle.includes('post');
+        };
         const syncSubjectPickers = () => {
-            const selectedSecondaryRole = roleInputs.find(input => input.checked && input.dataset.editRoleCode === 'ENS_SEC_RESEAU');
-            if (selectedSecondaryRole) roleInputs.forEach(input => { if (input !== selectedSecondaryRole) input.checked = false; });
+            const selectedRestrictedRole = roleInputs.find(input => input.checked && ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(input.dataset.editRoleCode));
+            if (selectedRestrictedRole) roleInputs.forEach(input => { if (input !== selectedRestrictedRole) input.checked = false; });
             const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.editRoleCode);
-            const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU'].includes(code));
+            const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(code));
             const isSecondaryNetworkRole = selectedCodes.includes('ENS_SEC_RESEAU');
+            const isPrimaryNetworkRole = selectedCodes.includes('ENS_PRI_RESEAU');
             classInputs.forEach(classInput => {
                 const wrapper = classInput.closest('.form-check');
-                const keepClass = !isSecondaryNetworkRole || isSecondaryCycle(classInput.dataset.editClassCycle);
+                const cycle = classInput.dataset.editClassCycle;
+                const keepClass = (!isSecondaryNetworkRole || isSecondaryCycle(cycle)) && (!isPrimaryNetworkRole || isPrimaryCycle(cycle));
                 if (wrapper) wrapper.hidden = !keepClass;
                 if (!keepClass) classInput.checked = false;
                 const picker = form.querySelector(`[data-edit-subject-class-id="${classInput.dataset.editClassId}"]`);
