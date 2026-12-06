@@ -97,6 +97,9 @@ def test_pdf_uses_ten_cards_max_per_page_without_fake_cards(tmp_path):
 
     # 11 cartes entraînent 2 pages ; l'arbre /Pages est exclu par la frontière de mot.
     assert len(re.findall(rb"/Type /Page(?:\s|$)", pdf)) == 2
+    document = fitz.open(stream=pdf, filetype="pdf")
+    assert "1/2" in document[0].get_text()
+    assert "2/2" in document[1].get_text()
 
 
 def test_signatory_title_and_stamp_are_centered_on_signatory_name(tmp_path):

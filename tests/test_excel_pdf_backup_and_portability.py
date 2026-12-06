@@ -8,6 +8,7 @@ from pathlib import Path
 import tempfile
 import zipfile
 
+import fitz
 import pytest
 from openpyxl import Workbook
 
@@ -140,6 +141,11 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         trusted_bulletin_key, _key_id = export_bulletin_public_key(paths)
         assert verify_bulletin_pdf(pdf_bul_p, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
         assert verify_bulletin_pdf(pdf_bul_a, trusted_public_key_pem=trusted_bulletin_key)["bulletin_count"] == 2
+        for bulletin_pdf in (pdf_bul_p, pdf_bul_a):
+            numbered_bulletins = fitz.open(stream=bulletin_pdf, filetype="pdf")
+            assert len(numbered_bulletins) == 2
+            assert "1/2" in numbered_bulletins[0].get_text()
+            assert "2/2" in numbered_bulletins[1].get_text()
 
         for doc_bytes in (pdf_releve, pdf_rank_p, pdf_rank_a, pdf_bul_p, pdf_bul_a):
             assert doc_bytes.startswith(b"%PDF-")

@@ -10,8 +10,9 @@ from reportlab.pdfgen.canvas import Canvas
 class NumberedCanvas(Canvas):
     """Retain page states until the total is known, then stamp ``current/total``."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, page_numbering: bool = True, **kwargs):
         super().__init__(*args, **kwargs)
+        self._page_numbering = page_numbering
         self._saved_page_states: list[dict] = []
 
     def showPage(self) -> None:
@@ -27,11 +28,12 @@ class NumberedCanvas(Canvas):
         page_count = len(self._saved_page_states)
         for page_number, state in enumerate(self._saved_page_states, start=1):
             self.__dict__.update(state)
-            self.saveState()
-            self.setFont("Helvetica", 7)
-            self.setFillColor(HexColor("#536676"))
-            page_width, _ = self._pagesize
-            self.drawRightString(page_width - 10 * mm, 4 * mm, f"{page_number}/{page_count}")
-            self.restoreState()
+            if self._page_numbering:
+                self.saveState()
+                self.setFont("Helvetica", 7)
+                self.setFillColor(HexColor("#536676"))
+                page_width, _ = self._pagesize
+                self.drawRightString(page_width - 10 * mm, 4 * mm, f"{page_number}/{page_count}")
+                self.restoreState()
             super().showPage()
         super().save()

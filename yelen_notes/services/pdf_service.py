@@ -286,6 +286,30 @@ def _footer_canvas_callback(canvas, doc):
     canvas.restoreState()
 
 
+def _stamp_pdf_page_numbers(pdf_bytes: bytes, first_page_number: int, total_pages: int) -> bytes:
+    """Appose la pagination du lot aux pages d'un bulletin, avant sa signature QR."""
+    document = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        for offset, page in enumerate(document):
+            page.insert_textbox(
+                fitz.Rect(
+                    page.rect.width - 45 * mm,
+                    page.rect.height - 8 * mm,
+                    page.rect.width - 10 * mm,
+                    page.rect.height - 1 * mm,
+                ),
+                f"{first_page_number + offset}/{total_pages}",
+                fontname="helv",
+                fontsize=7,
+                color=(0.325, 0.4, 0.46),
+                align=2,
+                overlay=True,
+            )
+        return document.tobytes(garbage=4, deflate=True)
+    finally:
+        document.close()
+
+
 def generate_school_enrollment_certificate_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,
@@ -1532,6 +1556,12 @@ def _generate_signed_bulletin_batch(
         finally:
             empty_pdf.close()
     else:
+        bulletin_pdfs: list[bytes] = []
+        total_pages = 0
+
+        def unsigned_canvasmaker(*args, **kwargs):
+            return NumberedCanvas(*args, page_numbering=False, **kwargs)
+
         for row in selected_rows:
             buffer = io.BytesIO()
             single_doc = SimpleDocTemplate(
@@ -1547,10 +1577,26 @@ def _generate_signed_bulletin_batch(
                 build_flowables(row, styles, usable_width),
                 onFirstPage=_footer_canvas_callback,
                 onLaterPages=_footer_canvas_callback,
-                canvasmaker=NumberedCanvas,
+                canvasmaker=unsigned_canvasmaker,
             )
+            bulletin_pdf = buffer.getvalue()
+            bulletin_document = fitz.open(stream=bulletin_pdf, filetype="pdf")
+            try:
+                total_pages += bulletin_document.page_count
+            finally:
+                bulletin_document.close()
+            bulletin_pdfs.append(bulletin_pdf)
+
+        current_page = 1
+        for bulletin_pdf in bulletin_pdfs:
+            bulletin_document = fitz.open(stream=bulletin_pdf, filetype="pdf")
+            try:
+                bulletin_page_count = bulletin_document.page_count
+            finally:
+                bulletin_document.close()
+            numbered_bulletin = _stamp_pdf_page_numbers(bulletin_pdf, current_page, total_pages)
             signed_bytes = sign_bulletin_pdf(
-                buffer.getvalue(),
+                numbered_bulletin,
                 private_key=signing_key,
                 issuer_name=settings.school_name or "Établissement",
                 document_type=document_type,
@@ -1560,6 +1606,7 @@ def _generate_signed_bulletin_batch(
                 combined.insert_pdf(signed_document)
             finally:
                 signed_document.close()
+            current_page += bulletin_page_count
 
     combined.set_metadata({"title": title, "author": settings.school_name or "OviCloud Notes"})
     result = combined.tobytes(garbage=4, deflate=True)
