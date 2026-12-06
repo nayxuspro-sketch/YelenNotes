@@ -30,6 +30,10 @@
            class="btn btn-sm btn-outline-secondary">
             {{ icon('history', 15) }} Historique
         </a>
+        <a href="{{ url_for('grades.class_period_balance', class_id=selected_class.id, period_id=selected_period.id) }}"
+           class="btn btn-sm btn-outline-primary">
+            {{ icon('clipboard-edit', 15) }} Bilan du trimestre
+        </a>
         {% endif %}
     </div>
 </div>

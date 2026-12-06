@@ -48,6 +48,8 @@ from yelen_notes.services.grade_service import (
     save_student_observation,
     upsert_single_grade,
 )
+from yelen_notes.services.educational_cycles import cycle_director_for
+from yelen_notes.services.offline_class_analysis import analyze_class_period
 from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
 
 grades_bp = Blueprint("grades", __name__)
@@ -191,6 +193,74 @@ def grade_entry():
         subject_limited=subject_limited,
         primary_class=_is_primary_class(selected_class),
         secondary_class=_is_post_primary_secondary_class(selected_class),
+    )
+
+
+@grades_bp.route("/notes/bilan-trimestriel")
+@permission_required("grades.view", module="grades")
+def class_period_balance():
+    """Bilan de classe imprimable avec diagnostic pédagogique local et explicable."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    if not class_id or not period_id:
+        abort(400)
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    if (
+        academic_class.school_year_id != period.school_year_id
+        or not user_can_view_grade_class(current_user, academic_class.id)
+        or is_subject_limited_teacher_for_class(current_user, academic_class)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    previous_period = (
+        EvaluationPeriod.query.filter(
+            EvaluationPeriod.school_year_id == period.school_year_id,
+            EvaluationPeriod.display_order < period.display_order,
+        )
+        .order_by(EvaluationPeriod.display_order.desc())
+        .first()
+    )
+    previous_results = (
+        compute_period_class_results(academic_class, previous_period)
+        if previous_period is not None
+        else None
+    )
+    analysis = analyze_class_period(results, previous_results)
+    settings = EstablishmentSettings.get_singleton()
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    cycle_profile = cycle_director_for(
+        settings,
+        cycle_name,
+        establishment_id=academic_class.establishment_id or academic_class.school_year.establishment_id or 1,
+    )
+    cycle_signatory = {
+        "role": "Responsable du cycle",
+        "title": cycle_profile["title"] if cycle_profile else "",
+        "name": cycle_profile["name"] if cycle_profile else "",
+    }
+    signatories = (
+        [
+            {"role": "Titulaire de la classe", "title": "", "name": academic_class.titulaire_name},
+            cycle_signatory,
+        ]
+        if _is_primary_class(academic_class)
+        else [cycle_signatory]
+    )
+    return render_template(
+        "grades/class_period_balance.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        results=results,
+        analysis=analysis,
+        previous_period=previous_period,
+        signatories=signatories,
+        cycle_signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
     )
 
 
