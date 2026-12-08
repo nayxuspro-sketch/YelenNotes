@@ -65,7 +65,15 @@ students_bp = Blueprint("students", __name__)
 
 
 def _network_student_data_enabled() -> bool:
-    return is_feature_enabled("network_student_data")
+    return is_feature_enabled("network_student_data.emergency_contacts")
+
+
+def _network_student_family_details_enabled() -> bool:
+    return is_feature_enabled("network_student_data.family_details")
+
+
+def _network_student_photos_enabled() -> bool:
+    return is_feature_enabled("network_student_data.photos")
 
 
 @students_bp.route("/eleves", methods=["GET", "POST"])
@@ -84,6 +92,8 @@ def student_registry():
     can_create_record = has_permission(current_user, "students.create")
     can_update_record = has_permission(current_user, "students.update")
     network_personal_data_enabled = _network_student_data_enabled()
+    network_student_family_details_enabled = _network_student_family_details_enabled()
+    network_student_photos_enabled = _network_student_photos_enabled()
 
     query = Student.query.filter(
         or_(Student.establishment_id == establishment_id, Student.establishment_id.is_(None))
@@ -114,19 +124,22 @@ def student_registry():
             return redirect(url_for("students.student_registry"))
 
         network_details = {}
+        if network_student_family_details_enabled:
+            network_details.update({
+                "birth_place": request.form.get("birth_place"),
+                "father_name": request.form.get("father_name"),
+                "mother_name": request.form.get("mother_name"),
+            })
         if network_personal_data_enabled:
             emergency_contact_name = (request.form.get("emergency_contact_name") or "").strip()
             emergency_contact_phone = (request.form.get("emergency_contact_phone") or "").strip()
             if not emergency_contact_name or not emergency_contact_phone:
                 flash("La personne à contacter et son numéro de téléphone sont obligatoires.", "danger")
                 return redirect(url_for("students.student_registry"))
-            network_details = {
-                "birth_place": request.form.get("birth_place"),
-                "father_name": request.form.get("father_name"),
-                "mother_name": request.form.get("mother_name"),
+            network_details.update({
                 "emergency_contact_name": emergency_contact_name,
                 "emergency_contact_phone": emergency_contact_phone,
-            }
+            })
 
         try:
             student = register_student_record(
@@ -140,7 +153,7 @@ def student_registry():
             )
             db.session.flush()
             uploaded_photo = request.files.get("photo")
-            if uploaded_photo and uploaded_photo.filename and _network_student_data_enabled() and has_permission(current_user, "student_cards.update"):
+            if uploaded_photo and uploaded_photo.filename and _network_student_photos_enabled() and has_permission(current_user, "student_cards.update"):
                 try:
                     store_student_photo(current_app.config["RUNTIME_PATHS"], student.id, uploaded_photo)
                 except PhotoValidationError as exc:
@@ -172,6 +185,8 @@ def student_registry():
         can_create_record=can_create_record,
         can_update_record=can_update_record,
         network_personal_data_enabled=network_personal_data_enabled,
+        network_student_family_details_enabled=network_student_family_details_enabled,
+        network_student_photos_enabled=network_student_photos_enabled,
     )
 
 
@@ -192,6 +207,7 @@ def student_record_detail(student_id: int):
         not is_strictly_scoped_teacher(current_user) or bool(editable_enrollments)
     )
     network_personal_data_enabled = _network_student_data_enabled()
+    network_student_family_details_enabled = _network_student_family_details_enabled()
 
     if request.method == "POST":
         if not can_update:
@@ -201,17 +217,18 @@ def student_record_detail(student_id: int):
         except ValueError:
             flash("Veuillez saisir une date de naissance valide.", "danger")
             return redirect(url_for("students.student_record_detail", student_id=student.id))
-        network_fields = (
-            {
+        network_fields = {}
+        if network_student_family_details_enabled:
+            network_fields.update({
                 "birth_place": request.form.get("birth_place"),
                 "father_name": request.form.get("father_name"),
                 "mother_name": request.form.get("mother_name"),
+            })
+        if network_personal_data_enabled:
+            network_fields.update({
                 "emergency_contact_name": request.form.get("emergency_contact_name"),
                 "emergency_contact_phone": request.form.get("emergency_contact_phone"),
-            }
-            if network_personal_data_enabled
-            else {}
-        )
+            })
         try:
             changes = update_student_record(
                 student=student,
@@ -241,6 +258,7 @@ def student_record_detail(student_id: int):
         visible_enrollments=visible_enrollments,
         can_update=can_update,
         network_personal_data_enabled=network_personal_data_enabled,
+        network_student_family_details_enabled=network_student_family_details_enabled,
     )
 
 
@@ -552,6 +570,7 @@ def student_detail(enrollment_id: int):
 
     can_edit = user_can_edit_class_students(current_user, ac)
     network_personal_data_enabled = _network_student_data_enabled()
+    network_student_family_details_enabled = _network_student_family_details_enabled()
     can_toggle_status = (
         has_permission(current_user, "students.delete")
         and user_can_access_establishment(current_user, ac.establishment_id)
@@ -651,6 +670,7 @@ def student_detail(enrollment_id: int):
         next_enrollment_id=next_enrollment_id,
         student_statuses=student_statuses,
         network_personal_data_enabled=network_personal_data_enabled,
+        network_student_family_details_enabled=network_student_family_details_enabled,
         student_photo_file=photo_path(current_app.config["RUNTIME_PATHS"], student.id),
     )
 

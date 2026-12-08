@@ -233,9 +233,21 @@ def create_app(
         if sec_resp is not None:
             return sec_resp
         feature_code = feature_for_endpoint(ep)
+        card_module_parent_disabled = (
+            ep.startswith("student_cards.")
+            and getattr(current_user, "is_authenticated", False)
+            and not is_feature_enabled("student_cards")
+        )
+        finance_feature_deferred = (
+            ep.startswith("operations.")
+            and bool(feature_code)
+            and feature_code.startswith("accounting.")
+        )
         if (
             feature_code
             and getattr(current_user, "is_authenticated", False)
+            and not card_module_parent_disabled
+            and not finance_feature_deferred
             and not is_feature_enabled(feature_code)
         ):
             abort(403, description="Cette fonctionnalité n’est pas comprise dans la licence active.")

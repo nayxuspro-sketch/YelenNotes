@@ -90,7 +90,7 @@ from yelen_notes.services.pdf_service import (
     generate_periodic_bulletins_pdf,
     generate_school_life_register_pdf,
 )
-from yelen_notes.services.license_feature_service import is_feature_enabled
+from yelen_notes.services.license_feature_service import feature_for_endpoint, is_feature_enabled
 from yelen_notes.services.family_sms_service import (
     FamilySmsError,
     SMS_ABSENCE,
@@ -150,7 +150,10 @@ def _is_primary_class(academic_class: AcademicClass | None) -> bool:
 
 
 def _require_network_finance_license() -> None:
-    if not is_feature_enabled("accounting"):
+    feature_code = feature_for_endpoint(request.endpoint)
+    if not is_feature_enabled("accounting") or (
+        feature_code and not is_feature_enabled(feature_code)
+    ):
         abort(403)
 
 
@@ -233,6 +236,8 @@ def parent_portal():
 @any_permission_required("students.view", "bulletins.view", module="students")
 def parent_sms_preferences(student_id: int):
     """Le parent règle lui-même les catégories de SMS autorisées pour son enfant."""
+    if not is_feature_enabled("parent_portal.overview"):
+        abort(403)
     link = ParentStudentLink.query.filter_by(user_id=current_user.id, student_id=student_id).first_or_404()
     allow_results = request.form.get("allow_results") == "1"
     allow_absences = request.form.get("allow_absences") == "1"
@@ -280,6 +285,8 @@ def parent_sms_preferences(student_id: int):
 @operations_bp.route("/espace-parent/bulletin/<int:enrollment_id>")
 @permission_required("bulletins.print", module="bulletins")
 def parent_child_bulletin_pdf(enrollment_id: int):
+    if not is_feature_enabled("bulletins_results.bulletins"):
+        abort(403)
     enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
     if not user_can_view_enrollment(current_user, enrollment):
         record_audit_log(

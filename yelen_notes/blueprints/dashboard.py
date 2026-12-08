@@ -234,7 +234,7 @@ def index():
 
     # Situation financière synthétique — permission RBAC et disponibilité comptable.
     financial_summary = None
-    if is_feature_enabled("accounting") and has_permission(current_user, "accounting.view"):
+    if is_feature_enabled("dashboard.financial_summary") and is_feature_enabled("accounting") and has_permission(current_user, "accounting.view"):
         entries = AccountingEntry.query.filter_by(establishment_id=cur_est_id).all()
         student_payments = StudentPayment.query.filter_by(establishment_id=cur_est_id).all()
         recettes = (

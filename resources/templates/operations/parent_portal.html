@@ -29,7 +29,7 @@
                     Classe : <strong>{{ ac.name }}</strong> ({{ ac.school_year.label }}) · Titulaire : {{ ac.titulaire_name }}
                 </span>
             </div>
-            {% if can_print_bulletin and feature_enabled('bulletins_results') and card.periods and not card.financially_blocked %}
+            {% if can_print_bulletin and feature_enabled('bulletins_results.bulletins') and feature_enabled('parent_portal.bulletins') and card.periods and not card.financially_blocked %}
             <div class="d-flex flex-wrap gap-1">
                 {% for p in card.periods %}
                 <a href="{{ url_for('operations.parent_child_bulletin_pdf', enrollment_id=enr.id, period_id=p.id) }}"
@@ -42,7 +42,7 @@
         </div>
 
         <div class="card-body">
-            {% if feature_enabled('bulletins_results') %}
+            {% if feature_enabled('bulletins_results.bulletins') and feature_enabled('parent_portal.bulletins') %}
             <h2 class="h6 fw-semibold mb-2">Synthèse des moyennes et appréciations</h2>
             <div class="table-responsive mb-4">
                 <table class="table table-sm table-bordered align-middle mb-0">
@@ -79,7 +79,7 @@
             </div>
             {% endif %}
 
-            {% if can_view_absences and feature_enabled('absences') %}
+            {% if can_view_absences and feature_enabled('parent_portal.absences') and feature_enabled('absences.register') %}
             <h2 class="h6 fw-semibold mb-2">Absences et retards signalés ({{ card.absences | length }})</h2>
             {% if card.absences %}
             <div class="table-responsive">
@@ -115,7 +115,7 @@
             {% endif %}
             {% endif %}
         </div>
-        {% if card.sms_parent_link and feature_enabled('family_communication') %}
+        {% if card.sms_parent_link and feature_enabled('parent_portal.overview') and feature_enabled('family_communication.preferences') %}
         {% set sms_pref = card.sms_parent_link.sms_preference %}
         <div class="card-footer bg-light">
             <h2 class="h6 fw-semibold mb-1">Choix des messages SMS</h2>

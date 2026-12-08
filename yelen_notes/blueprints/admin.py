@@ -72,6 +72,7 @@ from yelen_notes.services.backup_service import (
     verify_backup_archive,
 )
 from yelen_notes.blueprints.licensing import super_admin_only
+from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.services.update_service import (
     MAX_OFFLINE_UPDATE_BYTES,
     UpdateError,
@@ -126,11 +127,18 @@ def _is_primary_cycle(cycle_name: str | None) -> bool:
 @permission_required("users.view", module="users")
 def users_manage():
     ensure_rbac_initialized()
-    can_create_user = has_permission(current_user, "users.create") or has_permission(
-        current_user, "users.manage"
+    accounts_feature_enabled = is_feature_enabled("user_management.accounts")
+    password_reset_feature_enabled = is_feature_enabled("user_management.password_reset")
+    if not accounts_feature_enabled and not password_reset_feature_enabled:
+        abort(403)
+    can_create_user = accounts_feature_enabled and (
+        has_permission(current_user, "users.create") or has_permission(current_user, "users.manage")
     )
-    can_update_user = has_permission(current_user, "users.update") or has_permission(
-        current_user, "users.manage"
+    can_update_user = accounts_feature_enabled and (
+        has_permission(current_user, "users.update") or has_permission(current_user, "users.manage")
+    )
+    can_reset_user_password = password_reset_feature_enabled and (
+        has_permission(current_user, "users.update") or has_permission(current_user, "users.manage")
     )
 
     if request.method == "POST":
@@ -304,6 +312,7 @@ def users_manage():
         establishments=establishments,
         can_create_user=can_create_user,
         can_update_user=can_update_user,
+        can_reset_user_password=can_reset_user_password,
         user_is_super_admin=is_super_admin(current_user),
     )
 

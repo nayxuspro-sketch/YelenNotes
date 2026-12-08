@@ -28,6 +28,7 @@ from yelen_notes.services.finance_service import (
     record_student_payment,
 )
 from yelen_notes.services.calculation_service import compute_period_class_results
+from yelen_notes.services.license_feature_service import all_feature_codes
 from yelen_notes.services.student_service import create_and_enroll_student
 
 
@@ -37,18 +38,23 @@ def _enable_accounting_feature_for_finance_tests(app, request):
     if request.node.name == "test_finance_module_is_hidden_and_denied_without_network_license":
         return
     with app.app_context():
+        accounting_codes = {
+            code for code in all_feature_codes()
+            if code == "accounting" or code.startswith("accounting.")
+        }
         for license_type in (LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE):
-            row = LicenseFeatureAvailability.query.filter_by(
-                license_type=license_type,
-                feature_code="accounting",
-            ).first()
-            if row is None:
-                row = LicenseFeatureAvailability(
+            for feature_code in accounting_codes:
+                row = LicenseFeatureAvailability.query.filter_by(
                     license_type=license_type,
-                    feature_code="accounting",
-                )
-                db.session.add(row)
-            row.is_enabled = True
+                    feature_code=feature_code,
+                ).first()
+                if row is None:
+                    row = LicenseFeatureAvailability(
+                        license_type=license_type,
+                        feature_code=feature_code,
+                    )
+                    db.session.add(row)
+                row.is_enabled = True
         db.session.commit()
 
 

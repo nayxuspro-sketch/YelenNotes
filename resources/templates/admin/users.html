@@ -203,20 +203,20 @@
                                         Droits
                                     </a>
                                     {% endif %}
-                                    {% if can_update_user %}
+                                    {% if can_update_user or can_reset_user_password %}
                                     <button class="btn btn-sm btn-outline-primary" type="button"
                                             data-bs-toggle="collapse" data-bs-target="#editUser{{ u.id }}">
-                                        Modifier
+                                        {{ 'Modifier' if can_update_user else 'Réinitialiser le mot de passe' }}
                                     </button>
                                     {% endif %}
                                 </div>
                             </td>
                         </tr>
-                        {% if can_update_user %}
+                        {% if can_update_user or can_reset_user_password %}
                         <tr class="collapse bg-light" id="editUser{{ u.id }}">
                             <td colspan="5" class="p-3">
                                 <div class="row g-3">
-                                    <div class="col-md-8">
+                                    {% if can_update_user %}<div class="col-md-8">
                                         <form method="post" action="{{ url_for('admin.update_user', user_id=u.id) }}" class="edit-user-form" data-edit-user-id="{{ u.id }}">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <input type="hidden" name="student_ids_present" value="1">
@@ -354,8 +354,8 @@
 
                                             <button type="submit" class="btn btn-sm btn-primary">{{ icon('check', 14) }} Enregistrer les modifications</button>
                                         </form>
-                                    </div>
-                                    <div class="col-md-4 border-start">
+                                    </div>{% endif %}
+                                    {% if can_reset_user_password %}<div class="col-md-4 border-start">
                                         <form method="post" action="{{ url_for('admin.reset_user_password', user_id=u.id) }}">
                                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                             <label class="form-label small">Réinitialiser le mot de passe</label>
@@ -365,7 +365,7 @@
                                                 Réinitialiser le mot de passe
                                             </button>
                                         </form>
-                                    </div>
+                                    </div>{% endif %}
                                 </div>
                             </td>
                         </tr>

@@ -39,11 +39,15 @@
                         <label class="form-label">Date de naissance</label>
                         <input type="date" class="form-control" name="birth_date" value="{{ student.birth_date.isoformat() }}" {% if not can_update %}readonly{% endif %} required>
                     </div>
-                    {% if network_personal_data_enabled %}
+                    {% if network_personal_data_enabled or network_student_family_details_enabled %}
                     <div class="col-12"><hr class="my-1"><div class="small fw-semibold text-muted">Informations complémentaires</div></div>
+                    {% endif %}
+                    {% if network_student_family_details_enabled %}
                     <div class="col-12"><label class="form-label">Lieu de naissance</label><input class="form-control" name="birth_place" maxlength="120" value="{{ student.birth_place or '' }}" {% if not can_update %}readonly{% endif %}></div>
                     <div class="col-md-6"><label class="form-label">Nom du père</label><input class="form-control" name="father_name" maxlength="150" value="{{ student.father_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
                     <div class="col-md-6"><label class="form-label">Nom de la mère</label><input class="form-control" name="mother_name" maxlength="150" value="{{ student.mother_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    {% endif %}
+                    {% if network_personal_data_enabled %}
                     <div class="col-md-6"><label class="form-label">Contact d’urgence</label><input class="form-control" name="emergency_contact_name" maxlength="150" value="{{ student.emergency_contact_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
                     <div class="col-md-6"><label class="form-label">Téléphone du contact</label><input class="form-control" name="emergency_contact_phone" maxlength="40" value="{{ student.emergency_contact_phone or '' }}" {% if not can_update %}readonly{% endif %}></div>
                     {% endif %}

@@ -42,6 +42,7 @@ from yelen_notes.security import (
 )
 from yelen_notes.services.license_feature_service import (
     LICENSE_FEATURES,
+    all_feature_codes,
     grouped_feature_matrix,
 )
 from yelen_notes.services.license_service import (
@@ -209,12 +210,11 @@ def manage_license_features():
 
     if request.method == "POST":
         enabled_codes = set(request.form.getlist("enabled_features"))
-        catalog_codes = {str(feature["code"]) for feature in LICENSE_FEATURES}
+        catalog_codes = all_feature_codes()
         if not enabled_codes.issubset(catalog_codes):
             abort(400, description="La liste des fonctionnalités contient une valeur invalide.")
 
-        for feature in LICENSE_FEATURES:
-            feature_code = str(feature["code"])
+        for feature_code in sorted(catalog_codes):
             row = LicenseFeatureAvailability.query.filter_by(
                 license_type=license_type,
                 feature_code=feature_code,

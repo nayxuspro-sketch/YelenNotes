@@ -9,14 +9,14 @@
         <p class="text-muted small mb-0">Gestion rigoureuse des recettes, règlements de scolarité, cotisations et dépenses de fonctionnement.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-        <a href="{{ url_for('operations.finance_schedules_manage') }}" class="btn btn-sm btn-outline-primary">Rubriques et catégories de frais</a>
-        <a href="{{ url_for('operations.student_payment_report') }}" class="btn btn-sm btn-outline-primary">État des paiements</a>
-        <a href="{{ url_for('operations.debtor_register') }}" class="btn btn-sm btn-outline-primary">Fiche des redevables</a>
-        <a href="{{ url_for('operations.payment_reminders') }}" class="btn btn-sm btn-outline-primary">Relances de paiement</a>
-        <a href="{{ url_for('operations.non_debtor_certificates') }}" class="btn btn-sm btn-outline-primary">Attestations de non-redevance</a>
-        <a href="{{ url_for('operations.school_enrollment_certificates') }}" class="btn btn-sm btn-outline-primary">Certificats de scolarité</a>
-        {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Enregistrer un paiement élève</a>{% endif %}
-        {% if can_export %}
+        {% if feature_enabled('accounting.fee_categories') %}<a href="{{ url_for('operations.finance_schedules_manage') }}" class="btn btn-sm btn-outline-primary">Rubriques et catégories de frais</a>{% endif %}
+        {% if feature_enabled('accounting.reports') %}<a href="{{ url_for('operations.student_payment_report') }}" class="btn btn-sm btn-outline-primary">État des paiements</a>{% endif %}
+        {% if feature_enabled('accounting.debtors') %}<a href="{{ url_for('operations.debtor_register') }}" class="btn btn-sm btn-outline-primary">Fiche des redevables</a>{% endif %}
+        {% if feature_enabled('accounting.reminders') %}<a href="{{ url_for('operations.payment_reminders') }}" class="btn btn-sm btn-outline-primary">Relances de paiement</a>{% endif %}
+        {% if feature_enabled('accounting.certificates') %}<a href="{{ url_for('operations.non_debtor_certificates') }}" class="btn btn-sm btn-outline-primary">Attestations de non-redevance</a>{% endif %}
+        {% if feature_enabled('accounting.certificates') %}<a href="{{ url_for('operations.school_enrollment_certificates') }}" class="btn btn-sm btn-outline-primary">Certificats de scolarité</a>{% endif %}
+        {% if can_create and feature_enabled('accounting.payments') %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Enregistrer un paiement élève</a>{% endif %}
+        {% if can_export and feature_enabled('accounting.exports') %}
         <a href="{{ url_for('operations.accounting_export_csv') }}" class="btn btn-sm btn-outline-secondary">
             {{ icon('download', 15) }} Exporter les écritures (.csv)
         </a>
@@ -199,7 +199,7 @@
                 <button type="submit" class="btn btn-sm btn-outline-primary">Rechercher</button>
                 {% if receipt_search %}<a href="{{ url_for('operations.accounting_manage') }}" class="btn btn-sm btn-outline-secondary">Effacer</a>{% endif %}
             </form>
-            {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Nouveau paiement</a>{% endif %}
+            {% if can_create and feature_enabled('accounting.payments') %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Nouveau paiement</a>{% endif %}
         </div>
     </div>
     <div class="table-responsive"><table class="table table-hover align-middle mb-0">

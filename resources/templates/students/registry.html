@@ -45,8 +45,10 @@
                         <label class="form-label">Date de naissance <span class="text-danger">*</span></label>
                         <input type="date" name="birth_date" class="form-control" required>
                     </div>
-                    {% if network_personal_data_enabled %}
+                    {% if network_personal_data_enabled or network_student_family_details_enabled %}
                     <div class="col-12"><hr class="my-1"><div class="small text-muted fw-semibold">Informations complémentaires</div></div>
+                    {% endif %}
+                    {% if network_student_family_details_enabled %}
                     <div class="col-12">
                         <label class="form-label">Lieu de naissance</label>
                         <input type="text" name="birth_place" class="form-control" maxlength="120">
@@ -59,6 +61,8 @@
                         <label class="form-label">Nom de la mère</label>
                         <input type="text" name="mother_name" class="form-control" maxlength="150">
                     </div>
+                    {% endif %}
+                    {% if network_personal_data_enabled %}
                     <div class="col-md-6">
                         <label class="form-label">Contact d’urgence <span class="text-danger">*</span></label>
                         <input type="text" name="emergency_contact_name" class="form-control" maxlength="150" required>
@@ -68,7 +72,7 @@
                         <input type="tel" name="emergency_contact_phone" class="form-control" maxlength="40" required>
                     </div>
                     {% endif %}
-                    {% if network_personal_data_enabled and can_perm('student_cards.update') %}
+                    {% if network_student_photos_enabled and can_perm('student_cards.update') %}
                     <div class="col-12">
                         <label class="form-label">Photo d’identité <span class="text-muted small">(facultative)</span></label>
                         <input type="file" name="photo" class="form-control" accept="image/jpeg,image/png">

@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import FeeSchedule, FinanceCategory
+from yelen_notes.models import FeeSchedule, FinanceCategory, LicenseFeatureAvailability, LICENSE_MONOPOSTE
 from yelen_notes.services.finance_service import record_student_payment
 from yelen_notes.services.student_service import create_and_enroll_student
 from yelen_notes.models import AcademicClass
@@ -82,6 +82,16 @@ def test_debtor_register_groups_outstanding_balances_by_class_and_category(app, 
     normalized_html = html.replace(" ", "").replace("\u202f", "").replace("\u00a0", "")
     assert "7500,00" in normalized_html
     assert "2000,00" in normalized_html
+    with app.app_context():
+        for code in ("accounting", "accounting.debtors"):
+            row = LicenseFeatureAvailability.query.filter_by(
+                license_type=LICENSE_MONOPOSTE, feature_code=code
+            ).first()
+            if row is None:
+                row = LicenseFeatureAvailability(license_type=LICENSE_MONOPOSTE, feature_code=code)
+                db.session.add(row)
+            row.is_enabled = True
+        db.session.commit()
     assert "Fiche des redevables" in client.get("/comptabilite").get_data(as_text=True)
 
     pdf_response = client.get(
