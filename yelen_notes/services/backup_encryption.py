@@ -14,7 +14,7 @@ BACKUP_SALT_BYTES = 16
 BACKUP_NONCE_PREFIX_BYTES = 8
 BACKUP_TAG_BYTES = 16
 BACKUP_CHUNK_BYTES = 1024 * 1024
-MAX_BACKUP_PLAINTEXT_BYTES = 64 * 1024 * 1024
+MAX_BACKUP_PLAINTEXT_BYTES = 520 * 1024 * 1024
 SCRYPT_N = 2**15
 SCRYPT_R = 8
 SCRYPT_P = 1
@@ -68,7 +68,7 @@ def encrypt_backup_stream(source: BinaryIO, destination: BinaryIO, passphrase: s
             raise BackupEncryptionError("Flux source invalide : bloc supérieur à la limite.")
         total += len(plaintext)
         if total > MAX_BACKUP_PLAINTEXT_BYTES:
-            raise BackupEncryptionError("Archive de transport trop volumineuse pour le format chiffré (limite : 64 Mio).")
+            raise BackupEncryptionError("Archive de transport trop volumineuse pour le format chiffré (limite : 520 Mio).")
         if counter >= 2**32 - 1:
             raise BackupEncryptionError("Nombre maximal de blocs du format chiffré dépassé.")
 
@@ -153,6 +153,6 @@ def _decrypt_backup_stream(source: BinaryIO, destination: BinaryIO, passphrase: 
             raise BackupEncryptionError("Phrase secrète incorrecte ou archive chiffrée altérée.") from exc
         total += len(plaintext)
         if total > MAX_BACKUP_PLAINTEXT_BYTES:
-            raise BackupEncryptionError("Archive de transport déchiffrée trop volumineuse (limite : 64 Mio).")
+            raise BackupEncryptionError("Archive de transport déchiffrée trop volumineuse (limite : 520 Mio).")
         destination.write(plaintext)
         counter += 1

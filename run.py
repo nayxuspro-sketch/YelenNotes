@@ -54,7 +54,7 @@ from yelen_notes.services.audit_integrity import (
     verify_audit_chain_export,
     write_verified_audit_archive,
 )
-from yelen_notes.services.backup_service import run_sqlite_integrity_check
+from yelen_notes.services.backup_service import run_active_database_integrity_check
 from yelen_notes.services.demo_service import populate_demo_database
 from yelen_notes.services.license_service import (
     build_client_school_kit_zip,
@@ -122,7 +122,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--check-db",
         action="store_true",
-        help="Exécute un contrôle complet d'intégrité SQLite (PRAGMA integrity_check) puis quitte.",
+        help="Vérifie l'intégrité du moteur de base de données actuellement configuré puis quitte.",
     )
     audit_mode = parser.add_mutually_exclusive_group()
     audit_mode.add_argument(
@@ -298,8 +298,14 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if args.archive_audit and not paths.db_path.is_file():
-        print(f"Erreur : base de données introuvable, aucune archive créée : {paths.db_path}", file=sys.stderr)
-        return 1
+        active_pg_config = paths.data_dir / "database-engine.json"
+        try:
+            configured_postgresql = json.loads(active_pg_config.read_text(encoding="utf-8")).get("engine") == "postgresql"
+        except (OSError, ValueError):
+            configured_postgresql = False
+        if not configured_postgresql:
+            print(f"Erreur : base de données introuvable, aucune archive créée : {paths.db_path}", file=sys.stderr)
+            return 1
 
     if _STARTED_WINDOWLESS:
         _redirect_windowless_streams_to_logfile(paths)
@@ -392,9 +398,15 @@ def main(argv: list[str] | None = None) -> int:
 
     # Commande de contrôle d'intégrité après arrêt imprévu (§19 test n°12 CdC)
     if args.check_db:
-        ok, msg = run_sqlite_integrity_check(paths.db_path)
-        print(f"Base SQLite : {paths.db_path}")
-        print(f"Résultat PRAGMA integrity_check : {msg}")
+        with app.app_context():
+            ok, msg = run_active_database_integrity_check(paths)
+            engine_name = db.engine.dialect.name
+        print(f"Moteur actif : {engine_name}")
+        if engine_name == "sqlite":
+            print(f"Base SQLite : {paths.db_path}")
+            print(f"Résultat PRAGMA integrity_check : {msg}")
+        else:
+            print(f"Contrôle PostgreSQL : {msg}")
         return 0 if ok else 1
 
     # Commande d'initialisation de la base de démonstration séparée

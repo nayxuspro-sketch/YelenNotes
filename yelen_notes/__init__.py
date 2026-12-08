@@ -96,29 +96,30 @@ def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
 
 
 def initialize_database(app: Flask, run_migrations: bool = True) -> None:
-    """Initialise ou met à jour le schéma SQLite avec sauvegarde préalable si migration."""
+    """Initialise ou met à jour le schéma du moteur actif avec sauvegarde préalable."""
     paths: RuntimePaths = app.config["RUNTIME_PATHS"]
     migrations_dir = get_migrations_dir(paths.program_root)
 
     with app.app_context():
-        db_existed = paths.db_path.is_file() and paths.db_path.stat().st_size > 0
+        db_existed = inspect(db.engine).has_table("alembic_version")
         has_migrations = migrations_dir.is_dir() and (migrations_dir / "env.py").is_file()
         if run_migrations and has_migrations:
             if db_existed:
-                insp = inspect(db.engine)
-                has_alembic = insp.has_table("alembic_version")
-                if has_alembic:
-                    try:
-                        create_safe_backup(
-                            paths,
-                            app_version=app.config["APP_VERSION"],
-                            trigger_type="PRE_MIGRATION",
-                            created_by="système",
-                            notes="Sauvegarde automatique avant vérification/migration du schéma",
-                            record_in_db=False,
-                        )
-                    except Exception as exc:
-                        app.logger.warning("Sauvegarde pré-migration ignorée : %s", exc)
+                try:
+                    create_safe_backup(
+                        paths,
+                        app_version=app.config["APP_VERSION"],
+                        trigger_type="PRE_MIGRATION",
+                        created_by="système",
+                        notes="Sauvegarde automatique avant vérification/migration du schéma",
+                        record_in_db=False,
+                    )
+                except Exception as exc:
+                    app.logger.warning("Échec sauvegarde pré-migration : %s", exc)
+                    if db.engine.dialect.name == "postgresql":
+                        raise RuntimeError(
+                            "Migration PostgreSQL refusée : impossible de créer la sauvegarde pré-migration vérifiée."
+                        ) from exc
             alembic_upgrade(directory=str(migrations_dir))
         elif run_migrations and db_existed:
             raise RuntimeError(
@@ -201,6 +202,9 @@ def create_app(
         if ep == "admin.apply_offline_update_route":
             # Flask 3.1 request-scoped cap: big ONEDIR assets are accepted only on this route.
             request.max_content_length = app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"]
+        elif ep == "admin.restore_backup":
+            # Logical PostgreSQL archives can be larger than ordinary form uploads.
+            request.max_content_length = app.config["MAX_BACKUP_RESTORE_REQUEST_LENGTH"]
         if not ep.startswith("static") and ep not in (
             "health_check",
             "licensing.activation_screen",

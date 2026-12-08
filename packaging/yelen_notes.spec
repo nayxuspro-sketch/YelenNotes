@@ -34,7 +34,7 @@ if update_public_key.is_file():
 extra_datas = []
 extra_binaries = []
 extra_hiddenimports = []
-for package_name in ("fitz", "pymupdf", "qrcode"):
+for package_name in ("fitz", "pymupdf", "qrcode", "psycopg"):
     package_datas, package_binaries, package_hiddenimports = collect_all(package_name)
     extra_datas.extend(package_datas)
     extra_binaries.extend(package_binaries)
@@ -48,6 +48,11 @@ hidden_imports = [
     "waitress",
     "logging.config",
     "sqlalchemy.dialects.sqlite",
+    "sqlalchemy.dialects.postgresql.psycopg",
+    "psycopg",
+    "psycopg.pq",
+    "psycopg_binary",
+    "psycopg_binary.pq",
     "sqlalchemy.sql.default_comparator",
     "flask_migrate",
     "alembic",

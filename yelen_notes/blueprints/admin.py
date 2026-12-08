@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from ipaddress import ip_address
 from pathlib import Path
 import re
 import socket
@@ -68,8 +69,15 @@ from yelen_notes.services.backup_service import (
     BackupError,
     create_safe_backup,
     restore_from_backup_archive,
-    run_sqlite_integrity_check,
+    run_active_database_integrity_check,
     verify_backup_archive,
+)
+from yelen_notes.services.database_engine_service import (
+    DatabaseEngineError,
+    check_postgresql,
+    load_database_settings,
+    migrate_sqlite_to_postgresql,
+    save_postgresql_settings,
 )
 from yelen_notes.blueprints.licensing import super_admin_only
 from yelen_notes.services.license_feature_service import is_feature_enabled
@@ -748,7 +756,10 @@ def backups_manage():
     settings = EstablishmentSettings.get_singleton()
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     records = BackupRecord.query.order_by(BackupRecord.created_at.desc(), BackupRecord.id.desc()).limit(50).all()
-    db_ok, db_msg = run_sqlite_integrity_check(paths.db_path)
+    active_engine = db.engine.dialect.name
+    db_ok, db_msg = run_active_database_integrity_check(paths)
+    stored_db_settings = load_database_settings(paths.data_dir, current_app.config["SECRET_KEY"])
+    db_settings = {key: stored_db_settings.get(key) for key in ("host", "port", "database", "username")}
 
     return render_template(
         "admin/backups.html",
@@ -758,10 +769,105 @@ def backups_manage():
         db_ok=db_ok,
         db_msg=db_msg,
         is_admin=has_permission(current_user, "settings.manage"),
+        active_engine=active_engine,
+        database_settings=db_settings,
+        is_super_admin=is_super_admin(current_user),
     )
 
 
-@admin_bp.route("/sauvegardes/creer", methods=["POST"])
+def _database_credentials_transport_is_secure() -> bool:
+    if request.is_secure:
+        return True
+    try:
+        return ip_address(request.remote_addr or "").is_loopback
+    except ValueError:
+        return False
+
+
+@admin_bp.route("/sauvegardes/moteur/test", methods=["POST"])
+@super_admin_only
+def test_database_engine():
+    if not _database_credentials_transport_is_secure():
+        flash("Par sécurité, les identifiants PostgreSQL ne peuvent être envoyés depuis un autre ordinateur qu'en HTTPS.", "danger")
+        return redirect(url_for("admin.backups_manage"))
+    values = {
+        "host": (request.form.get("pg_host") or "localhost").strip(),
+        "port": request.form.get("pg_port", type=int) or 5432,
+        "database": (request.form.get("pg_database") or "").strip(),
+        "username": (request.form.get("pg_username") or "").strip(),
+        "password": request.form.get("pg_password") or "",
+    }
+    if not all(values.get(key) for key in ("database", "username", "password")):
+        flash("Renseignez la base, l'utilisateur et le mot de passe PostgreSQL.", "warning")
+    else:
+        try:
+            version = check_postgresql(values)
+            flash(f"PostgreSQL est joignable et authentifie correctement ({version}).", "success")
+        except DatabaseEngineError as exc:
+            flash(str(exc), "danger")
+    return redirect(url_for("admin.backups_manage"))
+
+
+@admin_bp.route("/sauvegardes/moteur/migrer", methods=["POST"])
+@super_admin_only
+def migrate_database_engine():
+    if not _database_credentials_transport_is_secure():
+        flash("Par sécurité, les identifiants PostgreSQL ne peuvent être envoyés depuis un autre ordinateur qu'en HTTPS.", "danger")
+        return redirect(url_for("admin.backups_manage"))
+    paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
+    values = {
+        "host": (request.form.get("pg_host") or "localhost").strip(),
+        "port": request.form.get("pg_port", type=int) or 5432,
+        "database": (request.form.get("pg_database") or "").strip(),
+        "username": (request.form.get("pg_username") or "").strip(),
+        "password": request.form.get("pg_password") or "",
+    }
+    if request.form.get("confirm_migration") != "MIGRER" or not values["password"]:
+        flash("Confirmation incorrecte ou mot de passe PostgreSQL manquant. Migration annulée.", "danger")
+        return redirect(url_for("admin.backups_manage"))
+    if db.engine.dialect.name != "sqlite":
+        flash("Le changement de moteur guidé est désactivé : seul le retour de PostgreSQL vers SQLite peut être géré par une procédure dédiée.", "warning")
+        return redirect(url_for("admin.backups_manage"))
+    backup_path = None
+    try:
+        check_postgresql(values)
+        backup_path = create_safe_backup(
+            paths,
+            app_version=current_app.config["APP_VERSION"],
+            trigger_type="PRE_POSTGRESQL_MIGRATION",
+            created_by=current_user.username,
+            notes="Sauvegarde vérifiée avant migration vers PostgreSQL; fichier SQLite conservé.",
+        )
+        counts = migrate_sqlite_to_postgresql(values)
+        save_postgresql_settings(paths.data_dir, current_app.config["SECRET_KEY"], values)
+        record_audit_log(
+            "DATABASE_ENGINE_MIGRATION",
+            f"Migration SQLite vers PostgreSQL validée; {sum(counts.values())} enregistrements copiés. Sauvegarde: {backup_path.name}",
+            module="settings",
+            commit=True,
+        )
+        port = request.environ.get("SERVER_PORT", 5000)
+        restarted = schedule_graceful_server_restart(
+            paths,
+            str(current_app.config.get("SERVER_MODE", "monoposte")),
+            bool(current_app.config.get("IS_DEMO_MODE", False)),
+            port,
+        )
+        if restarted:
+            flash("Migration vérifiée. Le serveur redémarre automatiquement sur PostgreSQL. La base SQLite et sa sauvegarde restent intactes.", "success")
+        else:
+            flash("Migration validée et configuration protégée. Redémarrez manuellement le serveur pour activer PostgreSQL; SQLite et sa sauvegarde sont conservées.", "success")
+    except (DatabaseEngineError, BackupError, OSError) as exc:
+        db.session.rollback()
+        flash(f"Basculement annulé : {exc}", "danger")
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.exception("Échec migration PostgreSQL")
+        flash(f"Basculement annulé ({type(exc).__name__}). SQLite reste active; consultez les journaux du serveur.", "danger")
+    return redirect(url_for("admin.backups_manage"))
+
+
+@admin_bp.route("/sauvegardes/creer", methods=["POST"] )
 @permission_required("settings.update", module="settings")
 def trigger_manual_backup():
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
@@ -958,7 +1064,7 @@ def restore_backup():
 
         invalidate_rbac_cache()
         flash(
-            "Restauration effectuée et intégrité SQLite vérifiée avec succès. "
+            f"Restauration effectuée et intégrité {('PostgreSQL' if db.engine.dialect.name == 'postgresql' else 'SQLite')} vérifiée. "
             "Une sauvegarde de sécurité préalable (PRE_RESTORE) a été conservée.",
             "success",
         )
@@ -998,15 +1104,17 @@ def audit_logs_view():
         r[0] for r in db.session.query(AuditLog.module).distinct().order_by(AuditLog.module).all() if r[0]
     ]
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
-    db_ok, db_msg = run_sqlite_integrity_check(paths.db_path)
-
-    journal_mode = "inconnu"
-    try:
-        row = db.session.execute(db.text("PRAGMA journal_mode;")).fetchone()
-        if row:
-            journal_mode = str(row[0]).upper()
-    except Exception:
-        pass
+    db_ok, db_msg = run_active_database_integrity_check(paths)
+    if db.engine.dialect.name == "sqlite":
+        journal_mode = "inconnu"
+        try:
+            row = db.session.execute(db.text("PRAGMA journal_mode;")).fetchone()
+            if row:
+                journal_mode = str(row[0]).upper()
+        except Exception:
+            pass
+    else:
+        journal_mode = "PostgreSQL"
 
     return render_template(
         "admin/audit_logs.html",

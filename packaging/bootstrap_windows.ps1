@@ -229,6 +229,7 @@ try {
             "Flask-WTF>=1.2,<2.0",
             "WTForms>=3.1,<4.0",
             "SQLAlchemy>=2.0.36,<3.0",
+            "psycopg[binary]==3.2.9",
             "alembic>=1.14,<2.0",
             "openpyxl>=3.1.5,<4.0",
             "reportlab>=4.2,<6.0",

@@ -6,7 +6,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
     <div>
         <h1 class="yn-page-title mb-1">Sauvegardes et restauration sécurisée</h1>
-        <p class="text-muted small mb-0">Sauvegarde à chaud via l'API native SQLite avec contrôle d'intégrité cryptographique SHA-256.</p>
+        <p class="text-muted small mb-0">Moteur actif : <strong>{{ 'PostgreSQL' if active_engine == 'postgresql' else 'SQLite' }}</strong>. Les archives sont vérifiées par SHA-256 et contrôlées avant restauration.</p>
     </div>
     <div>
         {% if db_ok %}
@@ -16,6 +16,47 @@
         {% endif %}
     </div>
 </div>
+
+{% if is_super_admin %}
+<div class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">{{ icon('database', 17) }} <span>Moteur de base de données</span></div>
+    <div class="card-body">
+        <p class="small text-muted">SQLite reste le moteur par défaut. PostgreSQL ne sera activé qu'après test de connexion, sauvegarde vérifiée et migration des données. Le serveur PostgreSQL doit déjà être installé, démarré et joignable depuis cet ordinateur serveur; YelenNotes ne l'installe pas. Saisissez les identifiants depuis le serveur lui-même ou utilisez HTTPS depuis un autre poste.</p>
+        <div class="d-flex gap-3 mb-3">
+            <label class="form-check-label"><input class="form-check-input me-1" type="radio" disabled {% if active_engine == 'sqlite' %}checked{% endif %}> SQLite (par défaut)</label>
+            <label class="form-check-label"><input class="form-check-input me-1" type="radio" disabled {% if active_engine == 'postgresql' %}checked{% endif %}> PostgreSQL {% if active_engine == 'postgresql' %}(actif){% endif %}</label>
+        </div>
+        {% if active_engine == 'sqlite' %}
+        <form method="post" action="{{ url_for('admin.test_database_engine') }}" class="row g-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-3"><label class="form-label small">Hôte</label><input class="form-control form-control-sm" name="pg_host" value="{{ database_settings.host or 'localhost' }}" maxlength="253" required></div>
+            <div class="col-md-2"><label class="form-label small">Port</label><input class="form-control form-control-sm" type="number" name="pg_port" value="{{ database_settings.port or 5432 }}" min="1" max="65535" required></div>
+            <div class="col-md-2"><label class="form-label small">Base de données</label><input class="form-control form-control-sm" name="pg_database" value="{{ database_settings.database or '' }}" maxlength="63" required></div>
+            <div class="col-md-2"><label class="form-label small">Utilisateur</label><input class="form-control form-control-sm" name="pg_username" value="{{ database_settings.username or '' }}" maxlength="63" autocomplete="username" required></div>
+            <div class="col-md-3"><label class="form-label small">Mot de passe</label><input class="form-control form-control-sm" type="password" name="pg_password" maxlength="256" autocomplete="new-password" required></div>
+            <div class="col-12 d-flex flex-wrap gap-2 mt-2">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Tester PostgreSQL</button>
+            </div>
+        </form>
+        <form method="post" action="{{ url_for('admin.migrate_database_engine') }}" class="mt-3" onsubmit="return confirm('Créer une sauvegarde SQLite vérifiée, copier les données vers la base PostgreSQL vide, puis redémarrer le serveur ? La migration ne supprimera pas SQLite.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="form-label small" for="pg_password_migrate">Pour lancer la migration, renseignez à nouveau les paramètres testés, dont le mot de passe :</label>
+            <div class="row g-2 align-items-end">
+                <div class="col-md-3"><label class="form-label small">Hôte</label><input class="form-control form-control-sm" name="pg_host" value="{{ database_settings.host or 'localhost' }}" required></div>
+                <div class="col-md-2"><label class="form-label small">Port</label><input class="form-control form-control-sm" type="number" name="pg_port" value="{{ database_settings.port or 5432 }}" min="1" max="65535" required></div>
+                <div class="col-md-2"><label class="form-label small">Base</label><input class="form-control form-control-sm" name="pg_database" value="{{ database_settings.database or '' }}" required></div>
+                <div class="col-md-2"><label class="form-label small">Utilisateur</label><input class="form-control form-control-sm" name="pg_username" value="{{ database_settings.username or '' }}" required></div>
+                <div class="col-md-3"><label class="form-label small" for="pg_password_migrate">Mot de passe</label><input id="pg_password_migrate" class="form-control form-control-sm" type="password" name="pg_password" maxlength="256" autocomplete="new-password" required></div>
+                <div class="col-md-4"><label class="form-label small">Confirmation (tapez MIGRER)</label><input class="form-control form-control-sm" name="confirm_migration" autocomplete="off" required></div>
+                <div class="col-md-8"><button class="btn btn-sm btn-danger" type="submit">Sauvegarder, migrer et activer PostgreSQL</button></div>
+            </div>
+        </form>
+        {% else %}
+        <div class="alert alert-info small mb-0">PostgreSQL est sélectionné. Les sauvegardes PostgreSQL utilisent un format logique propre à YelenNotes; seules les archives générées depuis PostgreSQL peuvent y être restaurées. La copie SQLite pré-migration reste conservée séparément.</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 
 <div class="row g-4 mb-4">
     <!-- Sauvegarde manuelle immédiate -->
@@ -27,7 +68,7 @@
             </div>
             <div class="card-body">
                 <p class="small text-muted">
-                    Génère une sauvegarde SQLite cohérente sur le serveur. Pour l'emporter sur USB, utilisez l'export chiffré
+                    {% if active_engine == 'sqlite' %}Génère une sauvegarde SQLite cohérente sur le serveur.{% else %}Génère une sauvegarde logique PostgreSQL cohérente dans une transaction, sans dépendance à pg_dump.{% endif %} Pour l'emporter sur USB, utilisez l'export chiffré
                     <code>.ovb</code> de l'historique; tout emplacement direct ou automatique externe doit être un volume BitLocker.
                 </p>
                 <form method="post" action="{{ url_for('admin.trigger_manual_backup') }}">
@@ -165,7 +206,7 @@
                 </div>
                 <div class="modal-body">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <p class="small text-muted">AES-256-GCM protège le fichier <code>.ovb</code> (limite : 64 Mio par archive). La phrase secrète n'est ni enregistrée ni transmise dans l'URL; conservez-la séparément du fichier.</p>
+                    <p class="small text-muted">AES-256-GCM protège le fichier <code>.ovb</code> (limite : 520 Mio par archive). La phrase secrète n'est ni enregistrée ni transmise dans l'URL; conservez-la séparément du fichier.</p>
                     <div class="mb-3">
                         <label class="form-label" for="backupExportPassphrase">Phrase secrète (16 caractères minimum)</label>
                         <input class="form-control" type="password" id="backupExportPassphrase" name="backup_encryption_passphrase" minlength="16" maxlength="128" autocomplete="new-password" required>
@@ -211,12 +252,13 @@
     </div>
     <div class="card-body">
         <div class="alert alert-warning small">
-            <strong>Attention :</strong> la restauration remplace les données actuelles par celles de l'archive choisie.
-            Les fichiers <code>.ovb</code> sont déchiffrés localement avec la phrase secrète fournie; les anciens <code>.zip</code> restent acceptés.
-            {{ app_name }} vérifie l'archive avant de créer la sauvegarde <code>PRE_RESTORE</code>, puis contrôle l'intégrité après restauration.
+            <strong>Attention :</strong> la restauration remplace les données du moteur actif par celles de l'archive du même moteur.
+            Les fichiers <code>.ovb</code> sont déchiffrés localement; les fichiers <code>.zip</code> non chiffrés sont aussi acceptés.
+            {{ app_name }} vérifie l'archive, crée une sauvegarde <code>PRE_RESTORE</code>, puis valide la restauration avant de confirmer.
         </div>
         <form method="post" action="{{ url_for('admin.restore_backup') }}" enctype="multipart/form-data" class="row g-3 align-items-end">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if active_engine == 'sqlite' %}
             <div class="col-lg-3">
                 <label class="form-label">Choisir une sauvegarde de l'historique</label>
                 <select name="record_id" class="form-select form-select-sm">
@@ -226,6 +268,7 @@
                     {% endfor %}
                 </select>
             </div>
+            {% endif %}
             <div class="col-lg-3">
                 <label class="form-label">Importer une archive (.zip historique ou .ovb chiffrée)</label>
                 <input type="file" name="backup_zip" class="form-control form-control-sm" accept=".zip,.ovb">
