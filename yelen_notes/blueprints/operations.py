@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import base64
 import csv
-from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
 import io
+import unicodedata
+from datetime import date, datetime, time
+from decimal import Decimal, InvalidOperation
 
 from flask import (
     Blueprint,
@@ -45,6 +46,7 @@ from yelen_notes.models import (
     Student,
     StudentAbsenceRecord,
     StudentPaymentReceipt,
+    Subject,
     User,
     utcnow_naive,
 )
@@ -61,6 +63,7 @@ from yelen_notes.security import (
     user_can_access_establishment,
     user_can_view_class,
     user_can_view_enrollment,
+    user_can_view_subject,
 )
 from yelen_notes.services.finance_service import (
     ALL_ACADEMIC_LEVELS,
@@ -117,6 +120,21 @@ from yelen_notes.services.smsgate_local_service import (
 )
 
 operations_bp = Blueprint("operations", __name__)
+
+
+def _is_secondary_class(academic_class: AcademicClass | None) -> bool:
+    if academic_class is None:
+        return False
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    normalized = (
+        unicodedata.normalize("NFKD", cycle_name)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .casefold()
+    )
+    return "secondaire" in normalized or "secondary" in normalized
 
 
 def _require_network_finance_license() -> None:
@@ -648,6 +666,16 @@ def absences_manage():
     )
     class_id = request.args.get("class_id", type=int) or request.form.get("class_id", type=int)
     selected_class = next((c for c in classes if c.id == class_id), None) if class_id else (classes[0] if classes else None)
+    secondary_class = _is_secondary_class(selected_class)
+    subjects = (
+        [
+            subject
+            for subject in selected_class.subjects
+            if subject.is_active and user_can_view_subject(current_user, subject)
+        ]
+        if selected_class and secondary_class
+        else []
+    )
 
     can_create = has_permission(current_user, "absences.create")
     can_update = has_permission(current_user, "absences.update")
@@ -667,6 +695,36 @@ def absences_manage():
             except ValueError:
                 ev_date = date.today()
             ev_type = (request.form.get("event_type") or "ABSENCE").strip().upper()[:30]
+            subject = None
+            if _is_secondary_class(selected_class):
+                subject_id = request.form.get("subject_id", type=int)
+                subject = db.session.get(Subject, subject_id) if subject_id else None
+                if subject_id and (
+                    subject is None
+                    or subject.class_id != selected_class.id
+                    or not subject.is_active
+                    or not user_can_view_subject(current_user, subject)
+                ):
+                    abort(403)
+                if ev_type == "ABSENCE" and subject is None:
+                    flash("Veuillez sélectionner la matière concernée par l'absence.", "danger")
+                    return redirect(url_for("operations.absences_manage", class_id=selected_class.id))
+
+            start_raw = (request.form.get("start_time") or "").strip()
+            end_raw = (request.form.get("end_time") or "").strip()
+            try:
+                start_time = time.fromisoformat(start_raw) if start_raw else None
+                end_time = time.fromisoformat(end_raw) if end_raw else None
+            except ValueError:
+                flash("Veuillez saisir des heures valides.", "danger")
+                return redirect(url_for("operations.absences_manage", class_id=selected_class.id))
+            if (start_time is None) != (end_time is None):
+                flash("Veuillez renseigner les deux heures, début et fin.", "danger")
+                return redirect(url_for("operations.absences_manage", class_id=selected_class.id))
+            if start_time is not None and start_time >= end_time:
+                flash("L'heure de fin doit être postérieure à l'heure de début.", "danger")
+                return redirect(url_for("operations.absences_manage", class_id=selected_class.id))
+
             justified = request.form.get("justified") == "1"
             notes = (request.form.get("notes") or "").strip()[:255] or None
 
@@ -675,6 +733,9 @@ def absences_manage():
                 enrollment_id=enr.id,
                 event_date=ev_date,
                 event_type=ev_type,
+                subject_id=subject.id if subject else None,
+                start_time=start_time,
+                end_time=end_time,
                 justified=justified,
                 notes=notes,
                 recorded_by_id=current_user.id,
@@ -700,7 +761,12 @@ def absences_manage():
                 establishment_id=rec.establishment_id,
                 target_type="StudentAbsenceRecord",
                 target_id=rec.id,
-                details={"family_sms_prepared": prepared_sms_count},
+                details={
+                    "family_sms_prepared": prepared_sms_count,
+                    "subject_id": subject.id if subject else None,
+                    "start_time": start_time.isoformat() if start_time else None,
+                    "end_time": end_time.isoformat() if end_time else None,
+                },
                 commit=True,
             )
             flash("Événement d'assiduité enregistré.", "success")
@@ -764,6 +830,8 @@ def absences_manage():
         selected_year=selected_year,
         classes=classes,
         selected_class=selected_class,
+        secondary_class=secondary_class,
+        subjects=subjects,
         enrollments=enrollments,
         records=records,
         today_iso=date.today().isoformat(),

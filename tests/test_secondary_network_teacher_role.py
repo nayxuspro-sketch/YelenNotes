@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 
 import fitz
 
@@ -100,8 +100,26 @@ def test_secondary_network_teacher_only_sees_allowed_menus_and_grade_page(app, c
             )
         )
         subject.teacher_id = teacher.id
+        student = Student(
+            unique_code="SECONDARY-NETWORK-ABSENCE",
+            last_name="TEST",
+            first_names="Moussa",
+            sex="M",
+            birth_date=date(2012, 3, 4),
+        )
+        db.session.add(student)
+        db.session.flush()
+        enrollment = ClassEnrollment(
+            student_id=student.id,
+            class_id=academic_class.id,
+            roll_number=1,
+        )
+        db.session.add(enrollment)
+        db.session.flush()
+        enrollment_id = enrollment.id
         class_id = academic_class.id
         period_id = period.id
+        subject_id = subject.id
         db.session.commit()
         invalidate_rbac_cache()
         assert is_strictly_scoped_teacher(teacher)
@@ -127,6 +145,33 @@ def test_secondary_network_teacher_only_sees_allowed_menus_and_grade_page(app, c
         assert hidden_menu_markup not in absence_html
     assert "Enregistrement élève" not in absence_html
     assert "Inscription & Réinscription" not in absence_html
+    assert 'id="absence-subject"' in absence_html
+    assert "M. Enseignant Réseau" in absence_html
+    assert "Titulaire de la classe" not in absence_html
+
+    create_absence_response = client.post(
+        "/suivi-absences",
+        data={
+            "csrf_token": extract_csrf_token(absence_page.data),
+            "action": "create",
+            "class_id": class_id,
+            "enrollment_id": enrollment_id,
+            "event_date": "2026-11-25",
+            "event_type": "ABSENCE",
+            "subject_id": subject_id,
+            "start_time": "08:15",
+            "end_time": "09:45",
+            "notes": "Absence pendant le cours",
+        },
+        follow_redirects=False,
+    )
+    assert create_absence_response.status_code == 302
+    with app.app_context():
+        saved_absence = StudentAbsenceRecord.query.filter_by(
+            enrollment_id=enrollment_id, subject_id=subject_id
+        ).one()
+        assert saved_absence.start_time == time(8, 15)
+        assert saved_absence.end_time == time(9, 45)
 
     grade_page = client.get(f"/notes?class_id={class_id}&period_id={period_id}")
     assert grade_page.status_code == 200
@@ -201,6 +246,8 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
                 enrollment_id=enrollment.id,
                 event_date=date(2026, 4, 15),
                 event_type="ABSENCE",
+                start_time=time(8, 0),
+                end_time=time(10, 0),
                 justified=False,
                 notes="Événement dans la période",
             ),
@@ -229,6 +276,9 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
     assert absence_page.status_code == 200
     absence_html = absence_page.get_data(as_text=True)
     assert "Absences & Discipline" in absence_html
+    assert "Titulaire de la classe" in absence_html
+    assert "Mme SAWADOGO Rasmata" in absence_html
+    assert "08:00 – 10:00" in absence_html
     assert '<span class="yn-nav-label">Tableau synoptique</span>' in absence_html
     for hidden_menu_markup in (
         '<span class="yn-nav-label">Bulletins et résultats</span>',
@@ -262,6 +312,8 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
         page.get_text() for page in fitz.open(stream=register_response.data, filetype="pdf")
     )
     assert "REGISTRE DE VIE SCOLAIRE" in register_text
+    assert "Mme SAWADOGO Rasmata" in register_text
+    assert "08:00" in register_text and "10:00" in register_text
     assert "Événement dans la période" in register_text
     assert "Événement hors période" not in register_text
 

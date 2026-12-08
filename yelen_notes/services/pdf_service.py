@@ -844,8 +844,8 @@ def generate_school_life_register_pdf(
     cell_style = ParagraphStyle(
         "SchoolLifeRegisterCell",
         parent=styles["cell"],
-        fontSize=8,
-        leading=10,
+        fontSize=7.5,
+        leading=9,
     )
     cell_center_style = ParagraphStyle(
         "SchoolLifeRegisterCellCenter",
@@ -855,8 +855,8 @@ def generate_school_life_register_pdf(
     header_style = ParagraphStyle(
         "SchoolLifeRegisterHeader",
         parent=styles["cell_bold_center"],
-        fontSize=8,
-        leading=10,
+        fontSize=7,
+        leading=8,
         textColor=colors.white,
     )
 
@@ -874,24 +874,44 @@ def generate_school_life_register_pdf(
         Paragraph("DATE", header_style),
         Paragraph("N°", header_style),
         Paragraph("ÉLÈVE", header_style),
+        Paragraph("MATIÈRE", header_style),
+        Paragraph("ENSEIGNANT / TITULAIRE", header_style),
+        Paragraph("HORAIRE", header_style),
         Paragraph("ÉVÉNEMENT", header_style),
         Paragraph("JUSTIFICATION", header_style),
         Paragraph("MOTIF / OBSERVATION", header_style),
     ]]
     for record in records:
         enrollment = record.enrollment
+        subject_name = record.subject.name if record.subject else "—"
+        teacher_name = (
+            record.subject.teacher.full_name
+            if record.subject and record.subject.teacher
+            else titulaire_name if not record.subject else "Enseignant non affecté"
+        )
+        hours = (
+            f"{record.start_time.strftime('%H:%M')} – {record.end_time.strftime('%H:%M')}"
+            if record.start_time and record.end_time
+            else "—"
+        )
         rows.append([
             Paragraph(record.event_date.strftime("%d/%m/%Y"), cell_center_style),
             Paragraph(_safe(enrollment.roll_number or "—"), cell_center_style),
             Paragraph(_safe(enrollment.student.full_name), cell_style),
+            Paragraph(_safe(subject_name), cell_style),
+            Paragraph(_safe(teacher_name), cell_style),
+            Paragraph(_safe(hours), cell_center_style),
             Paragraph(_safe(record.event_type), cell_center_style),
             Paragraph("Justifié" if record.justified else "Non justifié", cell_center_style),
             Paragraph(_safe(record.notes or "—"), cell_style),
         ])
     if len(rows) == 1:
-        rows.append([Paragraph("Aucun événement enregistré sur cette période.", cell_style), "", "", "", "", ""])
+        rows.append([
+            Paragraph("Aucun événement enregistré sur cette période.", cell_style),
+            "", "", "", "", "", "", "", "",
+        ])
 
-    widths = [22 * mm, 14 * mm, 53 * mm, 34 * mm, 34 * mm, usable_width - 157 * mm]
+    widths = [19 * mm, 10 * mm, 38 * mm, 32 * mm, 39 * mm, 23 * mm, 25 * mm, 29 * mm, usable_width - 215 * mm]
     table = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#20354A")),

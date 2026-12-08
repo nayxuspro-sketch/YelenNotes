@@ -16,6 +16,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    Time,
     UniqueConstraint,
     event,
     select,
@@ -1444,12 +1445,16 @@ class StudentAbsenceRecord(db.Model):
     )
     event_date = db.Column(Date, nullable=False, index=True)
     event_type = db.Column(String(30), nullable=False, default="ABSENCE")
+    subject_id = db.Column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, index=True)
+    start_time = db.Column(Time, nullable=True)
+    end_time = db.Column(Time, nullable=True)
     justified = db.Column(Boolean, nullable=False, default=False)
     notes = db.Column(String(255), nullable=True)
     recorded_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
 
     enrollment = db.relationship("ClassEnrollment")
+    subject = db.relationship("Subject")
 
 
 class AccountingEntry(db.Model):
