@@ -8,7 +8,7 @@
 
 **Fonctionnement :** application web locale, utilisable sans Internet sur un poste seul ou sur le réseau local de l'école.
 
-> **À propos des captures.** Les écrans de ce guide proviennent de l'application OviCloud Notes v1.5.0, exécutée en mode démonstration. Tous les noms d'élèves, établissement, notes, chiffres et comptes visibles sont fictifs. Le bandeau « MODE DÉMONSTRATION » confirme l'isolation de la base de démonstration. Ne vous servez pas des identifiants de démonstration sur une installation réelle.
+> **À propos des captures et schémas.** Les captures PNG de ce guide montrent des données fictives en mode démonstration; n'utilisez pas leurs identifiants sur une installation réelle. Le visuel PostgreSQL est un schéma documentaire de la nouvelle carte, pas une capture d'un serveur réel. Les libellés peuvent légèrement varier selon la version.
 
 ## 1. Découvrir et ouvrir une session
 
@@ -88,19 +88,62 @@ La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis q
 
 Les événements créent des aperçus dans la file locale. L'envoi utilise SMSGate Local Server sur Android, après vérification de disponibilité et confirmation manuelle de chaque message. L'absence ne contient que le prénom et la date; le message de résultats annonce uniquement que le bulletin est disponible. Aucun chiffre ou appréciation n'est transmis. L'utilisateur confirme que sa configuration PC–téléphone a envoyé un SMS réel, qui a été reçu. Cette validation concerne le montage essayé et ne garantit pas d'autres appareils, SIM, opérateurs ou modes de liaison. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les étapes, les précautions HTTP et les limites.
 
-## 8. Sauvegarder et protéger les données
+## 8. Sauvegarder, choisir et protéger le moteur de base de données
 
-Ouvrez **Administration & Sécurité → Sauvegardes SQLite**. L'écran affiche l'intégrité de la base, la politique automatique et l'historique. Une sauvegarde manuelle peut être créée avec un libellé et téléchargée pour être copiée sur un support externe sécurisé.
+Ouvrez **Administration & Sécurité → Sauvegardes SQLite**. Cette rubrique conserve son nom historique; elle affiche aussi le moteur actif et, au Super Admin, la configuration PostgreSQL.
 
-![Sauvegarde et restauration — base de démonstration](images/07-sauvegardes.png)
+![Capture de la page de sauvegardes en mode démonstration — données fictives](images/07-sauvegardes.png)
 
-Bonnes pratiques :
-- Effectuez une sauvegarde avant les clôtures, les changements importants et les mises à jour; vérifiez qu'elle est bien téléchargée.
-- Les sauvegardes conservées sur le serveur sont des ZIP non chiffrés par l'application : protégez leur volume avec BitLocker et des ACL. Pour un transfert, utilisez **Exporter chiffré (USB)** : l'application produit un fichier `.ovb` authentifié AES-GCM. Choisissez une phrase secrète d'au moins 16 caractères et conservez-la séparément; si elle est perdue, l'archive ne pourra pas être restaurée. Un dossier de sauvegarde directement placé sur un support externe doit être sur un volume BitLocker.
-- Gardez au moins une copie déconnectée du serveur, dans un lieu sûr, avec accès limité aux personnes autorisées.
-- Une restauration remplace l'état actuel : elle est réservée à un administrateur. Vérifiez l'archive et suivez la confirmation demandée à l'écran; ne restaurez pas pour un simple essai.
-- Ne partagez jamais la base SQLite sur un dossier réseau. Les postes clients accèdent à l'application par le navigateur et le serveur local.
-- Protégez les données personnelles des élèves conformément aux règles de l'établissement; ne transmettez pas les exports à des personnes non autorisées.
+La capture ci-dessus est le repère visuel général de la page sauvegardes; elle ne montre pas le nouveau formulaire PostgreSQL. Le dessin suivant situe les champs et les actions à rechercher dans la carte moteur.
+
+![Schéma documentaire de la carte moteur PostgreSQL; valeurs fictives, ce n'est pas une capture réelle](images/09-configuration-postgresql.svg)
+
+### 8.1 SQLite — moteur par défaut
+
+SQLite convient aux installations dont les écritures simultanées restent modérées. En multiposte, la base est sur le disque local du PC serveur; les utilisateurs clients ouvrent l'application dans leur navigateur. **Ne partagez jamais le fichier SQLite sur SMB, NAS, clé USB ou dossier synchronisé.**
+
+Pour l'effectif seul, le volume de dossiers élèves n'est pas le principal facteur limitant : ce sont les enregistrements simultanés qui comptent. SQLite permet les lectures concurrentes, mais sérialise les écritures; lors d'un pic, certains enregistrements peuvent attendre ou signaler un conflit. À titre de prudence — et non de seuil garanti ou de résultat de benchmark — visez environ **5 à 10 personnes enregistrant activement au même moment**. Au-delà, surtout vers 20 ou plus, demandez au Super Admin d'évaluer PostgreSQL et de faire un essai de charge.
+
+### 8.2 Passer de SQLite à PostgreSQL — Super Admin uniquement
+
+**À préparer avant d'ouvrir le formulaire :**
+1. Installer PostgreSQL sur le PC serveur, démarrer son service et vérifier qu'il accepte les connexions.
+2. Créer manuellement dans PostgreSQL une base **vide** et un compte autorisé à créer les tables et à lire/écrire. YelenNotes crée le schéma applicatif, mais ne crée pas la base PostgreSQL.
+3. Conserver les identifiants à portée du Super Admin. La saisie doit venir du serveur lui-même ou passer par HTTPS depuis un autre poste. Une connexion PostgreSQL distante doit accepter TLS.
+
+**Dans YelenNotes :**
+1. Ouvrir **Administration & Sécurité → Sauvegardes SQLite → Moteur de base de données**.
+2. Renseigner l'hôte, le port (souvent `5432`), le nom de la base vide, l'utilisateur et le mot de passe, puis cliquer **Tester PostgreSQL**. Le test valide la connexion réelle et l'authentification.
+3. Si le test réussit, ressaisir les paramètres dans le formulaire de migration, taper **MIGRER** et confirmer.
+4. YelenNotes crée une sauvegarde SQLite vérifiée, copie les données vers PostgreSQL et contrôle les nombres de lignes et les contraintes. Si une vérification échoue, le basculement est refusé et SQLite reste le moteur actif.
+5. Le serveur programme son redémarrage. Si l'écran indique un redémarrage manuel, arrêtez puis relancez proprement l'application. Après reconnexion, vérifiez que **PostgreSQL** est indiqué comme moteur actif.
+
+```mermaid
+flowchart LR
+    A[SQLite actif] --> B[Test connexion PostgreSQL]
+    B -->|échec| A
+    B -->|OK et cible vide| C[Sauvegarde SQLite vérifiée]
+    C --> D[Copie des données]
+    D --> E{Comptages et contraintes OK ?}
+    E -->|non| A
+    E -->|oui| F[Configuration protégée]
+    F --> G[Redémarrage du serveur]
+    G --> H[PostgreSQL actif]
+    H -. copie SQLite conservée, figée .-> I[Archive de retour aux données antérieures]
+```
+
+La base SQLite conservée est un **instantané antérieur** : elle ne reçoit pas les changements faits ensuite dans PostgreSQL. L'interface ne propose pas de retour automatique vers SQLite. Ne changez pas le moteur manuellement et ne restaurez pas une archive SQLite dans PostgreSQL.
+
+### 8.3 Sauvegarder et restaurer selon le moteur actif
+
+- **Sauvegarde manuelle :** cliquez **Lancer la sauvegarde vérifiée**. En mode PostgreSQL, YelenNotes produit une archive logique cohérente dans son propre format; elle ne dépend pas de `pg_dump`.
+- **Sauvegardes automatiques :** le réglage de fréquence, de rétention et de dossier s'applique au moteur actif. Vérifiez l'historique après la première échéance.
+- **Format :** les archives `.zip` contiennent la base correspondante et les éléments de logos; elles ne sont pas chiffrées au repos par l'application. Gardez-les dans un dossier protégé par ACL/BitLocker.
+- **Transport :** utilisez **Export chiffré (USB)** pour obtenir un `.ovb` protégé AES-GCM. La limite actuelle est 520 Mio; choisissez une phrase secrète d'au moins 16 caractères et gardez-la séparément.
+- **Restauration :** avant toute restauration, YelenNotes vérifie l'archive et crée une sauvegarde `PRE_RESTORE`. En mode PostgreSQL, importez le `.zip` ou le `.ovb` PostgreSQL, fournissez la phrase secrète si nécessaire et tapez **RESTAURER**. La restauration est contrôlée et réservée au Super Admin.
+- Une archive PostgreSQL n'est restaurable que dans PostgreSQL avec une révision de schéma compatible; une archive SQLite ne se restaure que dans SQLite. Les exports natifs `pg_dump` ne sont pas le format d'import de cet écran.
+
+Conservez une copie séparée du serveur et vérifiez périodiquement qu'une restauration de test fonctionne. Les bases et archives contiennent des données personnelles; limitez strictement les accès.
 
 ## 9. Suivre la validité de la licence
 
@@ -118,7 +161,7 @@ La page **Administration & Sécurité → Mises à jour en ligne** permet de vé
 | Connexion refusée | Faites vérifier l'activation du compte et le mot de passe par l'administrateur; évitez les essais répétés. |
 | Élève ou note introuvable | Confirmez l'année, la classe, la période, les filtres et vos permissions. |
 | Résultat incomplet ou non classé | Contrôlez les cellules vides, les absences/dispenses et la configuration des matières. |
-| L'application ne démarre plus après une panne | Ne manipulez pas directement le fichier SQLite; prévenez l'administrateur pour vérifier l'intégrité et les journaux, puis restaurer une sauvegarde vérifiée si nécessaire. |
+| L'application ne démarre plus après une panne | Ne manipulez pas directement les fichiers de base; prévenez le Super Admin pour contrôler le moteur actif, l'intégrité et les journaux, puis restaurer une archive du même moteur si nécessaire. |
 
 Pour les procédures détaillées de restauration, récupération d'accès et mise à jour, consultez [Procédure de sauvegarde, restauration et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) et [Guide d'installation et de déploiement](GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
 

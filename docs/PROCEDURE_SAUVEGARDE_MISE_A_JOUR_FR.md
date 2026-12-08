@@ -4,11 +4,11 @@
 
 ## 1. Sauvegarde des données scolaires
 
-OviCloud Notes réalise ses sauvegardes à chaud via l'API transactionnelle officielle de SQLite (`sqlite3.Connection.backup()`), garantissant un fichier cohérent même si l'application est en cours d'exécution, suivi d'un contrôle systématique `PRAGMA integrity_check` et d'un calcul d'empreinte `SHA-256`. Cette empreinte aide à détecter une corruption accidentelle; seule, elle ne prouve pas l'origine de l'archive et ne remplace pas le chiffrement ou la protection du support.
+OviCloud Notes crée une sauvegarde cohérente selon le moteur actif : API transactionnelle SQLite (`sqlite3.Connection.backup()`) avec `PRAGMA integrity_check`, ou snapshot logique PostgreSQL dans une transaction `REPEATABLE READ`. Les deux formats sont emballés en ZIP YelenNotes et contrôlés par SHA-256. L'empreinte détecte une altération accidentelle; seule, elle ne prouve pas l'origine de l'archive. Les archives PostgreSQL utilisent le format logique YelenNotes, pas `pg_dump`.
 
 ### 1.1. Sauvegarde automatique
-- Activée par défaut toutes les **24 heures** (modifiable dans **Sauvegardes & Restauration**).
-- Conserve les **15 dernières générations** automatiques (nombre paramétrable) dans `<DOSSIER_DONNÉES>\backups\`.
+- Activée par défaut toutes les **24 heures** (modifiable dans **Administration & Sécurité → Sauvegardes SQLite**).
+- S'applique au moteur actif, SQLite ou PostgreSQL; conserve les **15 dernières générations** automatiques (nombre paramétrable) dans le dossier de sauvegarde choisi.
 
 ### 1.2. Sauvegarde manuelle et copie sur clé USB (fortement recommandée)
 À la fin de chaque semaine de saisie et impérativement avant/après la clôture d'un trimestre :
@@ -22,27 +22,27 @@ OviCloud Notes réalise ses sauvegardes à chaud via l'API transactionnelle offi
 
 ## 2. Restauration d'une sauvegarde
 
-Seul un **Administrateur** peut exécuter une restauration :
+Seul un **Super Admin** peut exécuter une restauration :
 1. Ouvrez **Sauvegardes & Restauration** et descendez à la section **Restauration d'une sauvegarde**.
-2. Sélectionnez une archive dans la liste ou importez un ancien fichier `.zip` / un fichier chiffré `.ovb`. Pour un `.ovb`, saisissez la phrase secrète utilisée lors de l'export; elle n'est jamais récupérable depuis l'application. Limite de transport chiffré : 64 Mio.
+2. En mode SQLite, sélectionnez une archive dans la liste ou importez un `.zip` / `.ovb`. En mode PostgreSQL, importez le fichier d'archive PostgreSQL `.zip` ou `.ovb` depuis le formulaire (la sélection de sauvegardes SQLite est masquée). Pour un `.ovb`, saisissez la phrase secrète utilisée lors de l'export; elle n'est jamais récupérable depuis l'application. Limite de transport chiffré : 520 Mio.
 3. Tapez exactement le mot **`RESTAURER`** dans le champ de confirmation puis validez.
 4. Déroulement automatique sécurisé :
-   - Contrôle préalable de l'archive ZIP, du `SHA-256` et de l'intégrité SQLite (`PRAGMA integrity_check`); seuls la base, le manifeste et les logos aux chemins sûrs sont admis, les chemins de traversée sont refusés. La décompression est plafonnée à 512 Mo et chaque logo à 16 Mo.
+   - Contrôle préalable de l'archive, du SHA-256 et du contenu correspondant au moteur actif; les chemins de traversée sont refusés. En PostgreSQL, la révision Alembic et les tables/colonnes doivent correspondre au schéma actif; les données sont restaurées transactionnellement. Les ZIP sont plafonnés à 512 Mio décompressés.
    - Création automatique d'une sauvegarde de secours de la base actuelle (`PRE_RESTORE`).
-   - Restauration atomique de la base et du logo.
-   - Second contrôle d'intégrité SQLite après restauration et journalisation dans `audit_logs`.
+   - Restauration de la base et des logos, puis contrôle post-restauration adapté au moteur.
+   - Second contrôle d'intégrité après restauration et journalisation dans `audit_logs`.
 
 ---
 
 ## 3. Contrôle après coupure électrique ou arrêt brutal
 
-Grâce au mode journal **SQLite WAL (`Write-Ahead Logging`)**, SQLite rejoue ou annule automatiquement les transactions inachevées lors du redémarrage suivant. Pour vérifier explicitement l'intégrité de la base après une coupure de courant :
-- **Depuis l'interface :** connectez-vous en Administrateur et ouvrez **Sauvegardes & Restauration** ou **Journaux & Diagnostic** : le badge **« Intégrité base active : OK »** confirme la bonne santé du fichier.
+En SQLite, le mode journal **WAL (`Write-Ahead Logging`)** rejoue ou annule les transactions inachevées au redémarrage; PostgreSQL applique son propre journal transactionnel. Pour vérifier explicitement l'état du moteur actif après une coupure :
+- **Depuis l'interface :** connectez-vous en Administrateur et ouvrez **Sauvegardes & Restauration** ou **Journaux & Diagnostic** : le badge **« Intégrité base active : OK »** confirme que le moteur actif répond et passe ses contrôles.
 - **En ligne de commande sur le serveur :**
   ```bat
   YelenNotes.exe --check-db
   ```
-  Le programme affiche `Résultat PRAGMA integrity_check : ok` (code retour `0`). Si une corruption matérielle du disque était détectée, restaurez la dernière sauvegarde vérifiée : importez le `.ovb` avec sa phrase secrète ou un ancien `.zip` depuis un support BitLocker.
+  Le programme affiche le moteur actif puis son résultat (SQLite : `PRAGMA integrity_check`; PostgreSQL : connexion et état des contraintes; code retour `0` si le contrôle réussit). Si une corruption matérielle du disque était détectée, restaurez la dernière sauvegarde vérifiée : importez le `.ovb` avec sa phrase secrète ou un ancien `.zip` depuis un support BitLocker.
 
 ---
 

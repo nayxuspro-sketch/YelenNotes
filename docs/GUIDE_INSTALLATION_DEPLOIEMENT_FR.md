@@ -4,7 +4,9 @@
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
-**Application locale hors ligne** : Internet n'est pas requis pour l'usage quotidien. Le LAN relie les postes au serveur; ce n'est pas un accès Internet.
+**Application locale hors ligne** : Internet n'est pas requis pour l'usage quotidien. Le LAN relie les postes au serveur; ce n'est pas un accès Internet. SQLite reste le choix par défaut; PostgreSQL est une option pour un serveur déjà équipé et géré par l'école.
+
+> **Captures et schémas :** les captures PNG montrent des données fictives issues du mode démonstration. Le visuel PostgreSQL est une illustration documentaire de la carte de configuration, pas une capture d'une installation connectée.
 
 > **Compatibilité historique :** le nom commercial est OviCloud Notes. Pour ne pas casser les installations et scripts existants, les exécutables, chemins, base de données, répertoires et identifiants techniques historiques (notamment `YelenNotes.exe`, `YELEN-NOTES`, `YelenNotes`, `ecole.db`, `config/yelen_notes.ini`) sont conservés.
 
@@ -13,6 +15,7 @@
 - **Monoposte** : un ordinateur exécute l'application et l'utilise dans son navigateur.
 - **Multiposte LAN** : un poste serveur exécute l'application et héberge la base; les autres ordinateurs se connectent au serveur depuis leur navigateur, sur le même réseau local.
 - **Démonstration** : base fictive isolée réservée à la formation et aux essais; ne jamais y saisir les dossiers réels de l'école.
+- **Moteur de données** : SQLite par défaut pour une exploitation locale avec peu d'écritures concurrentes; PostgreSQL conseillé lorsque plusieurs utilisateurs enregistrent souvent au même moment. Le nombre d'élèves seul ne détermine pas le choix.
 
 En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentation protégée et une adresse IP stable. Ne lancez pas plusieurs instances de production sur la même base.
 
@@ -30,9 +33,9 @@ Le paquet portable généré place les lanceurs Windows à la racine du dossier 
 
 ### Emplacements des données
 
-Le dossier du programme et les données métier sont séparés. Sous Windows, le répertoire de données par défaut est `C:\ProgramData\YelenNotes\` si cet emplacement est accessible en écriture; sinon l'application utilise `%LOCALAPPDATA%\YelenNotes\`. Le chemin peut aussi être remplacé par la configuration. Les sous-dossiers peuvent inclure la base SQLite `database\ecole.db`, les archives `backups\`, les documents, les logos et les journaux. Confirmez toujours le chemin effectif affiché par la configuration et l'interface avant de planifier une sauvegarde.
+Le dossier du programme et les données métier sont séparés. Sous Windows, le répertoire de données par défaut est `C:\ProgramData\YelenNotes\` si cet emplacement est accessible en écriture; sinon l'application utilise `%LOCALAPPDATA%\YelenNotes\`. En mode SQLite, la base locale est `database\ecole.db`; en mode PostgreSQL, les données résident dans le cluster géré par le service PostgreSQL et les paramètres de connexion chiffrés sont conservés dans le dossier de données YelenNotes. Les archives, documents, logos et journaux restent dans les dossiers applicatifs. Confirmez le moteur actif et les chemins effectifs avant d'organiser les sauvegardes.
 
-**Ne supprimez, ne déplacez et ne synchronisez pas la base active pendant que le service tourne.** Pour la sauvegarde et la restauration, utilisez les fonctions intégrées et la procédure dédiée.
+**Ne supprimez, ne déplacez et ne synchronisez pas une base active pendant que le service tourne.** Le fichier SQLite doit rester sur le disque local du serveur; n'ouvrez jamais le cluster PostgreSQL à partir d'un partage de fichiers. Pour la sauvegarde et la restauration, utilisez les fonctions intégrées et la procédure dédiée.
 
 ## 3. Déployer en mode monoposte
 
@@ -42,11 +45,15 @@ Le dossier du programme et les données métier sont séparés. Sous Windows, le
 4. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
 5. Fermez l'application proprement à la fin de la session; ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
 
+![Capture du tableau de bord en mode démonstration — données fictives](images/02-tableau-de-bord.png)
+
+*Repère visuel de l'interface après connexion; les données visibles sont fictives.*
+
 ## 4. Déployer en multiposte sur le réseau local
 
 ### 4.1 Poste serveur
 
-1. Extrayez la distribution complète sur le poste serveur. Il héberge la seule instance de production et son fichier SQLite local.
+1. Extrayez la distribution complète sur le poste serveur. Il héberge la seule instance de production; avec SQLite, la base est un fichier local, et avec PostgreSQL le serveur YelenNotes se connecte au service PostgreSQL configuré.
 2. Reliez le serveur au routeur/switch de l'école, de préférence en Ethernet. Configurez le réseau Windows comme réseau privé et, si possible, réservez une adresse IP stable, par exemple `192.168.1.10`.
 3. Lancez **Lancer_Multiposte_Reseau.bat** (ou l'entrée équivalente fournie). Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`.
 4. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet.
@@ -58,11 +65,24 @@ Sur chaque ordinateur client, connectez-vous au même réseau local puis ouvrez 
 
 ### 4.3 Règles indispensables de stockage et d'accès
 
-- La base `ecole.db` doit rester sur le disque local du poste qui exécute le serveur.
-- **Ne placez jamais la base active sur un partage Windows/SMB, NAS, clé USB, OneDrive ou autre dossier synchronisé.** Les clients utilisent HTTP dans le navigateur; ils n'ouvrent pas le fichier SQLite.
+- En mode SQLite, le fichier `ecole.db` doit rester sur le disque local du poste qui exécute le serveur.
+- **Ne placez jamais un fichier SQLite actif sur un partage Windows/SMB, NAS, clé USB, OneDrive ou autre dossier synchronisé.** En mode PostgreSQL, n'exposez pas les fichiers du cluster : seul le service PostgreSQL doit les gérer.
+- Les navigateurs clients se connectent au serveur web YelenNotes; ils ne se connectent jamais directement au fichier SQLite ni au port PostgreSQL.
 - Ne redirigez pas le port 5000 sur le routeur vers Internet. L'application est destinée au réseau privé local.
 - Le pare-feu ne doit autoriser que les connexions nécessaires depuis le LAN privé; sécurisez également le Wi-Fi par un mot de passe robuste.
 - Maintenez les comptes individuels, mots de passe confidentiels et sauvegardes hors du poste serveur sous contrôle.
+
+#### Schéma d'accès aux données
+
+```mermaid
+flowchart LR
+    U[Postes clients : navigateur] -->|HTTP local ou HTTPS via proxy| W[Serveur YelenNotes : Waitress + Flask]
+    W --> S[SQLAlchemy + pilote actif]
+    S -->|choix par défaut| Q[SQLite : fichier local au serveur]
+    S -->|option réseau TLS| P[Service PostgreSQL : serveur ou hôte local]
+    U -. aucun accès direct .-> Q
+    U -. aucun accès direct au port DB .-> P
+```
 
 ### 4.4 Chiffrement HTTPS du réseau local (configuration avancée)
 
@@ -77,6 +97,46 @@ trusted_proxy_hops = 1
 Ne réglez cette valeur à `1` que si **un seul proxy approuvé** se trouve devant l'application. La valeur `0` par défaut ignore les en-têtes transférés non fiables. Restreignez par pare-feu le port Waitress aux connexions provenant du proxy; sinon un client LAN pourrait joindre Waitress directement en falsifiant ces en-têtes. N'exposez ni le proxy ni Waitress sur Internet. Avec HTTPS reconnu, l'application ajoute `Secure` au cookie de session, conserve `SameSite=Lax` et envoie HSTS.
 
 Cette configuration ne fournit ni certificat ni reverse proxy : leur installation, renouvellement et sauvegarde relèvent de l'administrateur réseau. Testez-la sur un réseau pilote avant le déploiement général. Le monoposte local peut continuer à utiliser HTTP sur `127.0.0.1`.
+
+### 4.5 Option PostgreSQL — préparation, migration et exploitation
+
+PostgreSQL est facultatif; YelenNotes ne l'installe ni ne démarre le service. Il est destiné aux écoles qui ont un administrateur capable de gérer le moteur et ses sauvegardes. La cible doit être une base dédiée, vide, créée au préalable.
+
+![Schéma documentaire de la carte PostgreSQL; valeurs d'exemple, pas une capture de serveur actif](images/09-configuration-postgresql.svg)
+
+**Préparer le serveur de base :**
+1. Installer une version PostgreSQL compatible avec le système et la politique de l'école, puis démarrer le service. Il n'y a pas de détection fiable basée seulement sur la présence d'un exécutable : le bouton de test YelenNotes valide la connexion réelle.
+2. Créer une base vide et un rôle applicatif avec les droits nécessaires pour créer le schéma/tables puis lire et écrire les données. YelenNotes ne crée pas la base elle-même.
+3. Si PostgreSQL est sur un autre hôte, limiter le pare-feu au serveur YelenNotes et activer TLS. Le pilote YelenNotes impose `sslmode=require` pour les hôtes non locaux. N'ouvrez pas le port 5432 à tout le réseau ou à Internet.
+4. Vérifier que la version déployée de YelenNotes contient le pilote `psycopg`. Pour le lancement depuis les sources, installer `requirements.txt`; pour l'édition portable, reconstruire le paquet à partir de la spécification PyInstaller mise à jour. Une ancienne EXE compilée ne gagne pas le pilote en mettant simplement PostgreSQL sur le PC.
+
+**Migrer depuis SQLite :**
+1. Faire une sauvegarde SQLite vérifiée et conserver une copie hors serveur. Arrêter les saisies pendant la courte fenêtre de migration; ne pas lancer deux instances.
+2. Se connecter comme **Super Admin**, puis ouvrir **Administration & Sécurité → Sauvegardes SQLite → Moteur de base de données**.
+3. Saisir hôte, port, base vide, utilisateur et mot de passe; cliquer **Tester PostgreSQL**. La saisie des identifiants doit venir du serveur lui-même ou passer par HTTPS.
+4. Ressaisir les paramètres dans le formulaire de migration, taper `MIGRER`, puis confirmer. YelenNotes fait une sauvegarde pré-migration, transfère les tables et vérifie les nombres de lignes et les contraintes avant d'enregistrer le moteur.
+5. Le serveur programme un redémarrage. Si l'interface demande un redémarrage manuel, arrêtez et relancez le service YelenNotes; ne supprimez pas la base SQLite d'origine. Confirmez ensuite dans la page Sauvegardes que PostgreSQL est le moteur actif.
+
+```mermaid
+flowchart TD
+    A[Préparer service PostgreSQL et base vide] --> B[Test réel hôte, port, base et compte]
+    B -->|échec| B1[Corriger service, réseau, TLS ou droits]
+    B1 --> B
+    B -->|succès| C[Sauvegarde SQLite vérifiée]
+    C --> D[Copie transactionnelle et contrôles]
+    D --> E{Tout est validé ?}
+    E -->|non| F[Annuler : SQLite reste actif]
+    E -->|oui| G[Enregistrer configuration protégée]
+    G --> H[Redémarrer YelenNotes]
+    H --> I[PostgreSQL actif]
+    I -. SQLite antérieur conservé, mais figé .-> J[Ne contient pas les saisies ultérieures]
+```
+
+**Sauvegardes et restauration avec PostgreSQL :**
+- Les sauvegardes manuelles, automatiques et `PRE_RESTORE` sont désormais adaptées au moteur actif. Les archives PostgreSQL sont des sauvegardes logiques dans le format YelenNotes (ZIP contenant des données JSONL), pas des dumps natifs `pg_dump`.
+- Le ZIP contient des données non chiffrées au repos : protégez le dossier de sauvegarde par ACL et chiffrement du volume. Pour le transport, exportez en `.ovb` chiffré AES-GCM; conservez la phrase secrète séparément. Limite de sauvegarde logique : 512 Mio d'archive décompressée (les données seules PostgreSQL sont plafonnées à 495 Mio pour garder de la marge).
+- Restaurez en important un ZIP ou `.ovb` correspondant au moteur actif. Avant remplacement, YelenNotes crée une archive `PRE_RESTORE`; la restauration PostgreSQL s'exécute dans une transaction et refuse une révision Alembic différente ou un schéma contenant des tables non prises en charge.
+- SQLite et PostgreSQL ne sont pas interchangeables dans l'écran de restauration. La copie SQLite gardée après migration est un instantané antérieur, pas une réplique; il n'existe pas de bouton de retour automatique vers SQLite. Planifiez la stratégie de retour avant toute utilisation réelle de PostgreSQL.
 
 ## 5. Installation depuis le code source (Windows)
 
@@ -101,7 +161,7 @@ Après le premier démarrage, connectez-vous avec le compte administrateur initi
 3. Créez l'année active, les dates de référence, les périodes et leurs états.
 4. Créez les classes, titulaires, matières, coefficients, barèmes et règles d'appréciation conformément aux décisions pédagogiques de l'école.
 5. Importez les élèves à l'aide du modèle fourni; vérifiez les doublons et chaque inscription.
-6. Effectuez une première sauvegarde vérifiée, puis vérifiez qu'elle peut être téléchargée vers un support externe sécurisé.
+6. Effectuez une première sauvegarde vérifiée du moteur actif, puis vérifiez l'export et la procédure de restauration sur un environnement d'essai.
 
 Une base de production neuve doit être paramétrée par l'établissement. N'utilisez pas la base de démonstration comme base réelle.
 
@@ -110,7 +170,7 @@ Une base de production neuve doit être paramétrée par l'établissement. N'uti
 - Depuis le serveur, vérifiez que l'interface répond à l'adresse locale.
 - Depuis un client LAN, vérifiez l'accès à l'adresse IP du serveur.
 - Vérifiez l'année active, le nom de l'établissement et la version dans l'application.
-- Contrôlez que l'état de santé et l'intégrité SQLite sont corrects dans l'interface d'administration.
+- Contrôlez que l'état de santé et l'intégrité du moteur actif sont corrects dans l'interface. Depuis les sources, `python run.py --check-db --data-dir <dossier>` vérifie SQLite ou PostgreSQL selon la configuration.
 - En cas d'échec réseau, vérifiez d'abord le processus serveur, l'adresse IP actuelle, le profil réseau privé, le pare-feu et l'accès des deux postes au même LAN.
 - Consultez les journaux depuis l'écran **Journaux & Diagnostic**. Ne partagez pas de fichiers de données ou d'informations nominatives lors d'une demande de support.
 
@@ -118,11 +178,15 @@ Ne supprimez pas la base pour résoudre un problème de démarrage. Faites inter
 
 ## 8. Sauvegardes, mises à jour, arrêt et reprise
 
-Avant le passage en production, définissez un responsable des sauvegardes et testez une restauration sur un environnement de test. Créez des sauvegardes périodiques avec les outils intégrés, téléchargez une copie hors du serveur et protégez-la contre l'accès non autorisé. Avant chaque mise à jour, effectuez et vérifiez une sauvegarde.
+Avant le passage en production, définissez un responsable des sauvegardes et testez une restauration sur un environnement de test. Créez des sauvegardes périodiques du moteur actif avec les outils intégrés, exportez une copie hors serveur et protégez-la contre l'accès non autorisé. Avant chaque mise à jour, effectuez et vérifiez une sauvegarde.
+
+![Capture de référence de la page Sauvegardes en mode démonstration — données fictives](images/07-sauvegardes.png)
+
+*Capture d'une ancienne vue SQLite : elle illustre l'historique et la politique de sauvegarde, mais ne montre pas la nouvelle carte moteur. Pour le formulaire PostgreSQL, voir le schéma documentaire ci-dessus.*
 
 ### Protection des données au repos (poste serveur et supports)
 
-La base SQLite, les journaux et les PDF/XLSX peuvent contenir des renseignements personnels. Ils ne sont pas chiffrés individuellement par l'application. Sur Windows, activez **BitLocker** sur le disque système ou le volume qui héberge `<DOSSIER_DONNÉES>`; conservez la clé de récupération hors du poste et séparément des sauvegardes. Sur les clés USB ou disques externes transportant des archives, utilisez **BitLocker To Go** ou un support chiffré équivalent.
+La base SQLite ou le cluster PostgreSQL, les journaux et les PDF/XLSX peuvent contenir des renseignements personnels. Ils ne sont pas chiffrés individuellement par l'application. Sur Windows, activez **BitLocker** sur le disque système ou le volume qui héberge `<DOSSIER_DONNÉES>`; conservez la clé de récupération hors du poste et séparément des sauvegardes. Sur les clés USB ou disques externes transportant des archives, utilisez **BitLocker To Go** ou un support chiffré équivalent.
 
 - Faites fonctionner OviCloud Notes sous un compte Windows dédié, non administrateur au quotidien, avec mot de passe robuste et verrouillage automatique du poste.
 - Limitez par les permissions Windows l'accès au dossier de données, aux exports et aux sauvegardes aux administrateurs autorisés. N'accordez pas un accès « Tout le monde ».
@@ -131,7 +195,7 @@ La base SQLite, les journaux et les PDF/XLSX peuvent contenir des renseignements
 
 L'activation de BitLocker, la gestion des clés de récupération et les ACL Windows sont des tâches d'administration du poste, pas des fonctions de chiffrement offertes par OviCloud Notes.
 
-Pour les détails d'archivage, de restauration SQLite, de récupération du compte et de mise à jour, consultez [Procédure de sauvegarde, restauration et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md). Les imports hors ligne comme les mises à jour en ligne exigent désormais un paquet signé Ed25519 et la clé publique de confiance préprovisionnée dans `config/ovicloud_update_pub.pem`; les ZIP historiques non signés sont refusés. La procédure réservée au Super Admin, responsable de la clé de publication, décrit sa génération/protection et la création des assets signés : [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md). Ne générez pas une clé propre à une école et ne tentez pas de remplacer les clés de licence Super Admin.
+Pour les détails d'archivage, de restauration selon le moteur actif, de récupération du compte et de mise à jour, consultez [Procédure de sauvegarde, restauration et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md). Les imports hors ligne comme les mises à jour en ligne exigent désormais un paquet signé Ed25519 et la clé publique de confiance préprovisionnée dans `config/ovicloud_update_pub.pem`; les ZIP historiques non signés sont refusés. La procédure réservée au Super Admin, responsable de la clé de publication, décrit sa génération/protection et la création des assets signés : [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md). Ne générez pas une clé propre à une école et ne tentez pas de remplacer les clés de licence Super Admin.
 
 Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-le proprement comme indiqué par sa console. Un arrêt propre préserve les transactions. À la reprise après panne, vérifiez l'intégrité depuis l'interface et créez une sauvegarde avant toute opération de restauration.
 
