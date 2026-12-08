@@ -138,6 +138,12 @@ flowchart TD
 - Restaurez en important un ZIP ou `.ovb` correspondant au moteur actif. Avant remplacement, YelenNotes crée une archive `PRE_RESTORE`; la restauration PostgreSQL s'exécute dans une transaction et refuse une révision Alembic différente ou un schéma contenant des tables non prises en charge.
 - SQLite et PostgreSQL ne sont pas interchangeables dans l'écran de restauration. La copie SQLite gardée après migration est un instantané antérieur, pas une réplique; il n'existe pas de bouton de retour automatique vers SQLite. Planifiez la stratégie de retour avant toute utilisation réelle de PostgreSQL.
 
+### 4.6. Emplois du temps — licence Réseau Multiposte
+
+Le module **Organisation pédagogique → Emplois du temps** est réservé à une licence Réseau Multiposte active; il est désactivé en monoposte, même si une disponibilité est modifiée dans la matrice de fonctionnalités. Il couvre les classes du primaire et du post-primaire et secondaire. Les administrateurs de l'établissement ou directeurs disposant des droits appropriés créent, modifient et suppriment les créneaux; les enseignants réseau autorisés les consultent pour leurs classes accessibles. Les chevauchements de classe, d'enseignant et de salle sont contrôlés à l'enregistrement. Les emplois du temps hebdomadaires sont rattachés à une année scolaire; une année clôturée passe en lecture seule.
+
+Pour utiliser ce module, activez une licence Réseau Multiposte valide, configurez les classes et matières des cycles concernés, attribuez les droits `timetables.view/create/update/delete` aux rôles gestionnaires souhaités, puis ouvrez la page Emplois du temps depuis le menu Organisation pédagogique. Le module ne remplace pas le calendrier des congés, les événements datés ni la gestion des remplacements ponctuels.
+
 ## 5. Installation depuis le code source (Windows)
 
 Le dépôt propose des scripts d'installation et de compilation à la racine. Une connexion Internet est requise pendant l'installation initiale des dépendances et, selon le script, pour récupérer Python; après préparation, l'application fonctionne hors ligne.

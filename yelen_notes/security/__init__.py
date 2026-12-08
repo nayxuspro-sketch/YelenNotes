@@ -390,6 +390,7 @@ def get_accessible_classes_query(user: User, school_year_id: int | None = None):
     if not has_any_permission(
         user,
         "classes.view",
+        "timetables.view",
         "students.view",
         "grades.view",
         "bulletins.view",

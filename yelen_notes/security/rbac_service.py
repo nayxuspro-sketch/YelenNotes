@@ -96,6 +96,11 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("classes.create", "classes", "Classes", PERM_CREATE, "Créer une nouvelle classe"),
     ("classes.update", "classes", "Classes", PERM_UPDATE, "Modifier les paramètres et le titulariat d'une classe"),
     ("classes.delete", "classes", "Classes", PERM_DELETE, "Désactiver ou supprimer une classe non utilisée"),
+    # Emplois du temps (module réservé à la licence Multiposte Réseau)
+    ("timetables.view", "timetables", "Emplois du temps", PERM_VIEW, "Consulter les emplois du temps des classes de son périmètre"),
+    ("timetables.create", "timetables", "Emplois du temps", PERM_CREATE, "Ajouter un cours ou une activité à un emploi du temps"),
+    ("timetables.update", "timetables", "Emplois du temps", PERM_UPDATE, "Modifier un cours ou une activité planifiée"),
+    ("timetables.delete", "timetables", "Emplois du temps", PERM_DELETE, "Supprimer un cours ou une activité planifiée"),
     # Enseignants
     ("teachers.view", "teachers", "Enseignants", PERM_VIEW, "Consulter la liste des enseignants et leurs classes"),
     ("teachers.create", "teachers", "Enseignants", PERM_CREATE, "Créer un profil enseignant"),
@@ -201,6 +206,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
             "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update", "enrollments.validate",
             "classes.view", "classes.create", "classes.update", "classes.delete",
+            "timetables.view", "timetables.create", "timetables.update", "timetables.delete",
             "teachers.view", "teachers.manage",
             "subjects.view", "subjects.create", "subjects.update", "subjects.delete", "subjects.manage",
             "grades.view", "grades.create", "grades.update", "grades.validate", "grades.delete",
@@ -238,7 +244,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
             "students.view", "students.create", "students.update", "students.delete", "students.export",
             "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.update",
-            "classes.view", "classes.create",
+            "classes.view", "classes.create", "timetables.view",
             "subjects.view", "subjects.create", "subjects.update",
             "grades.view", "grades.create", "grades.update", "grades.delete",
             "evaluations.view", "periods.create", "periods.update", "periods.close",
@@ -256,6 +262,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "grades.view", "grades.create", "grades.update", "grades.delete",
             "absences.view", "absences.create", "absences.update",
+            "timetables.view",
         ],
     ),
     (
@@ -266,7 +273,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "grades.view", "grades.create", "grades.update", "grades.delete",
             "absences.view", "absences.create", "absences.update",
-            "synoptic.view",
+            "synoptic.view", "timetables.view",
         ],
     ),
     (

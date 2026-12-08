@@ -72,6 +72,7 @@ LICENSE_FEATURES: tuple[dict[str, object], ...] = (
         _sub("pedagogical_management.scales", "Barèmes et appréciations", "Règles de calcul, barèmes et appréciations."),
         _sub("pedagogical_management.titulars", "Titulaires", "Affectation et gestion des titulaires de classe."),
         _sub("pedagogical_management.multigrade", "Planification multigrade", "Outils de planification des classes multigrades.")),
+    _feature("timetables", "Organisation pédagogique", "Emplois du temps", "Planification hebdomadaire des cours et activités du primaire, du post-primaire et du secondaire.", False, True),
     _feature("grades", "Évaluations & Résultats", "Évaluations et notes", "Saisie, contrôle, historique et outils de suivi des notes.", True, True,
         _sub("grades.entry", "Saisie des notes", "Saisie, modification et enregistrement des notes."),
         _sub("grades.class_balance", "Bilan trimestriel", "Consultation des bilans de notes par classe."),
@@ -208,6 +209,7 @@ _ENDPOINT_FEATURES: dict[str, str] = {
     "reports.merit_ranking": "bulletins_results.rankings",
     "reports.merit_ranking_pdf": "bulletins_results.rankings",
     "reports.merit_ranking_excel": "bulletins_results.rankings",
+    "timetables.": "timetables",
     "reports.bulletins_center": "bulletins_results.bulletins",
     "reports.bulletin_audio": "bulletins_results.audio",
     "reports.bulletins_pdf": "bulletins_results.bulletins",
@@ -333,6 +335,9 @@ def is_feature_enabled(feature_code: str, license_type: str | None = None) -> bo
     if feature_code not in _FEATURES_BY_CODE:
         return False
     resolved_type = _validated_license_type(license_type)
+    # Module contractuel : aucun override de matrice ne peut l'activer en monoposte.
+    if feature_code == "timetables" and resolved_type != LICENSE_MULTIPOSTE:
+        return False
     overrides = _feature_overrides(resolved_type)
     parent_code = _SUBFEATURE_PARENT.get(feature_code)
     if parent_code:
@@ -356,6 +361,8 @@ def get_feature_matrix(license_type: str) -> list[dict[str, object]]:
     for item in LICENSE_FEATURES:
         code = str(item["code"])
         parent_checked = overrides.get(code, _base_enabled(code, license_type))
+        if code == "timetables" and license_type != LICENSE_MULTIPOSTE:
+            parent_checked = False
         subfeatures = []
         for child in item["subfeatures"]:
             child_code = str(child["code"])

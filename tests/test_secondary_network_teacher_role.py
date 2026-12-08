@@ -51,6 +51,7 @@ def test_secondary_network_role_is_predefined_and_restricted(app):
             "absences.view",
             "absences.create",
             "absences.update",
+            "timetables.view",
         }
         assert ROLE_ENSEIGNANT != role.code
 
@@ -71,6 +72,7 @@ def test_primary_network_role_is_predefined_with_synoptic_only(app):
             "absences.create",
             "absences.update",
             "synoptic.view",
+            "timetables.view",
         }
         assert "bulletins.view" not in codes
 

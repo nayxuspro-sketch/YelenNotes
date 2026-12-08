@@ -16,6 +16,7 @@ from yelen_notes.blueprints.settings import settings_bp
 from yelen_notes.blueprints.students import students_bp
 from yelen_notes.blueprints.student_cards import student_cards_bp
 from yelen_notes.blueprints.titulars import titulars_bp
+from yelen_notes.blueprints.timetables import timetables_bp
 
 
 def register_all_blueprints(app: Flask) -> None:
@@ -33,3 +34,4 @@ def register_all_blueprints(app: Flask) -> None:
     app.register_blueprint(operations_bp)
     app.register_blueprint(licensing_bp)
     app.register_blueprint(multigrade_bp)
+    app.register_blueprint(timetables_bp)

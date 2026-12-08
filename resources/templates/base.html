@@ -141,8 +141,8 @@
                 {% endif %}
 
                 <!-- 4. Gestion pédagogique -->
-                {% if (feature_enabled('pedagogical_management.classes') or feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales') or feature_enabled('pedagogical_management.titulars') or feature_enabled('pedagogical_management.multigrade')) and has_any_perm('classes.view', 'subjects.view') %}
-                {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') %}
+                {% if ((feature_enabled('pedagogical_management.classes') or feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales') or feature_enabled('pedagogical_management.titulars') or feature_enabled('pedagogical_management.multigrade')) and has_any_perm('classes.view', 'subjects.view')) or (feature_enabled('timetables') and can_perm('timetables.view') and has_network_license) %}
+                {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') or ep.startswith('timetables.') %}
                 <div class="yn-nav-category">Organisation pédagogique</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Gestion pédagogique">
@@ -154,6 +154,7 @@
                         {% if can_perm('classes.view') and feature_enabled('pedagogical_management.classes') %}<a href="{{ url_for('academics.classes_list') }}" class="yn-nav-sublink {% if ep == 'academics.classes_list' %}active{% endif %}">Gestion de Classe</a>{% endif %}
                         {% if can_perm('classes.view') and feature_enabled('pedagogical_management.titulars') %}<a href="{{ url_for('titulars.manage_titulars') }}" class="yn-nav-sublink {% if ep.startswith('titulars.') %}active{% endif %}">Gestion des Titulaires</a>{% endif %}
                         {% if can_perm('classes.view') and feature_enabled('pedagogical_management.multigrade') %}<a href="{{ url_for('multigrade.planner_home') }}" class="yn-nav-sublink {% if ep.startswith('multigrade.') %}active{% endif %}">Planificateur multigrade</a>{% endif %}
+                        {% if has_network_license and feature_enabled('timetables') and can_perm('timetables.view') %}<a href="{{ url_for('timetables.week_view') }}" class="yn-nav-sublink {% if ep.startswith('timetables.') %}active{% endif %}">Emplois du temps</a>{% endif %}
                         {% if can_perm('subjects.view') and (feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales')) %}
                         {% if feature_enabled('pedagogical_management.subjects') %}<a href="{{ url_for('academics.subjects_entry_shortcut') }}" class="yn-nav-sublink {% if ep in ('academics.class_subjects', 'academics.subjects_entry_shortcut') %}active{% endif %}">Matières & Barèmes</a>{% endif %}
                         {% if feature_enabled('pedagogical_management.scales') %}<a href="{{ url_for('academics.policies_and_scales') }}" class="yn-nav-sublink {% if ep == 'academics.policies_and_scales' %}active{% endif %}">Barèmes & Appréciations</a>{% endif %}

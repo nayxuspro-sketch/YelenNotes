@@ -845,6 +845,7 @@ class AcademicClass(db.Model):
         back_populates="academic_class",
         cascade="all, delete-orphan",
     )
+    timetable_entries = db.relationship("TimetableEntry", back_populates="academic_class")
     policy_override = db.relationship(
         "CalculationPolicy",
         back_populates="academic_class",
@@ -873,6 +874,40 @@ class TeacherClassAssignment(db.Model):
 
     user = db.relationship("User", back_populates="class_assignments")
     academic_class = db.relationship("AcademicClass", back_populates="teacher_assignments")
+
+
+class TimetableEntry(db.Model):
+    """Cours et activités hebdomadaires planifiés pour une classe."""
+
+    __tablename__ = "timetable_entries"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 5", name="ck_timetable_weekday"),
+        CheckConstraint("start_time < end_time", name="ck_timetable_time_order"),
+        Index("ix_timetable_year_class_day", "school_year_id", "class_id", "weekday", "start_time"),
+        Index("ix_timetable_year_teacher_day", "school_year_id", "teacher_id", "weekday", "start_time"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    school_year_id = db.Column(Integer, ForeignKey("school_years.id", ondelete="RESTRICT"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"), nullable=False, index=True)
+    subject_id = db.Column(Integer, ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True, index=True)
+    teacher_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    weekday = db.Column(Integer, nullable=False)
+    start_time = db.Column(Time, nullable=False)
+    end_time = db.Column(Time, nullable=False)
+    activity = db.Column(String(120), nullable=False)
+    room = db.Column(String(80), nullable=False, default="")
+    notes = db.Column(String(240), nullable=False, default="")
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    school_year = db.relationship("SchoolYear")
+    academic_class = db.relationship("AcademicClass", back_populates="timetable_entries")
+    subject = db.relationship("Subject")
+    teacher = db.relationship("User", foreign_keys=[teacher_id])
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
 
 
 class MultigradePlan(db.Model):

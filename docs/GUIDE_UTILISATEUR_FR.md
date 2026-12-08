@@ -82,6 +82,18 @@ La **Proposition de fin d'année** récapitule les résultats annuels et peut af
 
 ![Proposition annuelle — classe et élèves fictifs](images/06-proposition-fin-annee.png)
 
+### 6.1. Gérer les emplois du temps — licence Réseau Multiposte uniquement
+
+Le menu **Organisation pédagogique → Emplois du temps** est réservé aux installations disposant d'une licence **Réseau Multiposte** active. Le module couvre les classes du **primaire** et du **post-primaire et secondaire**; les autres cycles ne sont pas inclus.
+
+1. Choisissez l'année scolaire, le cycle puis la classe.
+2. Pour ajouter un cours, choisissez le jour (lundi à samedi), les heures de début et de fin, puis éventuellement la matière, l'enseignant et la salle. Une activité sans matière (récréation, étude, rassemblement…) peut aussi être ajoutée.
+3. L'enregistrement refuse les horaires qui se chevauchent pour la classe, le même enseignant ou la même salle. Deux créneaux qui se touchent sans se chevaucher sont acceptés. Vérifiez le message et ajustez l'horaire ou l'affectation.
+4. Les personnes autorisées peuvent modifier ou supprimer un créneau. Une année scolaire clôturée reste consultable, mais n'est plus modifiable.
+5. Cliquez sur **Imprimer la semaine** pour obtenir une vue hebdomadaire propre à afficher ou partager dans l'établissement.
+
+La direction et les comptes ayant les droits de gestion organisent les séances; les enseignants multipostes affectés consultent les emplois du temps de leurs classes autorisées. La semaine est récurrente pour l'année scolaire sélectionnée : ce module ne gère pas les remplacements ponctuels ni les calendriers de jours fériés.
+
 ## 7. Communication familiale par SMS — file locale et SMSGate
 
 La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner hors ligne le choix recueilli auprès de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
