@@ -249,3 +249,32 @@ def test_network_cards_photo_and_pdf_flow(client, app, configured_school, networ
     assert pdf_response.status_code == 200
     assert pdf_response.mimetype == "application/pdf"
     assert len(re.findall(rb"/Type /Page(?:\s|$)", pdf_response.data)) == 1
+
+
+def test_pdf_places_burkina_flag_without_covering_school_header_text(tmp_path):
+    paths = SimpleNamespace(documents_dir=tmp_path / "documents", logos_dir=tmp_path / "logos")
+    paths.logos_dir.mkdir()
+    Image.new("RGB", (240, 120), (10, 80, 130)).save(paths.logos_dir / "school.png", format="PNG")
+    establishment = SimpleNamespace(name="École Publique de Tanghin", phone="70 12 34 56")
+    settings = SimpleNamespace(logo_filename="school.png")
+
+    document = fitz.open(stream=make_student_cards_pdf([_fake_enrollment(1)], paths, establishment, settings), filetype="pdf")
+    page = document[0]
+    spans = [
+        span
+        for block in page.get_text("dict")["blocks"]
+        for line in block.get("lines", [])
+        for span in line["spans"]
+    ]
+    school_span = next(span for span in spans if span["text"] == "ÉCOLE PUBLIQUE DE TANGHIN")
+    phone_span = next(span for span in spans if span["text"] == "Tél. : 70 12 34 56")
+    card_width = (page.rect.width - 2 * 22 - 8) / 2
+    flag_x = 22 + card_width - 26
+    flag_rect = fitz.Rect(flag_x - 1, 30, flag_x + 20, 44)
+    assert not fitz.Rect(school_span["bbox"]).intersects(flag_rect)
+    assert not fitz.Rect(phone_span["bbox"]).intersects(flag_rect)
+
+    fills = [drawing["fill"] for drawing in page.get_drawings() if drawing.get("fill")]
+    expected_flag_colors = ((239 / 255, 43 / 255, 45 / 255), (0, 158 / 255, 73 / 255), (252 / 255, 209 / 255, 22 / 255))
+    for expected in expected_flag_colors:
+        assert any(all(abs(actual[index] - expected[index]) < 0.01 for index in range(3)) for actual in fills)

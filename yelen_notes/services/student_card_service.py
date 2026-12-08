@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+import math
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -81,6 +82,34 @@ def store_student_photo(paths, student_id: int, uploaded) -> Path:
     return target
 
 
+def _draw_burkina_flag(pdf, x: float, y: float, width: float = 19, height: float = 12) -> None:
+    """Dessine le drapeau burkinabè en vectoriel, dans un cartouche net et autonome."""
+    pdf.saveState()
+    pdf.setFillColor(white)
+    pdf.roundRect(x - 1, y - 1, width + 2, height + 2, 2, fill=1, stroke=0)
+    pdf.setFillColor(HexColor("#EF2B2D"))
+    pdf.rect(x, y + height / 2, width, height / 2, fill=1, stroke=0)
+    pdf.setFillColor(HexColor("#009E49"))
+    pdf.rect(x, y, width, height / 2, fill=1, stroke=0)
+
+    center_x, center_y = x + width / 2, y + height / 2
+    outer_radius, inner_radius = height * 0.34, height * 0.15
+    star = pdf.beginPath()
+    for point in range(10):
+        radius = outer_radius if point % 2 == 0 else inner_radius
+        angle = math.pi / 2 + point * math.pi / 5
+        px = center_x + math.cos(angle) * radius
+        py = center_y + math.sin(angle) * radius
+        if point == 0:
+            star.moveTo(px, py)
+        else:
+            star.lineTo(px, py)
+    star.close()
+    pdf.setFillColor(HexColor("#FCD116"))
+    pdf.drawPath(star, stroke=0, fill=1)
+    pdf.restoreState()
+
+
 def _draw_crop_marks(pdf, x: float, y: float, width: float, height: float, length: float = 5) -> None:
     """Trace de petites équerres à l'extérieur des quatre coins de découpe."""
     right, top = x + width, y + height
@@ -131,18 +160,28 @@ def make_student_cards_pdf(enrollments, paths, establishment, establishment_sett
             if candidate.is_file():
                 logo_file = candidate
         text_left = x + 31 if logo_file else x + 5
-        text_right = x + card_w - 5
+        flag_x, flag_y = x + card_w - 26, y + card_h - 23
+        _draw_burkina_flag(pdf, flag_x, flag_y)
+        text_right = flag_x - 5
+        header_width = text_right - text_left
         header_center = (text_left + text_right) / 2
         if logo_file:
             pdf.drawImage(ImageReader(str(logo_file)), x + 7, y + card_h - 26, 20, 20,
                           preserveAspectRatio=True, anchor="c", mask="auto")
-        pdf.setFont("Helvetica-Bold", 9)
         school = (getattr(establishment, "name", None) or "ÉTABLISSEMENT SCOLAIRE").upper()[:45]
+        school_font_size = 9
+        while school_font_size > 6 and stringWidth(school, "Helvetica-Bold", school_font_size) > header_width:
+            school_font_size -= 0.5
+        pdf.setFont("Helvetica-Bold", school_font_size)
         pdf.drawCentredString(header_center, y + card_h - 19, school)
         school_phone = getattr(establishment, "phone", None)
         if school_phone:
-            pdf.setFont("Helvetica-Bold", 7)
-            pdf.drawCentredString(header_center, y + card_h - 27, f"Tél. : {school_phone[:45]}")
+            phone_text = f"Tél. : {school_phone[:45]}"
+            phone_font_size = 7
+            while phone_font_size > 5.5 and stringWidth(phone_text, "Helvetica-Bold", phone_font_size) > header_width:
+                phone_font_size -= 0.5
+            pdf.setFont("Helvetica-Bold", phone_font_size)
+            pdf.drawCentredString(header_center, y + card_h - 27, phone_text)
 
         # Portrait en haut de la carte, sous l'identité de l'établissement.
         px, py, pw, ph = x + 10, y + card_h - 111, 52, 64
