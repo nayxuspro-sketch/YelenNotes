@@ -62,7 +62,11 @@ def test_primary_timetable_create_and_conflict_rejection(
         f"/emplois-temps?year_id={configured_school['year_id']}&cycle=primaire&class_id={configured_school['cm2_id']}"
     )
     assert page.status_code == 200
-    assert "Lundi" in page.get_data(as_text=True)
+    page_text = page.get_data(as_text=True)
+    assert "Lundi" in page_text
+    assert "tt-print-masthead" in page_text
+    assert "EMPLOI DU TEMPS" in page_text
+    assert 'counter(pages)' in page_text
     csrf = extract_csrf_token(page.data)
 
     first = client.post(
