@@ -132,6 +132,7 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     assert "yn-breadcrumbs" in adm_html
     assert "data-yn-theme-toggle" in adm_html
     assert "yn-sidebar-collapse-btn" in adm_html
+    assert "yn-nav-group is-open" not in adm_html
     assert "Effectif actif" in adm_html
     assert "Équipe enseignante" in adm_html
     assert "Taux de réussite" in adm_html

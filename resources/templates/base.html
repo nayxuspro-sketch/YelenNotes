@@ -93,7 +93,7 @@
                 <div class="yn-nav-category">Administration scolaire</div>
                 {% set grp_school_open = ep in ('settings.school_years', 'settings.periods') %}
                 {% if can_perm('evaluations.view') and (feature_enabled('school_calendar.school_years') or feature_enabled('school_calendar.periods')) %}
-                <div class="yn-nav-item yn-nav-group {% if grp_school_open %}is-open has-active{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_school_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Calendrier & Périodes">
                         {{ icon('calendar', 17) }}
                         <span class="yn-nav-label">Années & Périodes</span>
@@ -111,7 +111,7 @@
                 {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view') and (feature_enabled('student_management.registry') or feature_enabled('student_management.enrollments') or feature_enabled('student_management.class_lists') or feature_enabled('student_management.statuses') or feature_enabled('student_management.year_transition') or feature_enabled('student_cards.generation') or feature_enabled('absences.register')) %}
                 {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
                 <div class="yn-nav-category">Scolarité & Élèves</div>
-                <div class="yn-nav-item yn-nav-group {% if grp_students_open %}is-open has-active{% else %}is-open{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_students_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Élèves & Inscriptions">
                         {{ icon('users', 17) }}
                         <span class="yn-nav-label">Élèves & Inscriptions</span>
@@ -144,7 +144,7 @@
                 {% if (feature_enabled('pedagogical_management.classes') or feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales') or feature_enabled('pedagogical_management.titulars') or feature_enabled('pedagogical_management.multigrade')) and has_any_perm('classes.view', 'subjects.view') %}
                 {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') %}
                 <div class="yn-nav-category">Organisation pédagogique</div>
-                <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}is-open has-active{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Gestion pédagogique">
                         {{ icon('book-open', 17) }}
                         <span class="yn-nav-label">Gestion pédagogique</span>
@@ -166,7 +166,7 @@
                 {% if (feature_enabled('grades.entry') or feature_enabled('grades.class_balance') or feature_enabled('grades.print_sheets') or feature_enabled('grades.remediation') or feature_enabled('grades.observations') or feature_enabled('grades.history')) and can_perm('grades.view') %}
                 {% set grp_grades_open = ep.startswith('grades.') %}
                 <div class="yn-nav-category">Évaluations & Résultats</div>
-                <div class="yn-nav-item yn-nav-group {% if grp_grades_open %}is-open has-active{% else %}is-open{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_grades_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Évaluations et notes">
                         {{ icon('pen-line', 17) }}
                         <span class="yn-nav-label">Évaluations et notes</span>
@@ -188,7 +188,7 @@
                 <!-- 6. Bulletins et résultats & 8. Rapports et statistiques -->
                 {% if has_any_perm('bulletins.view', 'proposition.view') and (feature_enabled('bulletins_results.bulletins') or feature_enabled('bulletins_results.releves') or feature_enabled('bulletins_results.rankings') or feature_enabled('end_year_proposition.review') or feature_enabled('end_year_proposition.validation') or feature_enabled('end_year_proposition.exports')) %}
                 {% set grp_reports_open = ep in ('reports.bulletins_center', 'reports.period_releve', 'reports.merit_ranking', 'reports.end_of_year_proposition') %}
-                <div class="yn-nav-item yn-nav-group {% if grp_reports_open %}is-open has-active{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_reports_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Bulletins et résultats">
                         {{ icon('award', 17) }}
                         <span class="yn-nav-label">Bulletins et résultats</span>
@@ -219,7 +219,7 @@
                 <!-- 7. Comptabilité -->
                 {% if (feature_enabled('accounting.payments') or feature_enabled('accounting.reports') or feature_enabled('accounting.debtors') or feature_enabled('accounting.reminders') or feature_enabled('accounting.certificates') or feature_enabled('accounting.fee_categories') or feature_enabled('accounting.exports')) and can_perm('accounting.view') %}
                 <div class="yn-nav-category">Finances</div>
-                <div class="yn-nav-item yn-nav-group {% if ep.startswith('operations.') and (ep == 'operations.accounting_manage' or ep.startswith('operations.debtor_') or ep.startswith('operations.payment_') or ep.startswith('operations.non_debtor_') or ep.startswith('operations.school_enrollment_') or ep.startswith('operations.finance_schedules_')) %}is-open has-active{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if ep.startswith('operations.') and (ep == 'operations.accounting_manage' or ep.startswith('operations.debtor_') or ep.startswith('operations.payment_') or ep.startswith('operations.non_debtor_') or ep.startswith('operations.school_enrollment_') or ep.startswith('operations.finance_schedules_')) %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Comptabilité scolaire">
                         {{ icon('wallet', 17) }}
                         <span class="yn-nav-label">Comptabilité scolaire</span>
@@ -242,7 +242,7 @@
                 {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'users.update', 'users.manage', 'settings.update', 'settings.manage', 'audit.view') %}
                 {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') or ep == 'operations.family_sms_center' %}
                 <div class="yn-nav-category">Gouvernance & Système</div>
-                <div class="yn-nav-item yn-nav-group {% if grp_sec_open %}is-open has-active{% endif %}">
+                <div class="yn-nav-item yn-nav-group {% if grp_sec_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Administration et sécurité">
                         {{ icon('shield-check', 17) }}
                         <span class="yn-nav-label">Administration & Sécurité</span>
