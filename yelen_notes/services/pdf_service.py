@@ -823,7 +823,7 @@ def generate_school_life_register_pdf(
         leftMargin=margin,
         rightMargin=margin,
         topMargin=12 * mm,
-        bottomMargin=28 * mm,
+        bottomMargin=53 * mm,
         title=f"Registre vie scolaire - {class_name}",
         author=settings.school_name or APP_NAME,
     )
@@ -941,6 +941,13 @@ def generate_school_life_register_pdf(
     story.append(table)
 
     signatory_full_name = f"{signatory_last_name} {signatory_first_names}".strip()
+    footer_place_style = ParagraphStyle(
+        "SchoolLifeSignatoryPlace",
+        fontName=font_reg,
+        fontSize=7.5,
+        leading=9,
+        alignment=1,
+    )
     footer_title_style = ParagraphStyle(
         "SchoolLifeSignatoryTitle",
         fontName=font_reg,
@@ -955,20 +962,30 @@ def generate_school_life_register_pdf(
         leading=10,
         alignment=1,
     )
+    print_date = date.today().strftime("%d/%m/%Y")
+    locality = (settings.locality or "").strip()
+    place_text = (
+        f"Fait à {_safe(locality)}, le {print_date}"
+        if locality
+        else f"Édité le {print_date}"
+    )
+    footer_place = Paragraph(place_text, footer_place_style)
     footer_title = Paragraph(_safe(signatory_title), footer_title_style)
     footer_name = Paragraph(_safe(signatory_full_name), footer_name_style)
 
     def draw_signatory_footer(canvas, _document):
-        footer_width = 86 * mm
+        footer_width = 90 * mm
         footer_x = landscape(A4)[0] - margin - footer_width
         canvas.saveState()
+        footer_place.wrap(footer_width, 10 * mm)
+        footer_place.drawOn(canvas, footer_x, 42 * mm)
+        footer_title.wrap(footer_width, 10 * mm)
+        footer_title.drawOn(canvas, footer_x, 34 * mm)
         canvas.setStrokeColor(colors.HexColor("#536676"))
         canvas.setLineWidth(0.5)
-        canvas.line(footer_x + 8 * mm, 24 * mm, footer_x + footer_width - 8 * mm, 24 * mm)
-        _, title_height = footer_title.wrap(footer_width, 10 * mm)
-        footer_title.drawOn(canvas, footer_x, 18 * mm)
+        canvas.line(footer_x + 12 * mm, 17 * mm, footer_x + footer_width - 12 * mm, 17 * mm)
         footer_name.wrap(footer_width, 12 * mm)
-        footer_name.drawOn(canvas, footer_x, 18 * mm - title_height - 1 * mm)
+        footer_name.drawOn(canvas, footer_x, 7 * mm)
         canvas.restoreState()
 
     doc.build(

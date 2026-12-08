@@ -1,4 +1,5 @@
 from datetime import date, time
+import re
 
 import fitz
 
@@ -332,6 +333,7 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
     assert "REGISTRE DE VIE SCOLAIRE" in register_text
     assert "Directeur" in register_text
     assert "OUEDRAOGO Issiaka" in register_text
+    assert re.search(r"Fait à Ouagadougou, le \d{2}/\d{2}/\d{4}", register_text)
     assert "Mme SAWADOGO Rasmata" in register_text
     assert "08:00" in register_text and "10:00" in register_text
     assert "Événement dans la période" in register_text
