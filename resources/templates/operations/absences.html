@@ -23,6 +23,31 @@
     {% endif %}
 </div>
 
+{% if selected_class %}
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" action="{{ url_for('operations.absences_register_pdf') }}" target="_blank" class="row g-2 align-items-end">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <div class="col-12 col-md-auto">
+                <div class="fw-semibold small mb-1">Imprimer le registre vie scolaire</div>
+                <div class="text-muted small">Classe {{ selected_class.name }} — sélectionnez la période à imprimer.</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-date-start">Date début</label>
+                <input id="register-date-start" type="date" name="date_start" class="form-control form-control-sm" value="{{ default_date_start }}" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-date-end">Date fin</label>
+                <input id="register-date-end" type="date" name="date_end" class="form-control form-control-sm" value="{{ default_date_end }}" required>
+            </div>
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-sm btn-primary">{{ icon('printer', 15) }} Imprimer le registre (PDF)</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
 <div class="row g-4">
     {% if can_create and selected_class %}
     <div class="col-xl-4">

@@ -797,6 +797,119 @@ def generate_payment_reminders_pdf(
     return buffer.getvalue()
 
 
+def generate_school_life_register_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    class_name: str,
+    titulaire_name: str,
+    date_start: date,
+    date_end: date,
+    records: Sequence[Any],
+) -> bytes:
+    """Génère le registre vie scolaire d'une classe sur une période donnée."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    margin = 12 * mm
+    usable_width = landscape(A4)[0] - 2 * margin
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=12 * mm,
+        bottomMargin=14 * mm,
+        title=f"Registre vie scolaire - {class_name}",
+        author=settings.school_name or APP_NAME,
+    )
+    story = _build_official_header(
+        settings, paths, school_year_label, styles, usable_width
+    )
+    title_style = ParagraphStyle(
+        "SchoolLifeRegisterTitle",
+        parent=styles["doc_title"],
+        fontSize=16,
+        leading=20,
+        spaceBefore=5 * mm,
+        spaceAfter=2 * mm,
+    )
+    detail_style = ParagraphStyle(
+        "SchoolLifeRegisterDetail",
+        parent=styles["subtitle"],
+        fontSize=9,
+        leading=13,
+        spaceAfter=4 * mm,
+    )
+    cell_style = ParagraphStyle(
+        "SchoolLifeRegisterCell",
+        parent=styles["cell"],
+        fontSize=8,
+        leading=10,
+    )
+    cell_center_style = ParagraphStyle(
+        "SchoolLifeRegisterCellCenter",
+        parent=cell_style,
+        alignment=1,
+    )
+    header_style = ParagraphStyle(
+        "SchoolLifeRegisterHeader",
+        parent=styles["cell_bold_center"],
+        fontSize=8,
+        leading=10,
+        textColor=colors.white,
+    )
+
+    story.append(Paragraph("REGISTRE DE VIE SCOLAIRE", title_style))
+    story.append(Paragraph(
+        f"Classe : <b>{_safe(class_name)}</b> &nbsp;·&nbsp; "
+        f"Titulaire : <b>{_safe(titulaire_name or '—')}</b><br/>"
+        f"Période : du <b>{date_start.strftime('%d/%m/%Y')}</b> "
+        f"au <b>{date_end.strftime('%d/%m/%Y')}</b> &nbsp;·&nbsp; "
+        f"Événements enregistrés : <b>{len(records)}</b>",
+        detail_style,
+    ))
+
+    rows = [[
+        Paragraph("DATE", header_style),
+        Paragraph("N°", header_style),
+        Paragraph("ÉLÈVE", header_style),
+        Paragraph("ÉVÉNEMENT", header_style),
+        Paragraph("JUSTIFICATION", header_style),
+        Paragraph("MOTIF / OBSERVATION", header_style),
+    ]]
+    for record in records:
+        enrollment = record.enrollment
+        rows.append([
+            Paragraph(record.event_date.strftime("%d/%m/%Y"), cell_center_style),
+            Paragraph(_safe(enrollment.roll_number or "—"), cell_center_style),
+            Paragraph(_safe(enrollment.student.full_name), cell_style),
+            Paragraph(_safe(record.event_type), cell_center_style),
+            Paragraph("Justifié" if record.justified else "Non justifié", cell_center_style),
+            Paragraph(_safe(record.notes or "—"), cell_style),
+        ])
+    if len(rows) == 1:
+        rows.append([Paragraph("Aucun événement enregistré sur cette période.", cell_style), "", "", "", "", ""])
+
+    widths = [22 * mm, 14 * mm, 53 * mm, 34 * mm, 34 * mm, usable_width - 157 * mm]
+    table = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#20354A")),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.white),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#AAB4BF")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("SPAN", (0, 1), (-1, 1)) if len(rows) == 2 and not records else ("ALIGN", (0, 1), (-1, -1), "LEFT"),
+    ]))
+    story.append(table)
+    doc.build(story, canvasmaker=NumberedCanvas)
+    return buffer.getvalue()
+
+
 def generate_debtor_register_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,

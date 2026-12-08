@@ -1,10 +1,17 @@
+from datetime import date
+
+import fitz
+
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
+    ClassEnrollment,
     EvaluationPeriod,
     Role,
     Subject,
+    Student,
+    StudentAbsenceRecord,
     TeacherClassAssignment,
     User,
     UserRole,
@@ -172,6 +179,40 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
                 can_edit_grades=True,
             )
         )
+        student = Student(
+            unique_code="PRIMARY-NETWORK-ABSENCE",
+            last_name="TEST",
+            first_names="Awa",
+            sex="F",
+            birth_date=date(2016, 3, 4),
+        )
+        db.session.add(student)
+        db.session.flush()
+        enrollment = ClassEnrollment(
+            student_id=student.id,
+            class_id=academic_class.id,
+            roll_number=1,
+        )
+        db.session.add(enrollment)
+        db.session.flush()
+        db.session.add_all([
+            StudentAbsenceRecord(
+                establishment_id=academic_class.establishment_id,
+                enrollment_id=enrollment.id,
+                event_date=date(2026, 4, 15),
+                event_type="ABSENCE",
+                justified=False,
+                notes="Événement dans la période",
+            ),
+            StudentAbsenceRecord(
+                establishment_id=academic_class.establishment_id,
+                enrollment_id=enrollment.id,
+                event_date=date(2026, 5, 1),
+                event_type="RETARD",
+                justified=True,
+                notes="Événement hors période",
+            ),
+        ])
         class_id = academic_class.id
         period_id = period.id
         db.session.commit()
@@ -207,6 +248,35 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
     assert "Saisie des notes" in grade_html
     assert "Bilan du trimestre" not in grade_html
     assert "Historique des saisies" not in grade_html
+    assert "Imprimer le registre vie scolaire" in absence_html
+    assert 'name="date_start"' in absence_html
+    assert 'name="date_end"' in absence_html
+
+    register_response = client.get(
+        "/suivi-absences/registre/pdf"
+        f"?class_id={class_id}&date_start=2026-04-01&date_end=2026-04-30"
+    )
+    assert register_response.status_code == 200
+    assert register_response.mimetype == "application/pdf"
+    register_text = " ".join(
+        page.get_text() for page in fitz.open(stream=register_response.data, filetype="pdf")
+    )
+    assert "REGISTRE DE VIE SCOLAIRE" in register_text
+    assert "Événement dans la période" in register_text
+    assert "Événement hors période" not in register_text
+
+    empty_register_response = client.get(
+        "/suivi-absences/registre/pdf"
+        f"?class_id={class_id}&date_start=2026-06-01&date_end=2026-06-30"
+    )
+    assert empty_register_response.status_code == 200
+    assert empty_register_response.mimetype == "application/pdf"
+
+    invalid_period_response = client.get(
+        "/suivi-absences/registre/pdf"
+        f"?class_id={class_id}&date_start=2026-05-01&date_end=2026-04-01"
+    )
+    assert invalid_period_response.status_code == 400
 
     synoptic_page = client.get(
         f"/resultats/tableau-synoptique?class_id={class_id}&period_id={period_id}"

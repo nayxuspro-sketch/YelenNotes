@@ -86,6 +86,7 @@ from yelen_notes.services.pdf_service import (
     generate_non_debtor_certificate_pdf,
     generate_school_enrollment_certificate_pdf,
     generate_periodic_bulletins_pdf,
+    generate_school_life_register_pdf,
 )
 from yelen_notes.services.family_sms_service import (
     FamilySmsError,
@@ -578,6 +579,64 @@ def family_sms_center():
     )
 
 
+@operations_bp.route("/suivi-absences/registre/pdf")
+@permission_required("absences.view", module="absences")
+def absences_register_pdf():
+    """Imprime le registre de vie scolaire d'une classe sur la période demandée."""
+    class_id = request.args.get("class_id", type=int)
+    raw_start = request.args.get("date_start", "")
+    raw_end = request.args.get("date_end", "")
+    try:
+        date_start = datetime.strptime(raw_start, "%Y-%m-%d").date()
+        date_end = datetime.strptime(raw_end, "%Y-%m-%d").date()
+    except ValueError:
+        abort(400, description="Les dates de début et de fin doivent être valides.")
+    if date_start > date_end:
+        abort(400, description="La date de début doit être antérieure ou égale à la date de fin.")
+    if not class_id:
+        abort(400, description="Une classe doit être sélectionnée.")
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    accessible_class_ids = {
+        cls.id for cls in get_accessible_classes_query(current_user).all()
+    }
+    if class_id not in accessible_class_ids or not user_can_view_class(current_user, class_id):
+        abort(403)
+
+    records = (
+        StudentAbsenceRecord.query.join(
+            ClassEnrollment, StudentAbsenceRecord.enrollment_id == ClassEnrollment.id
+        )
+        .filter(
+            ClassEnrollment.class_id == class_id,
+            StudentAbsenceRecord.event_date >= date_start,
+            StudentAbsenceRecord.event_date <= date_end,
+        )
+        .order_by(
+            StudentAbsenceRecord.event_date,
+            ClassEnrollment.roll_number,
+            StudentAbsenceRecord.id,
+        )
+        .all()
+    )
+    pdf_bytes = generate_school_life_register_pdf(
+        EstablishmentSettings.get_singleton(),
+        current_app.config["RUNTIME_PATHS"],
+        academic_class.school_year.label,
+        academic_class.name,
+        academic_class.titulaire_name,
+        date_start,
+        date_end,
+        records,
+    )
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=f"registre-vie-scolaire-{academic_class.name}-{date_start.isoformat()}-{date_end.isoformat()}.pdf",
+    )
+
+
 @operations_bp.route("/suivi-absences", methods=["GET", "POST"])
 @permission_required("absences.view", module="absences")
 def absences_manage():
@@ -708,6 +767,8 @@ def absences_manage():
         enrollments=enrollments,
         records=records,
         today_iso=date.today().isoformat(),
+        default_date_start=date.today().replace(day=1).isoformat(),
+        default_date_end=date.today().isoformat(),
         can_create=can_create,
         can_update=can_update,
         can_delete=can_delete,
