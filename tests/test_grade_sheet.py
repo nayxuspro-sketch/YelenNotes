@@ -24,6 +24,19 @@ def _login(client, username, password):
     )
 
 
+def test_grade_navigation_shortcuts_without_context_return_to_grade_selection(app, client, configured_school):
+    _login(client, "admin", "AdminPass2026!")
+
+    for path in (
+        "/notes/bilan-trimestriel",
+        "/notes/releve/imprimer",
+        "/notes/releve-vierge/imprimer",
+    ):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["Location"].startswith("/notes")
+
+
 def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, configured_school):
     with app.app_context():
         academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])

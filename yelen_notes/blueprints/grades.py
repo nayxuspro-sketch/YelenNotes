@@ -209,7 +209,7 @@ def class_period_balance():
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)
     if not class_id or not period_id:
-        abort(400)
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
 
     academic_class = db.get_or_404(AcademicClass, class_id)
     period = db.get_or_404(EvaluationPeriod, period_id)
@@ -311,7 +311,7 @@ def print_subject_grade_sheet():
     subject_id = request.args.get("subject_id", type=int)
     print_all = request.args.get("all") == "1"
     if not class_id or not period_id or (not subject_id and not print_all):
-        abort(400)
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
 
     academic_class = db.get_or_404(AcademicClass, class_id)
     period = db.get_or_404(EvaluationPeriod, period_id)
@@ -371,7 +371,7 @@ def print_blank_subject_grade_sheet():
     subject_id = request.args.get("subject_id", type=int)
     print_all = request.args.get("all") == "1"
     if not class_id or not period_id or (not subject_id and not print_all):
-        abort(400)
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
 
     academic_class = db.get_or_404(AcademicClass, class_id)
     period = db.get_or_404(EvaluationPeriod, period_id)
