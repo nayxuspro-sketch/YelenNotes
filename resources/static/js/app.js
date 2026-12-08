@@ -337,6 +337,10 @@
                             res.data.subject_summary.subject_count;
                     } else if (sumCell && res.data.student_summary) {
                         var s = res.data.student_summary;
+                        var totalPointsCell = document.getElementById("row-total-points-" + payload.enrollment_id);
+                        if (totalPointsCell && s.display_total_points !== undefined) {
+                            totalPointsCell.textContent = s.display_total_points;
+                        }
                         if (s.is_complete) {
                             sumCell.innerHTML =
                                 '<span class="badge text-bg-success me-1">Complet</span> ' +

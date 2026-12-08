@@ -42,6 +42,7 @@ from yelen_notes.security import (
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
     compute_period_class_results,
+    format_compact_decimal_fr,
 )
 from yelen_notes.services.finance_service import financially_blocked_enrollment_ids, is_financially_blocked
 from yelen_notes.services.grade_service import (
@@ -570,6 +571,10 @@ def api_save_cell():
             "is_complete": st_row.is_complete if st_row else False,
             "missing_count": st_row.missing_count if st_row else 0,
             "display_average": st_row.display_average if st_row else "—",
+            "display_total_points": (
+                format_compact_decimal_fr(st_row.total_weighted_points)
+                if st_row else "—"
+            ),
             "rank_label": st_row.rank_label if st_row else "—",
             "unranked_reason": st_row.unranked_reason if st_row else "",
         }

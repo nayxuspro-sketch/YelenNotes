@@ -183,6 +183,7 @@
                             </div>
                         </th>
                         {% endfor %}
+                        {% if primary_class and not subject_limited %}<th class="text-center" style="min-width: 92px;">Total</th>{% endif %}
                         <th class="text-center" style="min-width: 145px;">{{ 'Notes saisies' if subject_limited else 'État / Moy. prov.' }}</th>
                     </tr>
                 </thead>
@@ -233,6 +234,11 @@
                         </td>
                         {% endfor %}
 
+                        {% if primary_class and not subject_limited %}
+                        <td class="text-center fw-semibold yn-tabular" id="row-total-points-{{ enr.id }}">
+                            {% if row.entered_count %}{{ row.total_weighted_points | compact_fr }}{% else %}—{% endif %}
+                        </td>
+                        {% endif %}
                         <td class="text-center small" id="row-summary-{{ enr.id }}">
                             {% if subject_limited %}
                                 {% set subject_entry_count = namespace(value=0) %}
@@ -250,7 +256,7 @@
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="{{ 4 + (displayed_subjects | length) }}">
+                        <td colspan="{{ 4 + (displayed_subjects | length) + (1 if primary_class and not subject_limited else 0) }}">
                             {{ empty_state('users', 'Aucun élève actif à afficher', 'Vérifiez vos critères de filtre ou inscrivez des élèves dans cette classe.') }}
                         </td>
                     </tr>
