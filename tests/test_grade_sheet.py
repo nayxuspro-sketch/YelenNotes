@@ -133,6 +133,7 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     assert "Lecture" in html and "Calcul" in html and "Sport" in html
     assert "8,5" in html and "17" in html
     assert '<th class="score total-points">TOTAL</th>' in html
+    assert ".grade-sheet-all .grade-sheet-table th.total-points{background:#173b52;color:#fff}" in html
     assert expected_total in html
     assert "Mme SAWADOGO Rasmata" in html
     assert html.index("Visa de l’enseignant(e)") < html.index("signature-line") < html.index("Mme SAWADOGO Rasmata")
