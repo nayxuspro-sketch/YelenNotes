@@ -173,6 +173,21 @@ def test_secondary_network_teacher_only_sees_allowed_menus_and_grade_page(app, c
         assert saved_absence.start_time == time(8, 15)
         assert saved_absence.end_time == time(9, 45)
 
+    secondary_register = client.get(
+        "/suivi-absences/registre/pdf"
+        f"?class_id={class_id}&date_start=2026-11-25&date_end=2026-11-25"
+        "&signatory_title=Directeur&signatory_last_name=KABORE&signatory_first_names=Paul"
+    )
+    assert secondary_register.status_code == 200
+    secondary_register_text = " ".join(
+        page.get_text()
+        for page in fitz.open(stream=secondary_register.data, filetype="pdf")
+    )
+    assert "Lecture" in secondary_register_text
+    assert "M. Enseignant Réseau" in secondary_register_text
+    assert "Mme SAWADOGO Rasmata" not in secondary_register_text
+    assert "KABORE Paul" in secondary_register_text
+
     grade_page = client.get(f"/notes?class_id={class_id}&period_id={period_id}")
     assert grade_page.status_code == 200
     grade_html = grade_page.get_data(as_text=True)
@@ -301,10 +316,13 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
     assert "Imprimer le registre vie scolaire" in absence_html
     assert 'name="date_start"' in absence_html
     assert 'name="date_end"' in absence_html
+    assert 'name="signatory_title"' in absence_html
+    assert 'name="signatory_last_name"' in absence_html
+    assert 'name="signatory_first_names"' in absence_html
 
     register_response = client.get(
         "/suivi-absences/registre/pdf"
-        f"?class_id={class_id}&date_start=2026-04-01&date_end=2026-04-30"
+        f"?class_id={class_id}&date_start=2026-04-01&date_end=2026-04-30&signatory_title=Directeur&signatory_last_name=OUEDRAOGO&signatory_first_names=Issiaka"
     )
     assert register_response.status_code == 200
     assert register_response.mimetype == "application/pdf"
@@ -312,6 +330,8 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
         page.get_text() for page in fitz.open(stream=register_response.data, filetype="pdf")
     )
     assert "REGISTRE DE VIE SCOLAIRE" in register_text
+    assert "Directeur" in register_text
+    assert "OUEDRAOGO Issiaka" in register_text
     assert "Mme SAWADOGO Rasmata" in register_text
     assert "08:00" in register_text and "10:00" in register_text
     assert "Événement dans la période" in register_text
@@ -319,14 +339,14 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
 
     empty_register_response = client.get(
         "/suivi-absences/registre/pdf"
-        f"?class_id={class_id}&date_start=2026-06-01&date_end=2026-06-30"
+        f"?class_id={class_id}&date_start=2026-06-01&date_end=2026-06-30&signatory_title=Directeur&signatory_last_name=OUEDRAOGO&signatory_first_names=Issiaka"
     )
     assert empty_register_response.status_code == 200
     assert empty_register_response.mimetype == "application/pdf"
 
     invalid_period_response = client.get(
         "/suivi-absences/registre/pdf"
-        f"?class_id={class_id}&date_start=2026-05-01&date_end=2026-04-01"
+        f"?class_id={class_id}&date_start=2026-05-01&date_end=2026-04-01&signatory_title=Directeur&signatory_last_name=OUEDRAOGO&signatory_first_names=Issiaka"
     )
     assert invalid_period_response.status_code == 400
 

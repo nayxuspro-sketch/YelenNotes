@@ -40,6 +40,18 @@
                 <label class="form-label small mb-1" for="register-date-end">Date fin</label>
                 <input id="register-date-end" type="date" name="date_end" class="form-control form-control-sm" value="{{ default_date_end }}" required>
             </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-title">Titre du signataire</label>
+                <input id="register-signatory-title" type="text" name="signatory_title" class="form-control form-control-sm" maxlength="100" placeholder="Ex. Directeur" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-last-name">Nom du signataire</label>
+                <input id="register-signatory-last-name" type="text" name="signatory_last_name" class="form-control form-control-sm" maxlength="100" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-first-names">Prénoms du signataire</label>
+                <input id="register-signatory-first-names" type="text" name="signatory_first_names" class="form-control form-control-sm" maxlength="120" required>
+            </div>
             <div class="col-12 col-md-auto">
                 <button type="submit" class="btn btn-sm btn-primary">{{ icon('printer', 15) }} Imprimer le registre (PDF)</button>
             </div>

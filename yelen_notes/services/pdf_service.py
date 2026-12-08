@@ -802,10 +802,14 @@ def generate_school_life_register_pdf(
     paths: RuntimePaths,
     school_year_label: str,
     class_name: str,
-    titulaire_name: str,
+    is_primary_class: bool,
+    titulaire_name: str | None,
     date_start: date,
     date_end: date,
     records: Sequence[Any],
+    signatory_title: str,
+    signatory_last_name: str,
+    signatory_first_names: str,
 ) -> bytes:
     """Génère le registre vie scolaire d'une classe sur une période donnée."""
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
@@ -819,7 +823,7 @@ def generate_school_life_register_pdf(
         leftMargin=margin,
         rightMargin=margin,
         topMargin=12 * mm,
-        bottomMargin=14 * mm,
+        bottomMargin=28 * mm,
         title=f"Registre vie scolaire - {class_name}",
         author=settings.school_name or APP_NAME,
     )
@@ -861,9 +865,13 @@ def generate_school_life_register_pdf(
     )
 
     story.append(Paragraph("REGISTRE DE VIE SCOLAIRE", title_style))
+    titulaire_detail = (
+        f" &nbsp;·&nbsp; Titulaire : <b>{_safe(titulaire_name or '—')}</b>"
+        if is_primary_class
+        else ""
+    )
     story.append(Paragraph(
-        f"Classe : <b>{_safe(class_name)}</b> &nbsp;·&nbsp; "
-        f"Titulaire : <b>{_safe(titulaire_name or '—')}</b><br/>"
+        f"Classe : <b>{_safe(class_name)}</b>{titulaire_detail}<br/>"
         f"Période : du <b>{date_start.strftime('%d/%m/%Y')}</b> "
         f"au <b>{date_end.strftime('%d/%m/%Y')}</b> &nbsp;·&nbsp; "
         f"Événements enregistrés : <b>{len(records)}</b>",
@@ -875,7 +883,7 @@ def generate_school_life_register_pdf(
         Paragraph("N°", header_style),
         Paragraph("ÉLÈVE", header_style),
         Paragraph("MATIÈRE", header_style),
-        Paragraph("ENSEIGNANT / TITULAIRE", header_style),
+        Paragraph("ENSEIGNANT / TITULAIRE" if is_primary_class else "ENSEIGNANT", header_style),
         Paragraph("HORAIRE", header_style),
         Paragraph("ÉVÉNEMENT", header_style),
         Paragraph("JUSTIFICATION", header_style),
@@ -884,11 +892,16 @@ def generate_school_life_register_pdf(
     for record in records:
         enrollment = record.enrollment
         subject_name = record.subject.name if record.subject else "—"
-        teacher_name = (
-            record.subject.teacher.full_name
-            if record.subject and record.subject.teacher
-            else titulaire_name if not record.subject else "Enseignant non affecté"
-        )
+        if record.subject:
+            teacher_name = (
+                record.subject.teacher.full_name
+                if record.subject.teacher
+                else "Enseignant non affecté"
+            )
+        elif is_primary_class:
+            teacher_name = titulaire_name or "—"
+        else:
+            teacher_name = "—"
         hours = (
             f"{record.start_time.strftime('%H:%M')} – {record.end_time.strftime('%H:%M')}"
             if record.start_time and record.end_time
@@ -926,7 +939,44 @@ def generate_school_life_register_pdf(
         ("SPAN", (0, 1), (-1, 1)) if len(rows) == 2 and not records else ("ALIGN", (0, 1), (-1, -1), "LEFT"),
     ]))
     story.append(table)
-    doc.build(story, canvasmaker=NumberedCanvas)
+
+    signatory_full_name = f"{signatory_last_name} {signatory_first_names}".strip()
+    footer_title_style = ParagraphStyle(
+        "SchoolLifeSignatoryTitle",
+        fontName=font_reg,
+        fontSize=7.5,
+        leading=9,
+        alignment=1,
+    )
+    footer_name_style = ParagraphStyle(
+        "SchoolLifeSignatoryName",
+        fontName=font_bold,
+        fontSize=8.5,
+        leading=10,
+        alignment=1,
+    )
+    footer_title = Paragraph(_safe(signatory_title), footer_title_style)
+    footer_name = Paragraph(_safe(signatory_full_name), footer_name_style)
+
+    def draw_signatory_footer(canvas, _document):
+        footer_width = 86 * mm
+        footer_x = landscape(A4)[0] - margin - footer_width
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor("#536676"))
+        canvas.setLineWidth(0.5)
+        canvas.line(footer_x + 8 * mm, 24 * mm, footer_x + footer_width - 8 * mm, 24 * mm)
+        _, title_height = footer_title.wrap(footer_width, 10 * mm)
+        footer_title.drawOn(canvas, footer_x, 18 * mm)
+        footer_name.wrap(footer_width, 12 * mm)
+        footer_name.drawOn(canvas, footer_x, 18 * mm - title_height - 1 * mm)
+        canvas.restoreState()
+
+    doc.build(
+        story,
+        onFirstPage=draw_signatory_footer,
+        onLaterPages=draw_signatory_footer,
+        canvasmaker=NumberedCanvas,
+    )
     return buffer.getvalue()
 
 

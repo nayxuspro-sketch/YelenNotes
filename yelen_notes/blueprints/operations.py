@@ -122,19 +122,31 @@ from yelen_notes.services.smsgate_local_service import (
 operations_bp = Blueprint("operations", __name__)
 
 
-def _is_secondary_class(academic_class: AcademicClass | None) -> bool:
+def _normalized_class_cycle(academic_class: AcademicClass | None) -> str:
     if academic_class is None:
-        return False
+        return ""
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
     )
-    normalized = (
+    return " ".join(
         unicodedata.normalize("NFKD", cycle_name)
         .encode("ascii", "ignore")
         .decode("ascii")
         .casefold()
+        .replace("-", " ")
+        .replace("_", " ")
+        .split()
     )
-    return "secondaire" in normalized or "secondary" in normalized
+
+
+def _is_secondary_class(academic_class: AcademicClass | None) -> bool:
+    cycle = _normalized_class_cycle(academic_class)
+    return "secondaire" in cycle or "secondary" in cycle
+
+
+def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+    cycle_words = set(_normalized_class_cycle(academic_class).split())
+    return bool(cycle_words & {"primaire", "primary"}) and "post" not in cycle_words
 
 
 def _require_network_finance_license() -> None:
@@ -602,6 +614,11 @@ def family_sms_center():
 def absences_register_pdf():
     """Imprime le registre de vie scolaire d'une classe sur la période demandée."""
     class_id = request.args.get("class_id", type=int)
+    signatory_title = (request.args.get("signatory_title") or "").strip()[:100]
+    signatory_last_name = (request.args.get("signatory_last_name") or "").strip()[:100]
+    signatory_first_names = (request.args.get("signatory_first_names") or "").strip()[:120]
+    if not signatory_title or not signatory_last_name or not signatory_first_names:
+        abort(400, description="Le titre, le nom et les prénoms du signataire sont obligatoires.")
     raw_start = request.args.get("date_start", "")
     raw_end = request.args.get("date_end", "")
     try:
@@ -637,15 +654,20 @@ def absences_register_pdf():
         )
         .all()
     )
+    primary_class = _is_primary_class(academic_class)
     pdf_bytes = generate_school_life_register_pdf(
         EstablishmentSettings.get_singleton(),
         current_app.config["RUNTIME_PATHS"],
         academic_class.school_year.label,
         academic_class.name,
-        academic_class.titulaire_name,
+        primary_class,
+        academic_class.titulaire_name if primary_class else None,
         date_start,
         date_end,
         records,
+        signatory_title,
+        signatory_last_name,
+        signatory_first_names,
     )
     return send_file(
         io.BytesIO(pdf_bytes),
