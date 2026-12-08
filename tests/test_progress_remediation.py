@@ -90,3 +90,6 @@ def test_progress_remediation_page_requires_auth_and_renders_report(app, client,
     assert "Imprimer les pistes" in text
     assert "ZONGO Mariam" in text
     assert "Faire lire ou relire" in text
+    assert "Page 1 / 2" in text
+    assert "Page 2 / 2" in text
+    assert ".remediation-print-page{font-size:10pt}" in text
