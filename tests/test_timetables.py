@@ -69,6 +69,8 @@ def test_primary_timetable_create_and_conflict_rejection(
     assert 'counter(pages)' in page_text
     assert "size:A4 landscape;margin:6mm 6mm 10mm" in page_text
     assert ".tt-week{grid-template-columns:repeat(6,minmax(0,1fr))" in page_text
+    assert ".tt-entry-title{font-size:9pt;line-height:1.2}" in page_text
+    assert ".tt-entry-teacher,.tt-entry-room,.tt-entry>p{margin-top:.5mm;font-size:7.5pt" in page_text
     assert "break-inside:avoid;page-break-inside:avoid" in page_text
     csrf = extract_csrf_token(page.data)
 
