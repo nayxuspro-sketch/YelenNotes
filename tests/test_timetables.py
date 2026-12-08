@@ -67,6 +67,9 @@ def test_primary_timetable_create_and_conflict_rejection(
     assert "tt-print-masthead" in page_text
     assert "EMPLOI DU TEMPS" in page_text
     assert 'counter(pages)' in page_text
+    assert "size:A4 landscape;margin:6mm 6mm 10mm" in page_text
+    assert ".tt-week{grid-template-columns:repeat(6,minmax(0,1fr))" in page_text
+    assert "break-inside:avoid;page-break-inside:avoid" in page_text
     csrf = extract_csrf_token(page.data)
 
     first = client.post(

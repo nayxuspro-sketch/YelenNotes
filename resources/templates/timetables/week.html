@@ -117,7 +117,7 @@
 .tt-editor{position:sticky;top:18px;overflow:hidden;border:1px solid #dfe7ea;border-radius:12px;background:#fff;box-shadow:0 8px 28px #17384b10}.tt-editor-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:16px 17px 13px;border-bottom:1px solid #e6ecef;background:#f8fafb}.tt-editor-head h2{margin:3px 0 0;color:#1b4357;font-size:1.03rem;font-weight:850}.tt-editor-head .btn{display:grid;place-items:center;width:29px;height:29px;padding:0}.tt-entry-form{display:flex;flex-direction:column;gap:12px;padding:15px 16px 17px}.tt-entry-form label>span b{color:#b46c42}.tt-entry-form label>span small{font-weight:500;color:#86949b}.tt-entry-form label>small{font-size:.68rem;color:#84929a}.tt-time-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tt-conflict-hint{padding:9px 10px;border-radius:7px;background:#f4f7f8;color:#6a7e89;font-size:.7rem;line-height:1.4}.tt-form-actions{display:flex;align-items:center;gap:8px}.tt-form-actions .btn-primary{display:flex;align-items:center;gap:7px;flex:1;justify-content:center;border-radius:7px;background:#174e61;border-color:#174e61;font-size:.8rem}.tt-form-actions .btn-link{padding:0;color:#748691;font-size:.78rem}.tt-license-note{max-width:760px;margin:50px auto;padding:38px;border:1px solid #dce6ea;border-radius:16px;background:linear-gradient(140deg,#f4f8f9,#fff);text-align:center}.tt-license-note>span{color:#aa7943;font-size:.7rem;font-weight:850;letter-spacing:.13em}.tt-license-note h2{margin:9px 0;color:#1b4357;font-size:1.6rem;font-weight:850}.tt-license-note p{max-width:570px;margin:auto;color:#6b7f8a;line-height:1.65}
 .tt-print-masthead{display:none}.tt-print-school{display:flex;align-items:center;gap:8px;min-width:0}.tt-print-school img{width:18mm;height:18mm;object-fit:contain}.tt-print-school>div{display:flex;flex-direction:column;gap:2px}.tt-print-school span,.tt-print-meta span{font-size:6pt;font-weight:850;letter-spacing:.1em;color:#70838f}.tt-print-school strong{font-size:9pt;color:#17384b}.tt-print-school small{font-size:7pt;color:#71838e}.tt-print-title{text-align:center}.tt-print-title>span{font-size:6pt;font-weight:850;letter-spacing:.16em;color:#a87943}.tt-print-title h1{margin:1mm 0;font-size:15pt;font-weight:900;letter-spacing:.06em;color:#17384b}.tt-print-title>strong{font-size:10pt;color:#31596d}.tt-print-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px}.tt-print-meta>div{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.tt-print-meta strong{font-size:8pt;color:#24495d}
 
-@page{size:A4 landscape;margin:9mm 8mm 15mm;@bottom-center{content:"Page " counter(page) " / " counter(pages);font-family:Arial,Helvetica,sans-serif;font-size:8pt;font-weight:700;color:#536b78;border-top:.5pt solid #cbd7dd;padding-top:2mm}}
+@page{size:A4 landscape;margin:6mm 6mm 10mm;@bottom-center{content:"Page " counter(page) " / " counter(pages);font-family:Arial,Helvetica,sans-serif;font-size:8pt;font-weight:700;color:#536b78;border-top:.5pt solid #cbd7dd;padding-top:2mm}}
 @media print{html,body{background:#fff!important;color:#17384b!important}.yn-sidebar,.yn-topbar,nav,aside,.no-print,.tt-editor,.tt-page-head{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.tt-layout,.tt-layout-readonly{display:block!important}.tt-print-masthead{display:grid!important;grid-template-columns:1fr 1.1fr 1fr;align-items:center;gap:5mm;margin:0 0 4mm;padding:0 0 3mm;border-bottom:1.5pt solid #1b4b5c;position:relative}.tt-print-masthead:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:27mm;height:2pt;background:#bd8a4c}.tt-toolbar{display:none!important}.tt-filters{display:none!important}.tt-class-heading span{font-size:6pt}.tt-class-heading strong{font-size:13pt}.tt-class-heading small{font-size:8pt}.tt-week{grid-template-columns:repeat(6,minmax(0,1fr));gap:2mm}.tt-day{overflow:visible;border:1px solid #cfd9de;border-radius:1mm;box-shadow:none;break-inside:avoid}.tt-day-head{grid-template-columns:7mm 1fr;padding:2.2mm;background:#edf3f5!important;border-bottom:1px solid #d4e0e5}.tt-day-head>span{width:6mm;height:6mm;border-radius:1.5mm;font-size:6.5pt}.tt-day-head h2{font-size:9pt}.tt-day-head small{grid-column:2;font-size:6.5pt}.tt-day-body{gap:1.5mm;padding:2mm}.tt-entry{padding:1.8mm 1.8mm;border-radius:1mm;border-left-width:1.2mm;break-inside:avoid;background:#f8fafb!important}.tt-activity-entry{background:#fffaf2!important;border-color:#eadfce}.tt-entry-time{gap:1mm;margin-bottom:1mm;font-size:7pt}.tt-entry-title{padding-right:0;font-size:8pt;line-height:1.25;overflow-wrap:anywhere}.tt-entry-teacher,.tt-entry-room,.tt-entry>p{font-size:7pt;line-height:1.25;margin-top:1mm}.tt-entry>p{font-size:6.8pt}.tt-day-empty{padding:4mm 1.5mm;font-size:7pt}.tt-legend{gap:4mm;margin-top:3mm;font-size:7pt}.tt-legend i{width:2.5mm;height:2.5mm}.tt-legend small{font-size:6.5pt}.tt-entry-actions{display:none!important}.tt-toolbar .tt-class-heading{margin-left:auto}.tt-week:empty{display:none}}
 @media(max-width:1100px){.tt-layout{grid-template-columns:minmax(0,1fr) 300px}.tt-week{grid-template-columns:repeat(2,minmax(0,1fr))}.tt-toolbar{align-items:stretch;flex-direction:column}.tt-class-heading{align-items:flex-start;text-align:left}}
 @media(max-width:800px){.tt-layout,.tt-layout-readonly{grid-template-columns:1fr}.tt-editor{position:static}.tt-week{grid-template-columns:repeat(2,minmax(0,1fr))}.tt-page-head{align-items:flex-start;flex-direction:column}.tt-print{align-self:stretch;justify-content:center}}
@@ -149,24 +149,32 @@
 @media(max-width:800px){.tt-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:580px){.tt-week{grid-template-columns:1fr}.tt-day-head{padding:12px}.tt-day-body{padding:10px}.tt-entry-title{font-size:1rem}}
 @media print{
-    .tt-week{grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
-    .tt-day{border-color:#aebfc8}
-    .tt-day-head{grid-template-columns:8mm 1fr auto;padding:2.5mm;background:#174e61!important;border-color:#174e61}
-    .tt-day-head>span{width:7mm;height:7mm;border-color:#fff;background:#ffffff18!important;color:#fff;font-size:8pt}
-    .tt-day-head h2{font-size:11pt;color:#fff}
-    .tt-day-head small{grid-column:auto;padding:1mm 1.5mm;border-color:#ffffff80;color:#fff;font-size:8pt}
-    .tt-day-body{gap:2mm;padding:2.5mm}
-    .tt-entry{padding:2.3mm 2.4mm;border-left-width:1.5mm;background:#f3f8fa!important}
+    .tt-print-masthead{grid-template-columns:1fr 1.1fr 1fr;gap:3mm;margin-bottom:2mm;padding-bottom:2mm}
+    .tt-print-school img{width:12mm;height:12mm}
+    .tt-print-school span,.tt-print-meta span,.tt-print-title>span{font-size:5.5pt}
+    .tt-print-school strong{font-size:8pt}
+    .tt-print-school small,.tt-print-meta strong{font-size:7pt}
+    .tt-print-title h1{font-size:13pt}
+    .tt-print-title>strong{font-size:8.5pt}
+    .tt-week{grid-template-columns:repeat(6,minmax(0,1fr));gap:1.2mm;break-inside:avoid;page-break-inside:avoid}
+    .tt-day{min-width:0;overflow:hidden;border-color:#aebfc8;break-inside:avoid;page-break-inside:avoid}
+    .tt-day-head{grid-template-columns:5mm 1fr;padding:1.2mm;background:#174e61!important;border-color:#174e61}
+    .tt-day-head>span{width:4.5mm;height:4.5mm;border-color:#fff;background:#ffffff18!important;color:#fff;font-size:6.5pt}
+    .tt-day-head h2{font-size:8pt;color:#fff}
+    .tt-day-head small{grid-column:2;padding:0;border:0;color:#eaf2f5;font-size:6pt}
+    .tt-day-body{gap:.9mm;padding:1mm}
+    .tt-entry{padding:1mm 1.1mm;border-left-width:1mm;border-radius:.7mm;background:#f3f8fa!important}
     .tt-activity-entry{background:#fff7e9!important}
-    .tt-entry-time{gap:1mm;margin-bottom:1.5mm;font-size:8.5pt}
-    .tt-entry-time b{padding:.5mm 1mm;background:#e2edf1!important}
+    .tt-entry-time{gap:.5mm;margin-bottom:.6mm;font-size:7pt}
+    .tt-entry-time b{padding:.2mm .5mm;background:#e2edf1!important}
     .tt-activity-entry .tt-entry-time b{background:#f6ead8!important}
-    .tt-entry-title{font-size:10pt;line-height:1.3}
-    .tt-entry-teacher,.tt-entry-room,.tt-entry>p{margin-top:1.5mm;font-size:8.5pt;line-height:1.3}
-    .tt-entry>p{font-size:8pt}
-    .tt-day-empty{font-size:8.5pt}
-    .tt-legend{font-size:8.5pt}
-    .tt-legend small{font-size:8pt}
+    .tt-entry-title{font-size:7.7pt;line-height:1.2}
+    .tt-entry-teacher,.tt-entry-room,.tt-entry>p{margin-top:.5mm;font-size:6.8pt;line-height:1.15}
+    .tt-entry>p{font-size:6.5pt}
+    .tt-day-empty{padding:2mm .5mm;font-size:6.5pt}
+    .tt-legend{gap:3mm;margin-top:1.5mm;font-size:6.5pt}
+    .tt-legend i{width:2mm;height:2mm}
+    .tt-legend small{font-size:6pt}
 }
 </style>
 {% endblock %}
