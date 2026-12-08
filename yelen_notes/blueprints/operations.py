@@ -14,7 +14,6 @@ from flask import (
     abort,
     current_app,
     flash,
-    g,
     redirect,
     render_template,
     request,
@@ -91,6 +90,7 @@ from yelen_notes.services.pdf_service import (
     generate_periodic_bulletins_pdf,
     generate_school_life_register_pdf,
 )
+from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.services.family_sms_service import (
     FamilySmsError,
     SMS_ABSENCE,
@@ -150,8 +150,7 @@ def _is_primary_class(academic_class: AcademicClass | None) -> bool:
 
 
 def _require_network_finance_license() -> None:
-    evaluation = getattr(g, "runtime_license_evaluation", None)
-    if not evaluation or not evaluation.allowed or evaluation.license_type != "MULTIPOSTE":
+    if not is_feature_enabled("accounting"):
         abort(403)
 
 

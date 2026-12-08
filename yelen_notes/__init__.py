@@ -8,7 +8,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, g, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user
 from flask_migrate import upgrade as alembic_upgrade
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import inspect
@@ -47,6 +48,10 @@ from yelen_notes.security import (
 )
 from yelen_notes.services.backup_service import create_safe_backup, maybe_trigger_automatic_backup
 from yelen_notes.services.calculation_service import format_compact_decimal_fr, format_decimal_fr
+from yelen_notes.services.license_feature_service import (
+    feature_for_endpoint,
+    is_feature_enabled,
+)
 from yelen_notes.services.license_service import evaluate_runtime_license, is_deployment_edition
 
 
@@ -227,6 +232,13 @@ def create_app(
         sec_resp = enforce_session_security()
         if sec_resp is not None:
             return sec_resp
+        feature_code = feature_for_endpoint(ep)
+        if (
+            feature_code
+            and getattr(current_user, "is_authenticated", False)
+            and not is_feature_enabled(feature_code)
+        ):
+            abort(403, description="Cette fonctionnalité n’est pas comprise dans la licence active.")
         # Sauvegarde automatique périodique non bloquante sur requêtes GET authentifiées
         if request.method == "GET" and not ep.startswith("static"):
             try:
@@ -329,6 +341,7 @@ def create_app(
             "nav_selected_year": nav_selected_year,
             "can_perm": _can_perm,
             "has_any_perm": _has_any_perm,
+            "feature_enabled": is_feature_enabled,
             "is_parent_only": (is_strictly_scoped_parent(_cu) if getattr(_cu, "is_authenticated", False) else False),
             "is_multipostes_network_teacher": is_multipostes_network_teacher(_cu),
             "is_primary_network_teacher": is_primary_network_teacher(_cu),

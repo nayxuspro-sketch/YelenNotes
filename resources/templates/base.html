@@ -47,7 +47,7 @@
              ============================================================== -->
         <aside class="yn-sidebar no-print" aria-label="Navigation principale">
             <div class="yn-sidebar-header">
-                <a href="{{ url_for('operations.parent_portal') if is_parent_only else (url_for('grades.grade_entry') if is_multipostes_network_teacher else url_for('dashboard.index')) }}" class="yn-brand-link">
+                <a href="{{ url_for('operations.parent_portal') if is_parent_only and feature_enabled('parent_portal') else (url_for('grades.grade_entry') if is_multipostes_network_teacher and feature_enabled('grades') else (url_for('dashboard.index') if feature_enabled('dashboard') and not is_parent_only else url_for('auth.change_password'))) }}" class="yn-brand-link">
                     <span class="yn-brand-badge">OC</span>
                     <div class="yn-brand-meta">
                         <div class="yn-brand-title">{{ app_name }}</div>
@@ -70,7 +70,7 @@
             <nav class="yn-sidebar-nav">
                 <!-- 1. Tableau de bord -->
                 <div class="yn-nav-category">Pilotage</div>
-                {% if can_perm('dashboard.view') and not is_parent_only %}
+                {% if can_perm('dashboard.view') and feature_enabled('dashboard') and not is_parent_only %}
                 <div class="yn-nav-item">
                     <a href="{{ url_for('dashboard.index') }}" class="yn-nav-link {% if ep == 'dashboard.index' %}active{% endif %}" title="Tableau de bord">
                         {{ icon('layout-dashboard', 17) }}
@@ -78,7 +78,7 @@
                     </a>
                 </div>
                 {% endif %}
-                {% if is_parent_only or (current_user.parent_links | length > 0) %}
+                {% if feature_enabled('parent_portal') and (is_parent_only or (current_user.parent_links | length > 0)) %}
                 <div class="yn-nav-item">
                     <a href="{{ url_for('operations.parent_portal') }}" class="yn-nav-link {% if ep == 'operations.parent_portal' %}active{% endif %}" title="Espace Parent / Tuteur">
                         {{ icon('heart-handshake', 17) }}
@@ -89,7 +89,7 @@
 
                 {% if not is_parent_only %}
                 <!-- 2. Administration scolaire -->
-                {% if has_any_perm('evaluations.view', 'settings.view') %}
+                {% if has_any_perm('evaluations.view', 'settings.view') and feature_enabled('school_calendar') %}
                 <div class="yn-nav-category">Administration scolaire</div>
                 {% set grp_school_open = ep in ('settings.school_years', 'settings.periods') %}
                 {% if can_perm('evaluations.view') %}
@@ -108,7 +108,7 @@
                 {% endif %}
 
                 <!-- 3. Gestion des élèves -->
-                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view') %}
+                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view') and (feature_enabled('student_management') or feature_enabled('student_cards') or feature_enabled('absences')) %}
                 {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
                 <div class="yn-nav-category">Scolarité & Élèves</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}is-open has-active{% else %}is-open{% endif %}">
@@ -118,22 +118,22 @@
                         <span class="yn-nav-chevron">{{ icon('chevron-right', 14) }}</span>
                     </button>
                     <div class="yn-nav-submenu">
-                        {% if has_any_perm('students.view', 'students.create') %}
+                        {% if feature_enabled('student_management') and has_any_perm('students.view', 'students.create') %}
                         <a href="{{ url_for('students.student_registry') }}" class="yn-nav-sublink {% if ep in ('students.student_registry', 'students.student_record_detail') %}active{% endif %}">Enregistrement élève</a>
                         {% endif %}
-                        {% if has_any_perm('students.view', 'enrollments.view', 'enrollments.create') %}
+                        {% if feature_enabled('student_management') and has_any_perm('students.view', 'enrollments.view', 'enrollments.create') %}
                         <a href="{{ url_for('students.students_list') }}" class="yn-nav-sublink {% if ep in ('students.students_list', 'students.student_detail', 'students.students_bulk_edit') %}active{% endif %}">Inscription & Réinscription</a>
                         {% endif %}
-                        {% if can_perm('students.view') %}
+                        {% if feature_enabled('student_management') and can_perm('students.view') %}
                         <a href="{{ url_for('students.alphabetical_class_list') }}" class="yn-nav-sublink {% if ep == 'students.alphabetical_class_list' %}active{% endif %}">Liste alphabétique par classe</a>
                         {% endif %}
-                        {% if has_network_license and can_perm('student_cards.view') %}
+                        {% if feature_enabled('student_cards') and can_perm('student_cards.view') %}
                         <a href="{{ url_for('student_cards.index') }}" class="yn-nav-sublink {% if ep.startswith('student_cards.') %}active{% endif %}">Cartes d’identité scolaires</a>
                         {% endif %}
-                        {% if can_perm('enrollments.validate') %}
+                        {% if feature_enabled('student_management') and can_perm('enrollments.validate') %}
                         <a href="{{ url_for('students.year_transition') }}" class="yn-nav-sublink {% if ep == 'students.year_transition' %}active{% endif %}">Passage d'année</a>
                         {% endif %}
-                        {% if can_perm('absences.view') %}
+                        {% if feature_enabled('absences') and can_perm('absences.view') %}
                         <a href="{{ url_for('operations.absences_manage') }}" class="yn-nav-sublink {% if ep == 'operations.absences_manage' %}active{% endif %}">Absences & Discipline</a>
                         {% endif %}
                     </div>
@@ -141,7 +141,7 @@
                 {% endif %}
 
                 <!-- 4. Gestion pédagogique -->
-                {% if has_any_perm('classes.view', 'subjects.view') %}
+                {% if feature_enabled('pedagogical_management') and has_any_perm('classes.view', 'subjects.view') %}
                 {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') %}
                 <div class="yn-nav-category">Organisation pédagogique</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}is-open has-active{% endif %}">
@@ -165,7 +165,7 @@
                 {% endif %}
 
                 <!-- 5. Évaluations et notes -->
-                {% if can_perm('grades.view') %}
+                {% if feature_enabled('grades') and can_perm('grades.view') %}
                 {% set grp_grades_open = ep.startswith('grades.') %}
                 <div class="yn-nav-category">Évaluations & Résultats</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_grades_open %}is-open has-active{% else %}is-open{% endif %}">
@@ -186,7 +186,7 @@
                 {% endif %}
 
                 <!-- 6. Bulletins et résultats & 8. Rapports et statistiques -->
-                {% if has_any_perm('bulletins.view', 'proposition.view') %}
+                {% if has_any_perm('bulletins.view', 'proposition.view') and (feature_enabled('bulletins_results') or feature_enabled('end_year_proposition')) %}
                 {% set grp_reports_open = ep in ('reports.bulletins_center', 'reports.period_releve', 'reports.merit_ranking', 'reports.end_of_year_proposition') %}
                 <div class="yn-nav-item yn-nav-group {% if grp_reports_open %}is-open has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Bulletins et résultats">
@@ -195,19 +195,19 @@
                         <span class="yn-nav-chevron">{{ icon('chevron-right', 14) }}</span>
                     </button>
                     <div class="yn-nav-submenu">
-                        {% if can_perm('bulletins.view') %}
+                        {% if feature_enabled('bulletins_results') and can_perm('bulletins.view') %}
                         <a href="{{ url_for('reports.bulletins_center') }}" class="yn-nav-sublink {% if ep == 'reports.bulletins_center' %}active{% endif %}">Bulletins scolaires PDF</a>
                         <a href="{{ url_for('reports.period_releve') }}" class="yn-nav-sublink {% if ep == 'reports.period_releve' %}active{% endif %}">Relevés de notes</a>
                         <a href="{{ url_for('reports.merit_ranking') }}" class="yn-nav-sublink {% if ep == 'reports.merit_ranking' %}active{% endif %}">Classement de mérite</a>
                         {% endif %}
-                        {% if can_perm('proposition.view') %}
+                        {% if feature_enabled('end_year_proposition') and can_perm('proposition.view') %}
                         <a href="{{ url_for('reports.end_of_year_proposition') }}" class="yn-nav-sublink {% if ep == 'reports.end_of_year_proposition' %}active{% endif %}">Proposition de fin d'année</a>
                         {% endif %}
                     </div>
                 </div>
                 {% endif %}
 
-                {% if has_any_perm('bulletins.view', 'synoptic.view') %}
+                {% if feature_enabled('synoptic') and has_any_perm('bulletins.view', 'synoptic.view') %}
                 <div class="yn-nav-item">
                     <a href="{{ url_for('reports.synoptic_report') }}" class="yn-nav-link {% if ep == 'reports.synoptic_report' %}active{% endif %}" title="Rapports et statistiques">
                         {{ icon('bar-chart-3', 17) }}
@@ -217,7 +217,7 @@
                 {% endif %}
 
                 <!-- 7. Comptabilité -->
-                {% if has_network_license and can_perm('accounting.view') %}
+                {% if feature_enabled('accounting') and can_perm('accounting.view') %}
                 <div class="yn-nav-category">Finances</div>
                 <div class="yn-nav-item">
                     <a href="{{ url_for('operations.accounting_manage') }}" class="yn-nav-link {% if ep == 'operations.accounting_manage' %}active{% endif %}" title="Comptabilité">
@@ -240,22 +240,25 @@
                     </button>
                     <div class="yn-nav-submenu">
                         {% if is_super_admin_user %}
-                        <a href="{{ url_for('licensing.manage_licenses') }}" class="yn-nav-sublink {% if ep.startswith('licensing.') %}active{% endif %}">Licences d'utilisation</a>
+                        <a href="{{ url_for('licensing.manage_licenses') }}" class="yn-nav-sublink {% if ep.startswith('licensing.') and ep != 'licensing.manage_license_features' %}active{% endif %}">Licences d'utilisation</a>
+                        <a href="{{ url_for('licensing.manage_license_features') }}" class="yn-nav-sublink {% if ep == 'licensing.manage_license_features' %}active{% endif %}">Fonctionnalités par licence</a>
+                        {% if feature_enabled('online_updates') %}
                         <a href="{{ url_for('admin.updates_manage') }}" class="yn-nav-sublink {% if ep.startswith('admin.updates_') or ep.startswith('admin.apply_') %}active{% endif %}">Mises à jour en ligne</a>
                         {% endif %}
-                        {% if can_perm('rbac.view') %}
+                        {% endif %}
+                        {% if feature_enabled('rbac_management') and can_perm('rbac.view') %}
                         <a href="{{ url_for('rbac_admin.index') }}" class="yn-nav-sublink {% if ep.startswith('rbac_admin.') %}active{% endif %}">Rôles & Permissions</a>
                         {% endif %}
-                        {% if can_perm('users.view') %}
+                        {% if feature_enabled('user_management') and can_perm('users.view') %}
                         <a href="{{ url_for('admin.users_manage') }}" class="yn-nav-sublink {% if ep == 'admin.users_manage' %}active{% endif %}">Comptes utilisateurs</a>
                         {% endif %}
-                        {% if has_any_perm('users.update', 'users.manage') %}
+                        {% if feature_enabled('family_communication') and has_any_perm('users.update', 'users.manage') %}
                         <a href="{{ url_for('operations.family_sms_center') }}" class="yn-nav-sublink {% if ep == 'operations.family_sms_center' %}active{% endif %}">Communication familles</a>
                         {% endif %}
-                        {% if has_any_perm('settings.update', 'settings.manage') %}
+                        {% if feature_enabled('backups') and has_any_perm('settings.update', 'settings.manage') %}
                         <a href="{{ url_for('admin.backups_manage') }}" class="yn-nav-sublink {% if ep == 'admin.backups_manage' %}active{% endif %}">Sauvegardes SQLite</a>
                         {% endif %}
-                        {% if can_perm('audit.view') %}
+                        {% if feature_enabled('audit_logs') and can_perm('audit.view') %}
                         <a href="{{ url_for('admin.audit_logs_view') }}" class="yn-nav-sublink {% if ep == 'admin.audit_logs_view' %}active{% endif %}">Journaux & Diagnostic</a>
                         {% endif %}
                     </div>
@@ -264,7 +267,7 @@
 
                 <!-- 10. Paramètres -->
                 <div class="yn-nav-category">Paramètres</div>
-                {% if can_perm('settings.view') and not is_parent_only %}
+                {% if feature_enabled('establishment_settings') and can_perm('settings.view') and not is_parent_only %}
                 <div class="yn-nav-item">
                     <a href="{{ url_for('settings.establishment') }}" class="yn-nav-link {% if ep == 'settings.establishment' %}active{% endif %}" title="Paramètres de l'établissement">
                         {{ icon('settings', 17) }}
@@ -305,7 +308,7 @@
 
                     <!-- Fil d'Ariane dynamique (Breadcrumbs) -->
                     <nav class="yn-breadcrumbs" aria-label="Fil d'Ariane">
-                        <a href="{{ url_for('operations.parent_portal') if is_parent_only else (url_for('grades.grade_entry') if is_multipostes_network_teacher else url_for('dashboard.index')) }}">Accueil</a>
+                        <a href="{{ url_for('operations.parent_portal') if is_parent_only and feature_enabled('parent_portal') else (url_for('grades.grade_entry') if is_multipostes_network_teacher and feature_enabled('grades') else (url_for('dashboard.index') if feature_enabled('dashboard') and not is_parent_only else url_for('auth.change_password'))) }}">Accueil</a>
                         {% block breadcrumb %}
                             {% if ep != 'dashboard.index' %}
                                 {{ icon('chevron-right', 13) }}
@@ -414,7 +417,7 @@
                     </button>
 
                     <!-- Accès rapide aux paramètres autorisés -->
-                    {% if can_perm('settings.view') and not is_parent_only %}
+                    {% if feature_enabled('establishment_settings') and can_perm('settings.view') and not is_parent_only %}
                     <a href="{{ url_for('settings.establishment') }}" class="yn-icon-btn d-none d-sm-inline-flex" title="Paramètres de l'établissement">
                         {{ icon('settings', 16) }}
                     </a>

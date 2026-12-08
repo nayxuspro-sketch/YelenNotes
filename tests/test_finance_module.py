@@ -13,6 +13,9 @@ from yelen_notes.models import (
     FeeCategoryTotal,
     FeeSchedule,
     FinanceCategory,
+    LicenseFeatureAvailability,
+    LICENSE_MONOPOSTE,
+    LICENSE_MULTIPOSTE,
     StudentPayment,
     StudentPaymentReceipt,
     StudentStatus,
@@ -26,6 +29,27 @@ from yelen_notes.services.finance_service import (
 )
 from yelen_notes.services.calculation_service import compute_period_class_results
 from yelen_notes.services.student_service import create_and_enroll_student
+
+
+@pytest.fixture(autouse=True)
+def _enable_accounting_feature_for_finance_tests(app, request):
+    """Ces tests valident le module financier indépendamment de sa matrice de licence."""
+    if request.node.name == "test_finance_module_is_hidden_and_denied_without_network_license":
+        return
+    with app.app_context():
+        for license_type in (LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE):
+            row = LicenseFeatureAvailability.query.filter_by(
+                license_type=license_type,
+                feature_code="accounting",
+            ).first()
+            if row is None:
+                row = LicenseFeatureAvailability(
+                    license_type=license_type,
+                    feature_code="accounting",
+                )
+                db.session.add(row)
+            row.is_enabled = True
+        db.session.commit()
 
 
 def _login_admin(client):

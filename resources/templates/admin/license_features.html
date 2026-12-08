@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Fonctionnalités par licence{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Disponibilité des fonctionnalités</h1>
+        <p class="text-muted small mb-0">Choisissez les fonctionnalités accessibles pour chaque type de licence.</p>
+    </div>
+    <a href="{{ url_for('licensing.manage_licenses') }}" class="btn btn-sm btn-outline-secondary">{{ icon('arrow-left', 15) }} Gestion des licences</a>
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('licensing.manage_license_features') }}" class="row align-items-end g-3">
+            <div class="col-md-6 col-lg-4">
+                <label class="form-label fw-semibold" for="license-type-select">Type de licence à configurer</label>
+                <select class="form-select" id="license-type-select" name="license_type" onchange="this.form.submit()">
+                    <option value="{{ LICENSE_MONOPOSTE }}" {% if license_type == LICENSE_MONOPOSTE %}selected{% endif %}>{{ LICENSE_TYPE_LABELS[LICENSE_MONOPOSTE] }}</option>
+                    <option value="{{ LICENSE_MULTIPOSTE }}" {% if license_type == LICENSE_MULTIPOSTE %}selected{% endif %}>{{ LICENSE_TYPE_LABELS[LICENSE_MULTIPOSTE] }}</option>
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-8 text-muted small">
+                Cochez une fonctionnalité pour la rendre disponible avec ce type de licence. Les réglages de l’autre type de licence restent indépendants.
+            </div>
+        </form>
+    </div>
+</div>
+
+<form method="post" action="{{ url_for('licensing.manage_license_features') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="license_type" value="{{ license_type }}">
+    {% for group in feature_groups %}
+    <section class="card mb-3">
+        <div class="card-header fw-semibold">{{ group.category }}</div>
+        <div class="list-group list-group-flush">
+            {% for feature in group.features %}
+            <label class="list-group-item d-flex align-items-start gap-3 py-3" for="feature-{{ feature.code }}">
+                <input class="form-check-input mt-1 flex-shrink-0" type="checkbox" id="feature-{{ feature.code }}" name="enabled_features" value="{{ feature.code }}" {% if feature.enabled %}checked{% endif %}>
+                <span>
+                    <span class="fw-semibold d-block">{{ feature.label }}</span>
+                    <span class="text-muted small">{{ feature.description }}</span>
+                </span>
+            </label>
+            {% endfor %}
+        </div>
+    </section>
+    {% endfor %}
+    <div class="d-flex justify-content-end gap-2 mb-4">
+        <button type="submit" class="btn btn-primary">{{ icon('save', 15) }} Enregistrer pour {{ LICENSE_TYPE_LABELS[license_type] }}</button>
+    </div>
+</form>
+{% endblock %}

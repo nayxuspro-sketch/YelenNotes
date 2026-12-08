@@ -28,7 +28,7 @@
     </div>
 </div>
 
-{% if has_network_license and can_perm('student_cards.view') %}
+{% if feature_enabled('student_cards') and can_perm('student_cards.view') %}
 <div class="card mb-4"><div class="card-body d-flex flex-wrap align-items-center gap-3">
   {% if student_photo_file.is_file() %}<img src="{{ url_for('student_cards.photo_view', student_id=student.id) }}" alt="Photo de {{ student.full_name }}" class="rounded border" style="width:88px;height:110px;object-fit:cover">{% endif %}
   <div class="flex-grow-1"><h2 class="h6">Photo d’identité</h2><p class="small text-muted mb-2">Image JPG/JPEG/PNG · 8 Mo maximum. Optimisée et conservée avec le dossier permanent de l’élève.</p>

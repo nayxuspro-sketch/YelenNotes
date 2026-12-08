@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 import io
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -40,6 +40,7 @@ from yelen_notes.security import (
 )
 from yelen_notes.services.excel_service import export_students_to_excel
 from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
+from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.services.educational_cycles import available_cycles
 from yelen_notes.services.student_card_service import PhotoValidationError, photo_path, store_student_photo
 from yelen_notes.services.student_status_service import (
@@ -63,9 +64,8 @@ from yelen_notes.services.student_service import (
 students_bp = Blueprint("students", __name__)
 
 
-def _has_multiposte_license() -> bool:
-    evaluation = getattr(g, "runtime_license_evaluation", None)
-    return bool(evaluation and evaluation.allowed and evaluation.license_type == "MULTIPOSTE")
+def _network_student_data_enabled() -> bool:
+    return is_feature_enabled("network_student_data")
 
 
 @students_bp.route("/eleves", methods=["GET", "POST"])
@@ -83,7 +83,7 @@ def student_registry():
     selected_year = get_selected_school_year()
     can_create_record = has_permission(current_user, "students.create")
     can_update_record = has_permission(current_user, "students.update")
-    network_personal_data_enabled = _has_multiposte_license()
+    network_personal_data_enabled = _network_student_data_enabled()
 
     query = Student.query.filter(
         or_(Student.establishment_id == establishment_id, Student.establishment_id.is_(None))
@@ -140,7 +140,7 @@ def student_registry():
             )
             db.session.flush()
             uploaded_photo = request.files.get("photo")
-            if uploaded_photo and uploaded_photo.filename and _has_multiposte_license() and has_permission(current_user, "student_cards.update"):
+            if uploaded_photo and uploaded_photo.filename and _network_student_data_enabled() and has_permission(current_user, "student_cards.update"):
                 try:
                     store_student_photo(current_app.config["RUNTIME_PATHS"], student.id, uploaded_photo)
                 except PhotoValidationError as exc:
@@ -191,7 +191,7 @@ def student_record_detail(student_id: int):
     can_update = has_permission(current_user, "students.update") and (
         not is_strictly_scoped_teacher(current_user) or bool(editable_enrollments)
     )
-    network_personal_data_enabled = _has_multiposte_license()
+    network_personal_data_enabled = _network_student_data_enabled()
 
     if request.method == "POST":
         if not can_update:
@@ -551,7 +551,7 @@ def student_detail(enrollment_id: int):
         abort(403)
 
     can_edit = user_can_edit_class_students(current_user, ac)
-    network_personal_data_enabled = _has_multiposte_license()
+    network_personal_data_enabled = _network_student_data_enabled()
     can_toggle_status = (
         has_permission(current_user, "students.delete")
         and user_can_access_establishment(current_user, ac.establishment_id)

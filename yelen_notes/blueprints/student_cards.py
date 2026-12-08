@@ -1,9 +1,9 @@
-"""Cartes scolaires : module réservé aux licences réseau MULTIPOSTE."""
+"""Cartes scolaires, disponibilité pilotée par la matrice de licence."""
 from __future__ import annotations
 
 from functools import wraps
 
-from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
@@ -11,6 +11,7 @@ from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, Establishment, EstablishmentSettings, SchoolYear, Student
 from yelen_notes.security import get_accessible_classes_query, permission_required, user_can_edit_class_students
+from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.services.student_card_service import (
     PhotoValidationError,
     make_student_cards_pdf,
@@ -26,8 +27,7 @@ student_cards_bp = Blueprint("student_cards", __name__, url_prefix="/cartes-iden
 def multiposte_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
-        evaluation = getattr(g, "runtime_license_evaluation", None)
-        if not (evaluation and evaluation.allowed and evaluation.license_type == "MULTIPOSTE"):
+        if not is_feature_enabled("student_cards"):
             return render_template("student_cards/license_required.html"), 403
         return view(*args, **kwargs)
     return wrapped

@@ -1633,6 +1633,28 @@ LICENSE_MULTIPOSTE = "MULTIPOSTE"
 LICENSE_TYPES = (LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE)
 
 
+class LicenseFeatureAvailability(db.Model):
+    """État d'activation d'une fonctionnalité pour un type de licence."""
+
+    __tablename__ = "license_feature_availability"
+    __table_args__ = (
+        UniqueConstraint("license_type", "feature_code", name="uq_license_feature_type_code"),
+        CheckConstraint(
+            "license_type IN ('MONOPOSTE', 'MULTIPOSTE')",
+            name="ck_license_feature_license_type",
+        ),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    license_type = db.Column(String(20), nullable=False, index=True)
+    feature_code = db.Column(String(80), nullable=False)
+    is_enabled = db.Column(Boolean, nullable=False, default=False)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+    updated_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    updated_by = db.relationship("User", foreign_keys=[updated_by_id])
+
+
 class IssuedLicense(db.Model):
     """Registre central des licences d'utilisation signées par le Super Admin."""
 

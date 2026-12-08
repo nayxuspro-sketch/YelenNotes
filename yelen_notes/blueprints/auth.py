@@ -26,9 +26,12 @@ from yelen_notes.security import (
     get_client_ip,
     invalidate_rbac_cache,
     is_multipostes_network_teacher,
+    is_strictly_scoped_parent,
+    has_permission,
     record_audit_log,
 )
 from yelen_notes.security.password_policy import password_policy_error
+from yelen_notes.services.license_feature_service import is_feature_enabled
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -96,11 +99,22 @@ def _clear_login_failures(username: str) -> None:
 
 
 def _safe_next_url(target: str | None) -> str:
-    default_url = (
-        url_for("grades.grade_entry")
-        if is_multipostes_network_teacher(current_user)
-        else url_for("dashboard.index")
-    )
+    if is_strictly_scoped_parent(current_user):
+        default_url = (
+            url_for("operations.parent_portal")
+            if is_feature_enabled("parent_portal")
+            else url_for("auth.change_password")
+        )
+    elif is_multipostes_network_teacher(current_user) and is_feature_enabled("grades"):
+        default_url = url_for("grades.grade_entry")
+    elif is_feature_enabled("dashboard"):
+        default_url = url_for("dashboard.index")
+    elif is_feature_enabled("grades") and has_permission(current_user, "grades.view"):
+        default_url = url_for("grades.grade_entry")
+    elif is_feature_enabled("absences") and has_permission(current_user, "absences.view"):
+        default_url = url_for("operations.absences_manage")
+    else:
+        default_url = url_for("auth.change_password")
     if not target:
         return default_url
     parts = urlsplit(target)
