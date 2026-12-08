@@ -469,6 +469,7 @@ def progress_remediation():
 
     return render_template(
         "grades/progress_remediation.html",
+        settings=EstablishmentSettings.get_singleton(),
         selected_year=selected_year,
         classes=classes,
         periods=periods,
