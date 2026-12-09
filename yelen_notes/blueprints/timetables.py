@@ -259,8 +259,18 @@ def week_view():
             item for item in cycle_classes
             if selected_teacher.id in {teacher.id for teacher in teachers_by_class[item.id]}
         ]
+    requested_class_value = (request.args.get("class_id") or "").strip()
+    all_classes_view = bool(
+        selected_teacher
+        and cycle_code == CYCLE_POST_SECONDARY
+        and requested_class_value in {"", "all"}
+    )
     requested_class_id = request.args.get("class_id", type=int)
-    selected_class = next((item for item in classes if item.id == requested_class_id), None)
+    selected_class = (
+        classes[0]
+        if all_classes_view and classes
+        else next((item for item in classes if item.id == requested_class_id), None)
+    )
     if selected_class is None and classes:
         selected_class = classes[0]
     if selected_class is not None and not user_can_access_establishment(
@@ -278,6 +288,7 @@ def week_view():
             abort(404)
         edit_entry = candidate
         selected_class = candidate.academic_class
+        all_classes_view = False
 
     cycle_signatory = None
     if selected_class:
@@ -298,10 +309,15 @@ def week_view():
     entries = []
     entries_by_day = {day: [] for day, _label in WEEKDAYS}
     if selected_year and selected_class:
+        schedule_class_ids = (
+            [item.id for item in classes]
+            if all_classes_view
+            else [selected_class.id]
+        )
         entries = (
-            TimetableEntry.query.filter_by(
-                school_year_id=selected_year.id,
-                class_id=selected_class.id,
+            TimetableEntry.query.filter(
+                TimetableEntry.school_year_id == selected_year.id,
+                TimetableEntry.class_id.in_(schedule_class_ids),
             )
             .order_by(TimetableEntry.weekday, TimetableEntry.start_time, TimetableEntry.end_time)
             .all()
@@ -316,9 +332,9 @@ def week_view():
         if selected_class else []
     )
     teachers = _available_teachers(selected_class) if selected_class else []
-    can_create = _can_manage("create", selected_class, selected_year)
-    can_update = _can_manage("update", selected_class, selected_year)
-    can_delete = _can_manage("delete", selected_class, selected_year)
+    can_create = not all_classes_view and _can_manage("create", selected_class, selected_year)
+    can_update = not all_classes_view and _can_manage("update", selected_class, selected_year)
+    can_delete = not all_classes_view and _can_manage("delete", selected_class, selected_year)
 
     return render_template(
         "timetables/week.html",
@@ -330,6 +346,7 @@ def week_view():
         teacher_options=teacher_options,
         selected_teacher=selected_teacher,
         selected_class=selected_class,
+        all_classes_view=all_classes_view,
         cycle_signatory=cycle_signatory,
         signature_date=date.today(),
         weekdays=WEEKDAYS,

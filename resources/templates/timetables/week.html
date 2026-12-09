@@ -21,35 +21,36 @@
                 {% if current_establishment.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% endif %}
                 <div><span>{{ current_establishment.country or 'BURKINA FASO' }}</span><strong>{{ current_establishment.school_name or 'Établissement scolaire' }}</strong>{% if current_establishment.locality %}<small>{{ current_establishment.locality }}</small>{% endif %}</div>
             </div>
-            <div class="tt-print-title"><span>ORGANISATION PÉDAGOGIQUE</span><h1>EMPLOI DU TEMPS</h1><strong>{{ selected_class.name }}</strong>{% if selected_teacher %}<small class="tt-print-teacher">Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}</div>
+            <div class="tt-print-title"><span>ORGANISATION PÉDAGOGIQUE</span><h1>EMPLOI DU TEMPS</h1><strong>{% if all_classes_view %}Toutes les classes{% else %}{{ selected_class.name }}{% endif %}</strong>{% if selected_teacher %}<small class="tt-print-teacher">Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}</div>
             <div class="tt-print-meta"><div><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label }}</strong></div><div><span>CYCLE</span><strong>{{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</strong></div></div>
         </header>
         {% endif %}
         <section class="tt-toolbar no-print">
             <form method="get" action="{{ url_for('timetables.week_view') }}" class="tt-filters">
-                <label><span>Année scolaire</span><select name="year_id" class="form-select" onchange="this.form.submit()">
+                <label><span>Année scolaire</span><select name="year_id" class="form-select" onchange="this.form.class_id.value='';this.form.teacher_id.value='';this.form.submit()">
                     {% for year in years %}<option value="{{ year.id }}" {% if selected_year and year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
                 </select></label>
-                <label><span>Cycle</span><select name="cycle" class="form-select" onchange="this.form.submit()">
+                <label><span>Cycle</span><select name="cycle" class="form-select" onchange="this.form.class_id.value='';this.form.teacher_id.value='';this.form.submit()">
                     {% for code, label in cycle_options %}<option value="{{ code }}" {% if cycle_code == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select></label>
-                <label><span>Enseignant(e)</span><select name="teacher_id" class="form-select" onchange="this.form.submit()">
+                <label><span>Enseignant(e)</span><select name="teacher_id" class="form-select" onchange="this.form.class_id.value='';this.form.submit()">
                     <option value="">Tous les enseignants</option>
                     {% for teacher in teacher_options %}<option value="{{ teacher.id }}" {% if selected_teacher and teacher.id == selected_teacher.id %}selected{% endif %}>{{ teacher.full_name }}</option>{% endfor %}
                 </select></label>
                 <label><span>Classe</span><select name="class_id" class="form-select" onchange="this.form.submit()" {% if not classes %}disabled{% endif %}>
-                    {% for item in classes %}<option value="{{ item.id }}" {% if selected_class and item.id == selected_class.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                    {% if selected_teacher and cycle_code == 'post_secondaire' %}<option value="all" {% if all_classes_view %}selected{% endif %}>Toutes ses classes</option>{% endif %}
+                    {% for item in classes %}<option value="{{ item.id }}" {% if not all_classes_view and selected_class and item.id == selected_class.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
                 </select></label>
             </form>
             {% if selected_class %}
-            <div class="tt-class-heading"><span>EMPLOI DU TEMPS</span><strong>{{ selected_class.name }}</strong>{% if selected_teacher %}<small>Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}<small>{{ selected_year.label }} · {{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</small></div>
+            <div class="tt-class-heading"><span>EMPLOI DU TEMPS</span><strong>{% if all_classes_view %}Toutes les classes{% else %}{{ selected_class.name }}{% endif %}</strong>{% if selected_teacher %}<small>Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}<small>{{ selected_year.label }} · {{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</small></div>
             {% endif %}
         </section>
 
         {% if not classes %}
             {{ empty_state('Aucune classe disponible pour ce cycle', 'Vérifiez le cycle, l’année scolaire active et vos affectations de classes.') }}
         {% elif selected_class %}
-        <section class="tt-week {% if selected_teacher %}tt-teacher-selected{% endif %}" aria-label="Emploi du temps hebdomadaire">
+        <section class="tt-week {% if selected_teacher %}tt-teacher-selected{% endif %} {% if all_classes_view %}tt-all-classes{% endif %}" aria-label="Emploi du temps hebdomadaire{% if selected_teacher %} de {{ selected_teacher.full_name }}{% endif %}">
             {% for day, label in weekdays %}
             <article class="tt-day">
                 <header class="tt-day-head"><span>{{ '%02d'|format(loop.index) }}</span><h2>{{ label }}</h2><small>{{ entries_by_day[day]|length }} créneau(x)</small></header>
@@ -57,6 +58,7 @@
                     {% for entry in entries_by_day[day] %}
                     <div class="tt-entry {% if entry.subject %}tt-subject-entry{% else %}tt-activity-entry{% endif %}">
                         <div class="tt-entry-time"><b>{{ entry.start_time.strftime('%H:%M') }}</b><span>—</span><b>{{ entry.end_time.strftime('%H:%M') }}</b></div>
+                        {% if all_classes_view %}<span class="tt-entry-class">{{ entry.academic_class.name }}</span>{% endif %}
                         <strong class="tt-entry-title">{{ entry.activity }}</strong>
                         {% if entry.teacher %}<span class="tt-entry-teacher">{{ entry.teacher.full_name }}</span>{% endif %}
                         {% if entry.room %}<span class="tt-entry-room">{{ icon('map-pin', 12) }} {{ entry.room }}</span>{% endif %}
@@ -138,6 +140,7 @@
 /* Lisibilité renforcée à l’écran et sur la version imprimée. */
 .tt-filters{grid-template-columns:repeat(4,minmax(125px,1fr))}
 .tt-teacher-selected .tt-entry-teacher{display:none}
+.tt-entry-class{display:inline-block;max-width:100%;margin-bottom:2px;padding:2px 6px;overflow-wrap:anywhere;border-radius:4px;background:#e4eef2;color:#244e61;font-size:.7rem;font-weight:800;line-height:1.2}
 .tt-print-teacher{display:block;margin-top:.8mm;font-size:7.5pt;color:#4b6472;font-weight:700}
 .tt-signature{display:none}
 .tt-week{gap:14px}
@@ -186,6 +189,7 @@
     .tt-entry-time{gap:.5mm;margin-bottom:.6mm;font-size:8pt}
     .tt-entry-time b{padding:.2mm .5mm;background:#e2edf1!important}
     .tt-activity-entry .tt-entry-time b{background:#f6ead8!important}
+    .tt-entry-class{margin-bottom:.4mm;padding:.3mm .7mm;font-size:7pt}
     .tt-entry-title{font-size:9pt;line-height:1.2}
     .tt-entry-teacher,.tt-entry-room,.tt-entry>p{margin-top:.5mm;font-size:7.5pt;line-height:1.15}
     .tt-entry>p{font-size:7pt}

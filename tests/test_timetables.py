@@ -172,6 +172,55 @@ def test_primary_timetable_create_and_conflict_rejection(
         assert TimetableEntry.query.filter_by(class_id=configured_school["cm2_id"]).count() == 1
 
 
+def test_post_secondary_teacher_print_shows_all_classes_together_by_day(
+    app, client, configured_school, network_license
+):
+    with app.app_context():
+        cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
+        ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
+        cm2.cycle_name = ce1.cycle_name = "Post-primaire et Secondaire"
+        db.session.add(
+            TeacherClassAssignment(
+                user_id=configured_school["titulaire_id"],
+                class_id=ce1.id,
+                can_edit_grades=True,
+            )
+        )
+        db.session.commit()
+
+    assert _login_admin(client).status_code == 200
+    page = client.get(
+        f"/emplois-temps?year_id={configured_school['year_id']}&cycle=post_secondaire"
+    )
+    csrf = extract_csrf_token(page.data)
+    cm2_lesson = _slot(
+        configured_school["cm2_id"], configured_school["year_id"], csrf,
+        start="08:00", end="09:00", teacher_id=configured_school["titulaire_id"],
+    )
+    cm2_lesson.update({"cycle": "post_secondaire", "activity": "Cours CM2"})
+    assert client.post("/emplois-temps/enregistrer", data=cm2_lesson, follow_redirects=True).status_code == 200
+
+    ce1_lesson = _slot(
+        configured_school["ce1_id"], configured_school["year_id"], csrf,
+        start="09:00", end="10:00", teacher_id=configured_school["titulaire_id"],
+    )
+    ce1_lesson.update({"cycle": "post_secondaire", "activity": "Cours CE1"})
+    assert client.post("/emplois-temps/enregistrer", data=ce1_lesson, follow_redirects=True).status_code == 200
+
+    schedule = client.get(
+        f"/emplois-temps?year_id={configured_school['year_id']}&cycle=post_secondaire"
+        f"&teacher_id={configured_school['titulaire_id']}"
+    )
+    text = schedule.get_data(as_text=True)
+    assert schedule.status_code == 200
+    assert "Toutes les classes" in text
+    assert 'value="all" selected' in text
+    assert "Cours CM2" in text
+    assert "Cours CE1" in text
+    assert '<span class="tt-entry-class">CM2 A</span>' in text
+    assert '<span class="tt-entry-class">CE1</span>' in text
+
+
 def test_timetable_detects_teacher_overlap_across_classes(
     app, client, configured_school, network_license
 ):
