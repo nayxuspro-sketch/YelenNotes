@@ -7,9 +7,9 @@
     <div>
         <div class="tt-kicker">Organisation pédagogique · Réseau Multiposte</div>
         <h1 class="yn-page-title mb-1">Emplois du temps</h1>
-        <p class="text-muted mb-0">Planifiez la semaine, répartissez les cours et évitez les conflits de classe, d’enseignant et de salle.</p>
+        <p class="text-muted mb-0">Planifiez la semaine, évitez les conflits et filtrez par cycle, enseignant et classe pour imprimer l’emploi du temps des cours de chaque enseignant.</p>
     </div>
-    {% if selected_class %}<button class="btn btn-primary tt-print" type="button" onclick="window.print()">{{ icon('printer', 16) }} Imprimer la semaine</button>{% endif %}
+    {% if selected_class %}<button class="btn btn-primary tt-print" type="button" onclick="window.print()">{{ icon('printer', 16) }} {% if selected_teacher %}Imprimer le planning de {{ selected_teacher.full_name }}{% else %}Imprimer la semaine{% endif %}</button>{% endif %}
 </div>
 
 {% if years %}
@@ -21,7 +21,7 @@
                 {% if current_establishment.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% endif %}
                 <div><span>{{ current_establishment.country or 'BURKINA FASO' }}</span><strong>{{ current_establishment.school_name or 'Établissement scolaire' }}</strong>{% if current_establishment.locality %}<small>{{ current_establishment.locality }}</small>{% endif %}</div>
             </div>
-            <div class="tt-print-title"><span>ORGANISATION PÉDAGOGIQUE</span><h1>EMPLOI DU TEMPS</h1><strong>{{ selected_class.name }}</strong></div>
+            <div class="tt-print-title"><span>ORGANISATION PÉDAGOGIQUE</span><h1>EMPLOI DU TEMPS</h1><strong>{{ selected_class.name }}</strong>{% if selected_teacher %}<small class="tt-print-teacher">Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}</div>
             <div class="tt-print-meta"><div><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label }}</strong></div><div><span>CYCLE</span><strong>{{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</strong></div></div>
         </header>
         {% endif %}
@@ -33,19 +33,23 @@
                 <label><span>Cycle</span><select name="cycle" class="form-select" onchange="this.form.submit()">
                     {% for code, label in cycle_options %}<option value="{{ code }}" {% if cycle_code == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select></label>
-                <label><span>Classe</span><select name="class_id" class="form-select" onchange="this.form.submit()">
+                <label><span>Enseignant(e)</span><select name="teacher_id" class="form-select" onchange="this.form.submit()">
+                    <option value="">Tous les enseignants</option>
+                    {% for teacher in teacher_options %}<option value="{{ teacher.id }}" {% if selected_teacher and teacher.id == selected_teacher.id %}selected{% endif %}>{{ teacher.full_name }}</option>{% endfor %}
+                </select></label>
+                <label><span>Classe</span><select name="class_id" class="form-select" onchange="this.form.submit()" {% if not classes %}disabled{% endif %}>
                     {% for item in classes %}<option value="{{ item.id }}" {% if selected_class and item.id == selected_class.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
                 </select></label>
             </form>
             {% if selected_class %}
-            <div class="tt-class-heading"><span>EMPLOI DU TEMPS</span><strong>{{ selected_class.name }}</strong><small>{{ selected_year.label }} · {{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</small></div>
+            <div class="tt-class-heading"><span>EMPLOI DU TEMPS</span><strong>{{ selected_class.name }}</strong>{% if selected_teacher %}<small>Enseignant(e) : {{ selected_teacher.full_name }}</small>{% endif %}<small>{{ selected_year.label }} · {{ 'Primaire' if cycle_code == 'primaire' else 'Post-primaire & secondaire' }}</small></div>
             {% endif %}
         </section>
 
         {% if not classes %}
             {{ empty_state('Aucune classe disponible pour ce cycle', 'Vérifiez le cycle, l’année scolaire active et vos affectations de classes.') }}
         {% elif selected_class %}
-        <section class="tt-week" aria-label="Emploi du temps hebdomadaire">
+        <section class="tt-week {% if selected_teacher %}tt-teacher-selected{% endif %}" aria-label="Emploi du temps hebdomadaire">
             {% for day, label in weekdays %}
             <article class="tt-day">
                 <header class="tt-day-head"><span>{{ '%02d'|format(loop.index) }}</span><h2>{{ label }}</h2><small>{{ entries_by_day[day]|length }} créneau(x)</small></header>
@@ -59,7 +63,7 @@
                         {% if entry.notes %}<p>{{ entry.notes }}</p>{% endif %}
                         {% if can_update or can_delete %}
                         <div class="tt-entry-actions no-print">
-                            {% if can_update %}<a class="btn btn-sm btn-light" href="{{ url_for('timetables.week_view', year_id=selected_year.id, cycle=cycle_code, class_id=selected_class.id, edit_id=entry.id) }}" aria-label="Modifier {{ entry.activity }}">{{ icon('pencil', 13) }}</a>{% endif %}
+                            {% if can_update %}<a class="btn btn-sm btn-light" href="{{ url_for('timetables.week_view', year_id=selected_year.id, cycle=cycle_code, class_id=selected_class.id, teacher_id=selected_teacher.id if selected_teacher else None, edit_id=entry.id) }}" aria-label="Modifier {{ entry.activity }}">{{ icon('pencil', 13) }}</a>{% endif %}
                             {% if can_delete %}<form method="post" action="{{ url_for('timetables.delete_entry', entry_id=entry.id) }}" onsubmit="return confirm('Supprimer ce créneau ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-light text-danger" type="submit" aria-label="Supprimer {{ entry.activity }}">{{ icon('trash-2', 13) }}</button></form>{% endif %}
                         </div>
                         {% endif %}
@@ -70,6 +74,10 @@
             {% endfor %}
         </section>
         <div class="tt-legend"><span><i class="legend-subject"></i> Cours / matière</span><span><i class="legend-activity"></i> Activité ou temps collectif</span><small>Les horaires sont hebdomadaires et rattachés à l’année scolaire sélectionnée.</small></div>
+        <footer class="tt-signature">
+            <div class="tt-signature-place">Fait à <strong>{{ current_establishment.locality or '........................' }}</strong>, le <strong>{{ signature_date.strftime('%d/%m/%Y') }}</strong></div>
+            <div class="tt-signature-block"><span>{{ cycle_signatory.title }}</span><strong>{{ cycle_signatory.name or 'Nom du responsable du cycle' }}</strong><i></i><small>Signature</small></div>
+        </footer>
         {% endif %}
     </main>
 
@@ -124,6 +132,10 @@
 @media(max-width:540px){.tt-filters{grid-template-columns:1fr}.tt-week{grid-template-columns:1fr}.tt-legend small{flex-basis:100%;margin-left:0}.tt-editor{margin-top:16px}}
 
 /* Lisibilité renforcée à l’écran et sur la version imprimée. */
+.tt-filters{grid-template-columns:repeat(4,minmax(125px,1fr))}
+.tt-teacher-selected .tt-entry-teacher{display:none}
+.tt-print-teacher{display:block;margin-top:.8mm;font-size:7.5pt;color:#4b6472;font-weight:700}
+.tt-signature{display:none}
 .tt-week{gap:14px}
 .tt-day{border-color:#cfdae0;box-shadow:0 5px 18px #18394c0b}
 .tt-day-head{grid-template-columns:34px 1fr auto;gap:10px;padding:13px 14px;background:#174e61;border-bottom-color:#174e61}
@@ -147,6 +159,8 @@
 .tt-legend small{color:#657984;font-size:.76rem}
 @media(max-width:1240px){.tt-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.tt-week{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.tt-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.tt-filters{grid-template-columns:1fr}}
 @media(max-width:580px){.tt-week{grid-template-columns:1fr}.tt-day-head{padding:12px}.tt-day-body{padding:10px}.tt-entry-title{font-size:1rem}}
 @media print{
     .tt-print-masthead{grid-template-columns:1fr 1.1fr 1fr;gap:3mm;margin-bottom:2mm;padding-bottom:2mm}
@@ -175,6 +189,14 @@
     .tt-legend{gap:3mm;margin-top:1.5mm;font-size:7pt}
     .tt-legend i{width:2mm;height:2mm}
     .tt-legend small{font-size:6.5pt}
+    .tt-signature{display:flex;align-items:flex-end;justify-content:space-between;gap:5mm;margin-top:2mm;padding-top:1.5mm;border-top:.5pt solid #cbd7dd;break-inside:avoid;page-break-inside:avoid}
+    .tt-signature-place{font-size:8pt;color:#405d6b}
+    .tt-signature-place strong{color:#17384b}
+    .tt-signature-block{display:flex;flex-direction:column;align-items:center;min-width:55mm;max-width:90mm;text-align:center;color:#17384b}
+    .tt-signature-block span{font-size:8.5pt;font-weight:700}
+    .tt-signature-block strong{font-size:9pt}
+    .tt-signature-block i{width:85%;height:8mm;border-bottom:.7pt solid #667d88}
+    .tt-signature-block small{font-size:7pt;color:#526b78}
 }
 </style>
 {% endblock %}

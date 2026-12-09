@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 import unicodedata
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -11,7 +11,8 @@ from sqlalchemy import select
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, SchoolYear, Subject, TeacherClassAssignment, TimetableEntry, User
+from yelen_notes.models import AcademicClass, EstablishmentSettings, SchoolYear, Subject, TeacherClassAssignment, TimetableEntry, User
+from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.security import (
     get_accessible_classes_query,
     get_accessible_years_query,
@@ -236,7 +237,28 @@ def week_view():
     cycle_code = request.args.get("cycle", CYCLE_PRIMARY)
     if cycle_code not in {CYCLE_PRIMARY, CYCLE_POST_SECONDARY}:
         cycle_code = CYCLE_PRIMARY
-    classes = _class_options(selected_year, cycle_code)
+    cycle_classes = _class_options(selected_year, cycle_code)
+    teachers_by_class = {
+        item.id: _available_teachers(item)
+        for item in cycle_classes
+    }
+    teacher_map = {
+        teacher.id: teacher
+        for class_teachers in teachers_by_class.values()
+        for teacher in class_teachers
+    }
+    teacher_options = sorted(
+        teacher_map.values(),
+        key=lambda teacher: (teacher.full_name.casefold(), teacher.id),
+    )
+    requested_teacher_id = request.args.get("teacher_id", type=int)
+    selected_teacher = teacher_map.get(requested_teacher_id)
+    classes = cycle_classes
+    if selected_teacher:
+        classes = [
+            item for item in cycle_classes
+            if selected_teacher.id in {teacher.id for teacher in teachers_by_class[item.id]}
+        ]
     requested_class_id = request.args.get("class_id", type=int)
     selected_class = next((item for item in classes if item.id == requested_class_id), None)
     if selected_class is None and classes:
@@ -257,6 +279,22 @@ def week_view():
         edit_entry = candidate
         selected_class = candidate.academic_class
 
+    cycle_signatory = None
+    if selected_class:
+        cycle_name = selected_class.cycle_name or (
+            selected_class.educational_cycle.name if selected_class.educational_cycle else ""
+        )
+        settings = EstablishmentSettings.get_singleton()
+        cycle_signatory = cycle_director_for(
+            settings,
+            cycle_name,
+            establishment_id=(
+                selected_class.establishment_id
+                or selected_class.school_year.establishment_id
+                or get_current_establishment_id(current_user)
+            ),
+        ) or {"title": "Responsable du cycle", "name": ""}
+
     entries = []
     entries_by_day = {day: [] for day, _label in WEEKDAYS}
     if selected_year and selected_class:
@@ -269,6 +307,8 @@ def week_view():
             .all()
         )
         for entry in entries:
+            if selected_teacher and entry.teacher_id != selected_teacher.id:
+                continue
             entries_by_day[entry.weekday].append(entry)
 
     subjects = (
@@ -287,7 +327,11 @@ def week_view():
         cycle_options=CYCLE_OPTIONS,
         cycle_code=cycle_code,
         classes=classes,
+        teacher_options=teacher_options,
+        selected_teacher=selected_teacher,
         selected_class=selected_class,
+        cycle_signatory=cycle_signatory,
+        signature_date=date.today(),
         weekdays=WEEKDAYS,
         entries=entries,
         entries_by_day=entries_by_day,

@@ -1,8 +1,10 @@
 """Tests fonctionnels du module emplois du temps réservé au réseau multiposte."""
 
+from datetime import date
+
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, LicenseFeatureAvailability, TeacherClassAssignment, TimetableEntry, utcnow_naive
+from yelen_notes.models import AcademicClass, EstablishmentSettings, LicenseFeatureAvailability, TeacherClassAssignment, TimetableEntry, utcnow_naive
 from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.models import LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE
 
@@ -47,6 +49,81 @@ def test_timetable_feature_is_hard_gated_to_network_license(app):
         db.session.commit()
         assert not is_feature_enabled("timetables", LICENSE_MONOPOSTE)
         assert is_feature_enabled("timetables", LICENSE_MULTIPOSTE)
+
+
+def test_teacher_timetable_print_filter_matches_teacher_and_selected_class(
+    app, client, configured_school, network_license
+):
+    with app.app_context():
+        cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
+        ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
+        cm2.cycle_name = ce1.cycle_name = "Primaire"
+        settings = EstablishmentSettings.get_singleton()
+        settings.locality = "Ouagadougou"
+        settings.cycle_directors_json = (
+            '{"Primaire":{"title":"Responsable du cycle primaire",'
+            '"name":"Mme Awa SAWADOGO"}}'
+        )
+        db.session.add(
+            TeacherClassAssignment(
+                user_id=configured_school["titulaire_id"],
+                class_id=ce1.id,
+                can_edit_grades=True,
+            )
+        )
+        db.session.commit()
+
+    assert _login_admin(client).status_code == 200
+    page = client.get(
+        f"/emplois-temps?year_id={configured_school['year_id']}&cycle=primaire&class_id={configured_school['cm2_id']}"
+    )
+    csrf = extract_csrf_token(page.data)
+
+    cm2_lesson = _slot(
+        configured_school["cm2_id"], configured_school["year_id"], csrf,
+        start="08:00", end="09:00", teacher_id=configured_school["titulaire_id"],
+    )
+    cm2_lesson["activity"] = "Lecture CM2"
+    assert client.post("/emplois-temps/enregistrer", data=cm2_lesson, follow_redirects=True).status_code == 200
+
+    unassigned = _slot(
+        configured_school["cm2_id"], configured_school["year_id"], csrf,
+        start="09:00", end="10:00",
+    )
+    unassigned["activity"] = "Activité sans enseignant"
+    assert client.post("/emplois-temps/enregistrer", data=unassigned, follow_redirects=True).status_code == 200
+
+    ce1_lesson = _slot(
+        configured_school["ce1_id"], configured_school["year_id"], csrf,
+        start="10:00", end="11:00", teacher_id=configured_school["titulaire_id"],
+    )
+    ce1_lesson["activity"] = "Calcul CE1"
+    assert client.post("/emplois-temps/enregistrer", data=ce1_lesson, follow_redirects=True).status_code == 200
+
+    teacher_url = (
+        f"/emplois-temps?year_id={configured_school['year_id']}&cycle=primaire"
+        f"&teacher_id={configured_school['titulaire_id']}&class_id={configured_school['cm2_id']}"
+    )
+    cm2_page = client.get(teacher_url)
+    cm2_text = cm2_page.get_data(as_text=True)
+    assert cm2_page.status_code == 200
+    assert "Titulaire CM2" in cm2_text
+    assert "Responsable du cycle primaire" in cm2_text
+    assert "Mme Awa SAWADOGO" in cm2_text
+    assert "Fait à <strong>Ouagadougou</strong>, le" in cm2_text
+    assert date.today().strftime("%d/%m/%Y") in cm2_text
+    assert "Lecture CM2" in cm2_text
+    assert "Activité sans enseignant" not in cm2_text
+    assert "Calcul CE1" not in cm2_text
+
+    ce1_page = client.get(teacher_url.replace(
+        f"class_id={configured_school['cm2_id']}",
+        f"class_id={configured_school['ce1_id']}",
+    ))
+    ce1_text = ce1_page.get_data(as_text=True)
+    assert ce1_page.status_code == 200
+    assert "Calcul CE1" in ce1_text
+    assert "Lecture CM2" not in ce1_text
 
 
 def test_primary_timetable_create_and_conflict_rejection(
