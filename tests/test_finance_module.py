@@ -574,6 +574,9 @@ def test_accounting_recovery_tab_shows_rubric_totals_and_rate(app, client, confi
     assert "ÉTAT DU RECOUVREMENT" in text
     assert "collection-print-summary" in text
     assert "size:A4 portrait;margin:12mm" in text
+    assert "color-scheme:light!important" in text
+    assert "#accounting-recovery .collection-card .card-body{background:#fff!important;color:#17384b!important}" in text
+    assert ".collection-card .small{font-size:9pt!important}" in text
     assert "Scolarité" in text
     assert "Tranche de rentrée" in text
     assert "20000,00 FCFA" in text

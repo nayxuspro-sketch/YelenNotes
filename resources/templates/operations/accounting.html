@@ -311,47 +311,62 @@
 
 @page{size:A4 portrait;margin:12mm}
 @media print{
-    html,body{background:#fff!important;color:#1a3545!important;font-family:Arial,Helvetica,sans-serif!important;font-size:9pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    html,body{background:#fff!important;color:#1a3545!important;color-scheme:light!important;font-family:Arial,Helvetica,sans-serif!important;font-size:9pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .yn-sidebar,.yn-topbar,nav,.accounting-page-head,#accounting-tabs,#accounting-journal,.no-print{display:none!important}
     .yn-app-shell,main,.container,.container-fluid,.tab-content{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
-    #accounting-recovery,#accounting-recovery.tab-pane{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:0!important;opacity:1!important;visibility:visible!important;transform:none!important}
+    #accounting-recovery,#accounting-recovery.tab-pane{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:0!important;opacity:1!important;visibility:visible!important;transform:none!important;background:#fff!important;color:#17384b!important;color-scheme:light!important}
+    #accounting-recovery .collection-card,
+    #accounting-recovery .collection-card .card-header,
+    #accounting-recovery .collection-card .card-body{background:#fff!important;color:#17384b!important}
+    #accounting-recovery .collection-card .bg-light{background:#f4f7f8!important;color:#17384b!important}
+    #accounting-recovery .collection-card .bg-success-subtle{background:#eaf4ed!important;color:#214f37!important}
+    #accounting-recovery .collection-card .bg-warning-subtle{background:#fbf2e2!important;color:#624919!important}
+    #accounting-recovery .collection-card .bg-primary-subtle{background:#edf3f8!important;color:#234e6b!important}
+    #accounting-recovery .collection-card .text-muted{color:#586d78!important}
+    #accounting-recovery .collection-card .text-dark{color:#17384b!important}
+    #accounting-recovery .collection-card .text-success,
+    #accounting-recovery .collection-card .text-success-emphasis{color:#236544!important}
+    #accounting-recovery .collection-card .text-warning-emphasis{color:#75551f!important}
+    #accounting-recovery .collection-card .text-primary{color:#275b7d!important}
+    #accounting-recovery .collection-card .badge.text-bg-secondary{background:#e7ecef!important;color:#405560!important}
+    #accounting-recovery .collection-card .progress{background:#e4eaed!important}
     .collection-print-head{display:grid!important;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:5mm;margin-bottom:5mm;padding:0 0 4mm;border-bottom:1.5pt solid #174e61;position:relative}
     .collection-print-head:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:28mm;height:2pt;background:#c18a45}
     .collection-print-brand{display:flex;align-items:center;gap:2.5mm;min-width:0}
     .collection-print-brand img{width:14mm;height:14mm;object-fit:contain}
     .collection-print-brand>div,.collection-print-meta{display:flex;flex-direction:column;gap:1mm}
-    .collection-print-brand span,.collection-print-meta span{font-size:7pt;font-weight:800;letter-spacing:.08em;color:#71838d}
-    .collection-print-brand strong{font-size:10pt;color:#17384b}
-    .collection-print-brand small{font-size:8pt;color:#5e7380}
+    .collection-print-brand span,.collection-print-meta span{font-size:8pt;font-weight:800;letter-spacing:.08em;color:#566d78}
+    .collection-print-brand strong{font-size:11pt;color:#17384b}
+    .collection-print-brand small{font-size:9pt;color:#4e6470}
     .collection-print-title{text-align:center}
-    .collection-print-title>span{font-size:7pt;font-weight:800;letter-spacing:.12em;color:#a87538}
-    .collection-print-title h1{margin:1.5mm 0;font-size:16pt;line-height:1.1;font-weight:900;letter-spacing:.035em;color:#17384b}
-    .collection-print-title strong{font-size:9pt;color:#426170}
+    .collection-print-title>span{font-size:8pt;font-weight:800;letter-spacing:.12em;color:#8a5b23}
+    .collection-print-title h1{margin:1.5mm 0;font-size:17pt;line-height:1.1;font-weight:900;letter-spacing:.035em;color:#17384b}
+    .collection-print-title strong{font-size:10pt;color:#35596b}
     .collection-print-meta{align-items:flex-end;text-align:right}
-    .collection-print-meta strong{font-size:9pt;color:#17384b}
+    .collection-print-meta strong{font-size:10pt;color:#17384b}
     .collection-print-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.5mm;margin:0 0 5mm}
     .collection-print-summary>div{display:flex;flex-direction:column;gap:1.5mm;min-width:0;padding:3mm;border:1px solid #d9e3e7;border-radius:2mm;background:#f6f9fa!important}
     .collection-print-summary>div:nth-child(2){background:#eff7f2!important;border-color:#d4e7db}
     .collection-print-summary>div:nth-child(3){background:#fcf5e9!important;border-color:#ede0c9}
-    .collection-print-summary>div>span{font-size:7pt;font-weight:800;letter-spacing:.05em;color:#6a7e88}
-    .collection-print-summary>div>strong{font-size:12pt;line-height:1.15;color:#183c50;overflow-wrap:anywhere}
+    .collection-print-summary>div>span{font-size:8pt;font-weight:800;letter-spacing:.05em;color:#526976}
+    .collection-print-summary>div>strong{font-size:13pt;line-height:1.15;color:#183c50;overflow-wrap:anywhere}
     .collection-screen-heading{display:none!important}
     .collection-cards-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm!important;margin:0!important}
     .collection-card-column{display:block!important;width:auto!important;max-width:none!important;padding:0!important;break-inside:avoid;page-break-inside:avoid}
     .collection-card{height:auto!important;min-height:0!important;border:1px solid #d1dce1!important;border-top:1.3mm solid #174e61!important;border-radius:2mm!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
     .collection-card .card-header{padding:3mm 3mm 1.5mm!important}
     .collection-card .card-body{padding:2mm 3mm 3mm!important}
-    .collection-card .h5{font-size:11pt;font-weight:800;color:#17384b}
-    .collection-card .small{font-size:8pt!important}
-    .collection-card .p-3{padding:2.2mm!important;border:1px solid #e3e9ec}
+    .collection-card .h5{font-size:12pt;font-weight:800;color:#17384b}
+    .collection-card .small{font-size:9pt!important}
+    .collection-card .p-3{padding:2.4mm!important;border:1px solid #d7e0e4}
     .collection-card .bg-light{background:#f7f9fa!important}
     .collection-card .bg-success-subtle{background:#eff7f2!important}
     .collection-card .bg-warning-subtle{background:#fcf5e9!important}
     .collection-card .bg-primary-subtle{background:#eff4f8!important}
-    .collection-card strong.fs-6{font-size:9pt!important;line-height:1.25}
+    .collection-card strong.fs-6{font-size:10pt!important;line-height:1.25}
     .collection-card .progress{height:2.2mm;background:#e7edef!important}
     .collection-card .progress-bar{background:#3c8061!important}
-    .collection-report-note{margin-top:5mm!important;padding-top:2mm;border-top:1px solid #dce4e8;font-size:7.5pt!important;color:#657983!important}
+    .collection-report-note{margin-top:5mm!important;padding-top:2mm;border-top:1px solid #dce4e8;font-size:8.5pt!important;color:#4e6470!important}
 }
 </style>
 {% endblock %}
