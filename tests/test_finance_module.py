@@ -570,6 +570,10 @@ def test_accounting_recovery_tab_shows_rubric_totals_and_rate(app, client, confi
     text = page.get_data(as_text=True)
     assert 'id="accounting-recovery" role="tabpanel"' in text
     assert "Recouvrement par rubrique" in text
+    assert "Imprimer la fiche" in text
+    assert "ÉTAT DU RECOUVREMENT" in text
+    assert "collection-print-summary" in text
+    assert "size:A4 portrait;margin:12mm" in text
     assert "Scolarité" in text
     assert "Tranche de rentrée" in text
     assert "20000,00 FCFA" in text

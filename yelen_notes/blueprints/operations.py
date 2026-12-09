@@ -1111,6 +1111,16 @@ def accounting_manage():
                 "rate": recovery_rate,
             })
 
+    fee_collection_totals = {
+        "due": sum((item["due"] for item in fee_collection_cards), Decimal("0.00")),
+        "covered": sum((item["covered"] for item in fee_collection_cards), Decimal("0.00")),
+        "remaining": sum((item["remaining"] for item in fee_collection_cards), Decimal("0.00")),
+    }
+    fee_collection_totals["rate"] = (
+        (fee_collection_totals["covered"] * Decimal("100") / fee_collection_totals["due"]).quantize(Decimal("0.1"))
+        if fee_collection_totals["due"] > 0
+        else None
+    )
     active_accounting_tab = "recovery" if request.args.get("tab") == "recovery" else "journal"
 
     return render_template(
@@ -1119,6 +1129,8 @@ def accounting_manage():
         accounting_years=accounting_years,
         summary_year=summary_year,
         fee_collection_cards=fee_collection_cards,
+        fee_collection_totals=fee_collection_totals,
+        collection_report_date=date.today(),
         active_accounting_tab=active_accounting_tab,
         student_receipts=student_receipts,
         receipt_summaries=receipt_summaries,

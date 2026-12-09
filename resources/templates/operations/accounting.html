@@ -3,7 +3,7 @@
 {% block title %}Comptabilité scolaire{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
+<div class="accounting-page-head d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
     <div>
         <h1 class="yn-page-title mb-1">Comptabilité scolaire & Suivi des paiements</h1>
         <p class="text-muted small mb-0">Gestion rigoureuse des recettes, règlements de scolarité, cotisations et dépenses de fonctionnement.</p>
@@ -231,26 +231,41 @@
 </div>
 
 <div class="tab-pane fade {% if active_accounting_tab == 'recovery' %}show active{% endif %}" id="accounting-recovery" role="tabpanel" aria-labelledby="accounting-recovery-tab" tabindex="0">
-    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <header class="collection-print-head">
+        <div class="collection-print-brand">
+            {% if current_establishment.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="">{% endif %}
+            <div><span>{{ current_establishment.country or 'BURKINA FASO' }}</span><strong>{{ current_establishment.school_name or 'Établissement scolaire' }}</strong>{% if current_establishment.locality %}<small>{{ current_establishment.locality }}</small>{% endif %}</div>
+        </div>
+        <div class="collection-print-title"><span>COMPTABILITÉ SCOLAIRE</span><h1>ÉTAT DU RECOUVREMENT</h1><strong>Par rubrique de paiement</strong></div>
+        <div class="collection-print-meta"><span>ANNÉE SCOLAIRE</span><strong>{{ summary_year.label if summary_year else '—' }}</strong><span>ÉDITÉ LE</span><strong>{{ collection_report_date | date_fr }}</strong></div>
+    </header>
+    <section class="collection-print-summary" aria-label="Synthèse générale du recouvrement">
+        <div><span>SOMME DUE</span><strong>{{ fee_collection_totals.due | dec_fr(2) }} FCFA</strong></div>
+        <div><span>SOMME COUVERTE</span><strong>{{ fee_collection_totals.covered | dec_fr(2) }} FCFA</strong></div>
+        <div><span>RESTE À COUVRIR</span><strong>{{ fee_collection_totals.remaining | dec_fr(2) }} FCFA</strong></div>
+        <div><span>TAUX GLOBAL</span><strong>{% if fee_collection_totals.rate is not none %}{{ fee_collection_totals.rate | dec_fr(1) }} %{% else %}—{% endif %}</strong></div>
+    </section>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3 collection-screen-heading">
         <div>
             <h2 class="h4 mb-1">Recouvrement par rubrique</h2>
             <p class="text-muted small mb-0">Montants cumulés selon les élèves inscrits pendant l’année et le niveau concerné.</p>
         </div>
-        <form method="get" action="{{ url_for('operations.accounting_manage') }}" class="d-flex flex-wrap align-items-end gap-2">
+        <form method="get" action="{{ url_for('operations.accounting_manage') }}" class="d-flex flex-wrap align-items-end gap-2 no-print">
             <input type="hidden" name="tab" value="recovery">
             <label class="small fw-semibold" for="summary-year">Année scolaire</label>
             <select class="form-select form-select-sm" id="summary-year" name="summary_year_id" onchange="this.form.submit()" {% if not accounting_years %}disabled{% endif %}>
                 {% for year in accounting_years %}<option value="{{ year.id }}" {% if summary_year and year.id == summary_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
             </select>
+            <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche</button>
         </form>
     </div>
     {% if not summary_year %}
     <div class="alert alert-info">Aucune année scolaire n’est configurée pour cet établissement.</div>
     {% elif fee_collection_cards %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3 collection-cards-grid">
         {% for item in fee_collection_cards %}
-        <div class="col">
-            <article class="card h-100 border-0 shadow-sm">
+        <div class="col collection-card-column">
+            <article class="card h-100 border-0 shadow-sm collection-card">
                 <div class="card-header bg-white border-0 pb-0">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div class="min-w-0">
@@ -283,6 +298,60 @@
     {% else %}
     <div class="alert alert-light border">Aucune rubrique de paiement n’est configurée pour {{ summary_year.label }}.</div>
     {% endif %}
+    <p class="collection-report-note small text-muted mt-3 mb-0">La somme due est calculée à partir du montant de chaque rubrique et du nombre d’élèves inscrits au niveau concerné. Le taux global correspond à la somme couverte divisée par la somme due.</p>
 </div>
 </div>
+
+<style>
+.collection-print-head,.collection-print-summary{display:none}
+.collection-card{overflow:hidden;border-top:3px solid #174e61!important;border-radius:12px}
+.collection-card .card-header{padding:1.1rem 1.1rem .6rem}
+.collection-card .card-body{padding:1rem 1.1rem 1.1rem}
+.collection-report-note{max-width:900px}
+
+@page{size:A4 portrait;margin:12mm}
+@media print{
+    html,body{background:#fff!important;color:#1a3545!important;font-family:Arial,Helvetica,sans-serif!important;font-size:9pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .yn-sidebar,.yn-topbar,nav,.accounting-page-head,#accounting-tabs,#accounting-journal,.no-print{display:none!important}
+    .yn-app-shell,main,.container,.container-fluid,.tab-content{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+    #accounting-recovery,#accounting-recovery.tab-pane{display:block!important;position:static!important;width:100%!important;margin:0!important;padding:0!important;opacity:1!important;visibility:visible!important;transform:none!important}
+    .collection-print-head{display:grid!important;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:5mm;margin-bottom:5mm;padding:0 0 4mm;border-bottom:1.5pt solid #174e61;position:relative}
+    .collection-print-head:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:28mm;height:2pt;background:#c18a45}
+    .collection-print-brand{display:flex;align-items:center;gap:2.5mm;min-width:0}
+    .collection-print-brand img{width:14mm;height:14mm;object-fit:contain}
+    .collection-print-brand>div,.collection-print-meta{display:flex;flex-direction:column;gap:1mm}
+    .collection-print-brand span,.collection-print-meta span{font-size:7pt;font-weight:800;letter-spacing:.08em;color:#71838d}
+    .collection-print-brand strong{font-size:10pt;color:#17384b}
+    .collection-print-brand small{font-size:8pt;color:#5e7380}
+    .collection-print-title{text-align:center}
+    .collection-print-title>span{font-size:7pt;font-weight:800;letter-spacing:.12em;color:#a87538}
+    .collection-print-title h1{margin:1.5mm 0;font-size:16pt;line-height:1.1;font-weight:900;letter-spacing:.035em;color:#17384b}
+    .collection-print-title strong{font-size:9pt;color:#426170}
+    .collection-print-meta{align-items:flex-end;text-align:right}
+    .collection-print-meta strong{font-size:9pt;color:#17384b}
+    .collection-print-summary{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.5mm;margin:0 0 5mm}
+    .collection-print-summary>div{display:flex;flex-direction:column;gap:1.5mm;min-width:0;padding:3mm;border:1px solid #d9e3e7;border-radius:2mm;background:#f6f9fa!important}
+    .collection-print-summary>div:nth-child(2){background:#eff7f2!important;border-color:#d4e7db}
+    .collection-print-summary>div:nth-child(3){background:#fcf5e9!important;border-color:#ede0c9}
+    .collection-print-summary>div>span{font-size:7pt;font-weight:800;letter-spacing:.05em;color:#6a7e88}
+    .collection-print-summary>div>strong{font-size:12pt;line-height:1.15;color:#183c50;overflow-wrap:anywhere}
+    .collection-screen-heading{display:none!important}
+    .collection-cards-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm!important;margin:0!important}
+    .collection-card-column{display:block!important;width:auto!important;max-width:none!important;padding:0!important;break-inside:avoid;page-break-inside:avoid}
+    .collection-card{height:auto!important;min-height:0!important;border:1px solid #d1dce1!important;border-top:1.3mm solid #174e61!important;border-radius:2mm!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
+    .collection-card .card-header{padding:3mm 3mm 1.5mm!important}
+    .collection-card .card-body{padding:2mm 3mm 3mm!important}
+    .collection-card .h5{font-size:11pt;font-weight:800;color:#17384b}
+    .collection-card .small{font-size:8pt!important}
+    .collection-card .p-3{padding:2.2mm!important;border:1px solid #e3e9ec}
+    .collection-card .bg-light{background:#f7f9fa!important}
+    .collection-card .bg-success-subtle{background:#eff7f2!important}
+    .collection-card .bg-warning-subtle{background:#fcf5e9!important}
+    .collection-card .bg-primary-subtle{background:#eff4f8!important}
+    .collection-card strong.fs-6{font-size:9pt!important;line-height:1.25}
+    .collection-card .progress{height:2.2mm;background:#e7edef!important}
+    .collection-card .progress-bar{background:#3c8061!important}
+    .collection-report-note{margin-top:5mm!important;padding-top:2mm;border-top:1px solid #dce4e8;font-size:7.5pt!important;color:#657983!important}
+}
+</style>
 {% endblock %}
