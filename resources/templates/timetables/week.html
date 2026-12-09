@@ -75,8 +75,12 @@
         </section>
         <div class="tt-legend"><span><i class="legend-subject"></i> Cours / matière</span><span><i class="legend-activity"></i> Activité ou temps collectif</span><small>Les horaires sont hebdomadaires et rattachés à l’année scolaire sélectionnée.</small></div>
         <footer class="tt-signature">
-            <div class="tt-signature-place">Fait à <strong>{{ current_establishment.locality or '........................' }}</strong>, le <strong>{{ signature_date.strftime('%d/%m/%Y') }}</strong></div>
-            <div class="tt-signature-block"><span>{{ cycle_signatory.title }}</span><strong>{{ cycle_signatory.name or 'Nom du responsable du cycle' }}</strong><i></i><small>Signature</small></div>
+            <div class="tt-signature-block">
+                <span class="tt-signature-place">Fait à <b>{{ current_establishment.locality or '........................' }}</b>, le <b>{{ signature_date.strftime('%d/%m/%Y') }}</b></span>
+                <strong class="tt-signature-title">{{ cycle_signatory.title }}</strong>
+                <i aria-hidden="true"></i>
+                <b class="tt-signature-name">{{ cycle_signatory.name or 'Nom du responsable du cycle' }}</b>
+            </div>
         </footer>
         {% endif %}
     </main>
@@ -189,14 +193,13 @@
     .tt-legend{gap:3mm;margin-top:1.5mm;font-size:7pt}
     .tt-legend i{width:2mm;height:2mm}
     .tt-legend small{font-size:6.5pt}
-    .tt-signature{display:flex;align-items:flex-end;justify-content:space-between;gap:5mm;margin-top:2mm;padding-top:1.5mm;border-top:.5pt solid #cbd7dd;break-inside:avoid;page-break-inside:avoid}
-    .tt-signature-place{font-size:8pt;color:#405d6b}
-    .tt-signature-place strong{color:#17384b}
-    .tt-signature-block{display:flex;flex-direction:column;align-items:center;min-width:55mm;max-width:90mm;text-align:center;color:#17384b}
-    .tt-signature-block span{font-size:8.5pt;font-weight:700}
-    .tt-signature-block strong{font-size:9pt}
-    .tt-signature-block i{width:85%;height:8mm;border-bottom:.7pt solid #667d88}
-    .tt-signature-block small{font-size:7pt;color:#526b78}
+    .tt-signature{display:flex;justify-content:flex-end;margin-top:2mm;padding-top:1.5mm;border-top:.5pt solid #cbd7dd;break-inside:avoid;page-break-inside:avoid}
+    .tt-signature-block{display:flex;flex-direction:column;align-items:center;min-width:65mm;max-width:100mm;text-align:center;color:#17384b}
+    .tt-signature-place{margin-bottom:1mm;font-size:8pt;font-weight:400;color:#405d6b}
+    .tt-signature-place b{color:#17384b}
+    .tt-signature-title{font-size:8.5pt}
+    .tt-signature-block i{width:85%;height:14mm;border-bottom:.7pt solid #667d88}
+    .tt-signature-name{font-size:9pt}
 }
 </style>
 {% endblock %}

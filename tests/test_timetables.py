@@ -110,8 +110,10 @@ def test_teacher_timetable_print_filter_matches_teacher_and_selected_class(
     assert "Titulaire CM2" in cm2_text
     assert "Responsable du cycle primaire" in cm2_text
     assert "Mme Awa SAWADOGO" in cm2_text
-    assert "Fait à <strong>Ouagadougou</strong>, le" in cm2_text
+    assert "Fait à <b>Ouagadougou</b>, le" in cm2_text
     assert date.today().strftime("%d/%m/%Y") in cm2_text
+    assert cm2_text.index("Fait à") < cm2_text.index("Responsable du cycle primaire") < cm2_text.index("Mme Awa SAWADOGO")
+    assert ".tt-signature-block i{width:85%;height:14mm" in cm2_text
     assert "Lecture CM2" in cm2_text
     assert "Activité sans enseignant" not in cm2_text
     assert "Calcul CE1" not in cm2_text
