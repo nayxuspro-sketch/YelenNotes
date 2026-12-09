@@ -27,6 +27,13 @@
     </div>
 </div>
 
+<ul class="nav nav-tabs mb-4" id="accounting-tabs" role="tablist">
+    <li class="nav-item" role="presentation"><button class="nav-link {% if active_accounting_tab == 'journal' %}active{% endif %}" id="accounting-journal-tab" data-bs-toggle="tab" data-bs-target="#accounting-journal" type="button" role="tab" aria-controls="accounting-journal" aria-selected="{{ 'true' if active_accounting_tab == 'journal' else 'false' }}">Journal et reçus</button></li>
+    <li class="nav-item" role="presentation"><button class="nav-link {% if active_accounting_tab == 'recovery' %}active{% endif %}" id="accounting-recovery-tab" data-bs-toggle="tab" data-bs-target="#accounting-recovery" type="button" role="tab" aria-controls="accounting-recovery" aria-selected="{{ 'true' if active_accounting_tab == 'recovery' else 'false' }}">Recouvrement par rubrique</button></li>
+</ul>
+<div class="tab-content" id="accounting-tab-content">
+<div class="tab-pane fade {% if active_accounting_tab == 'journal' %}show active{% endif %}" id="accounting-journal" role="tabpanel" aria-labelledby="accounting-journal-tab" tabindex="0">
+
 <!-- Synthèse financière KPI -->
 <div class="row g-3 mb-4">
     <div class="col-md-4">
@@ -220,5 +227,62 @@
         {% if receipt_page < receipt_page_count %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage', receipt_search=receipt_search, receipt_page=receipt_page+1) }}">Suivant</a>{% else %}<span></span>{% endif %}
     </div>
     {% endif %}
+</div>
+</div>
+
+<div class="tab-pane fade {% if active_accounting_tab == 'recovery' %}show active{% endif %}" id="accounting-recovery" role="tabpanel" aria-labelledby="accounting-recovery-tab" tabindex="0">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+        <div>
+            <h2 class="h4 mb-1">Recouvrement par rubrique</h2>
+            <p class="text-muted small mb-0">Montants cumulés selon les élèves inscrits pendant l’année et le niveau concerné.</p>
+        </div>
+        <form method="get" action="{{ url_for('operations.accounting_manage') }}" class="d-flex flex-wrap align-items-end gap-2">
+            <input type="hidden" name="tab" value="recovery">
+            <label class="small fw-semibold" for="summary-year">Année scolaire</label>
+            <select class="form-select form-select-sm" id="summary-year" name="summary_year_id" onchange="this.form.submit()" {% if not accounting_years %}disabled{% endif %}>
+                {% for year in accounting_years %}<option value="{{ year.id }}" {% if summary_year and year.id == summary_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+            </select>
+        </form>
+    </div>
+    {% if not summary_year %}
+    <div class="alert alert-info">Aucune année scolaire n’est configurée pour cet établissement.</div>
+    {% elif fee_collection_cards %}
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xxl-3 g-3">
+        {% for item in fee_collection_cards %}
+        <div class="col">
+            <article class="card h-100 border-0 shadow-sm">
+                <div class="card-header bg-white border-0 pb-0">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="min-w-0">
+                            <span class="small fw-bold text-uppercase text-muted">{{ item.schedule.category.name }}</span>
+                            <h3 class="h5 mt-1 mb-1">{{ item.schedule.name }}</h3>
+                        </div>
+                        {% if not item.schedule.is_active or not item.schedule.category.is_active %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+                    </div>
+                    <div class="small text-muted">{{ item.schedule.academic_level or 'Tous les niveaux' }} · {{ item.student_count }} élève(s)</div>
+                </div>
+                <div class="card-body pt-3">
+                    <div class="row row-cols-2 g-2">
+                        <div class="col"><div class="p-3 h-100 rounded bg-light"><span class="d-block small text-muted">Somme due</span><strong class="d-block fs-6 text-dark">{{ item.due | dec_fr(2) }} FCFA</strong></div></div>
+                        <div class="col"><div class="p-3 h-100 rounded bg-success-subtle"><span class="d-block small text-success-emphasis">Somme couverte</span><strong class="d-block fs-6 text-success">{{ item.covered | dec_fr(2) }} FCFA</strong></div></div>
+                        <div class="col"><div class="p-3 h-100 rounded bg-warning-subtle"><span class="d-block small text-warning-emphasis">Reste à couvrir</span><strong class="d-block fs-6 text-warning-emphasis">{{ item.remaining | dec_fr(2) }} FCFA</strong></div></div>
+                        <div class="col"><div class="p-3 h-100 rounded bg-primary-subtle"><span class="d-block small text-primary-emphasis">Taux de recouvrement</span><strong class="d-block fs-6 text-primary">{% if item.rate is not none %}{{ item.rate | dec_fr(1) }} %{% else %}—{% endif %}</strong></div></div>
+                    </div>
+                    {% if item.rate is not none %}
+                    {% set progress_width = [[item.rate, 0]|max, 100]|min %}
+                    <div class="progress mt-3" role="progressbar" aria-label="Taux de recouvrement de {{ item.schedule.name }}" aria-valuenow="{{ item.rate }}" aria-valuemin="0" aria-valuemax="100">
+                        <div class="progress-bar bg-success" style="width: {{ progress_width }}%"></div>
+                    </div>
+                    {% else %}<div class="small text-muted mt-3">Aucun montant exigible pour cette rubrique.</div>{% endif %}
+                    <div class="small text-muted mt-2">Montant unitaire : {{ item.schedule.amount_due | dec_fr(2) }} FCFA par élève</div>
+                </div>
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-light border">Aucune rubrique de paiement n’est configurée pour {{ summary_year.label }}.</div>
+    {% endif %}
+</div>
 </div>
 {% endblock %}

@@ -526,6 +526,58 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
     assert "window.print();" in printable_receipt.get_data(as_text=True)
 
 
+def test_accounting_recovery_tab_shows_rubric_totals_and_rate(app, client, configured_school, monkeypatch):
+    import yelen_notes.blueprints.operations as operations
+
+    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
+    assert _login_admin(client).status_code == 200
+
+    with app.app_context():
+        first_enrollment = _enrollment(configured_school)
+        create_and_enroll_student(
+            academic_class=db.session.get(AcademicClass, configured_school["cm2_id"]),
+            last_name="TRAORE",
+            first_names="Aminata",
+            sex="F",
+            birth_date=date(2016, 5, 1),
+        )
+        category = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
+        db.session.add(category)
+        db.session.flush()
+        schedule = FeeSchedule(
+            establishment_id=1,
+            school_year_id=configured_school["year_id"],
+            category_id=category.id,
+            name="Tranche de rentrée",
+            academic_level="CM2",
+            amount_due=Decimal("10000.00"),
+            due_date=date(2026, 12, 31),
+        )
+        db.session.add(schedule)
+        db.session.flush()
+        record_student_payment(
+            enrollment=first_enrollment,
+            schedule=schedule,
+            amount=Decimal("2500.00"),
+            payment_date=date(2026, 11, 25),
+            due_date=date(2026, 12, 31),
+            recorded_by_id=configured_school["admin_id"],
+        )
+        db.session.commit()
+
+    page = client.get("/comptabilite?tab=recovery")
+    assert page.status_code == 200
+    text = page.get_data(as_text=True)
+    assert 'id="accounting-recovery" role="tabpanel"' in text
+    assert "Recouvrement par rubrique" in text
+    assert "Scolarité" in text
+    assert "Tranche de rentrée" in text
+    assert "20000,00 FCFA" in text
+    assert "2500,00 FCFA" in text
+    assert "17500,00 FCFA" in text
+    assert "12,5 %" in text
+
+
 def test_fee_tranche_can_be_modified_with_payment_history_preserved(app, client, configured_school, monkeypatch):
     import yelen_notes.blueprints.operations as operations
 
