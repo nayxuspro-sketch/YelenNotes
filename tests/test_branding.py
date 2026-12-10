@@ -19,7 +19,7 @@ def test_ovicloud_branding_and_logo_are_served(client, app, configured_school):
     icon = client.get("/static/images/ovicloud.ico")
     assert logo.status_code == 200 and logo.mimetype == "image/png"
     assert mark.status_code == 200 and mark.mimetype == "image/png"
-    assert icon.status_code == 200 and icon.mimetype == "image/vnd.microsoft.icon"
+    assert icon.status_code == 200 and icon.mimetype in {"image/vnd.microsoft.icon", "image/x-icon"}
     assert logo.data.startswith(b"\x89PNG\r\n\x1a\n")
 
     # L'identifiant de licence signé reste stable pour ne pas invalider les fichiers .ylic existants.
