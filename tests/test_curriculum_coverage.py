@@ -53,6 +53,8 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     assert "Titulaire de la classe" in page_text
     assert "Mme SAWADOGO Rasmata" in page_text
     assert "counter(page)" in page_text and "counter(pages)" in page_text
+    assert "font-size:11pt!important" in page_text
+    assert "coverage-print-table tbody tr:nth-child(even)" in page_text
     assert "aucune notion enregistrée pour cette classe" in page_text.lower()
     csrf = extract_csrf_token(page.data)
 
