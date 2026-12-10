@@ -9,9 +9,22 @@
         <p class="text-muted small mb-0">Suivez les notions abordées, à reprendre ou encore à enseigner, par classe et par matière.</p>
     </div>
     {% if selected_class %}
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
         <span class="badge text-bg-light border px-3 py-2">{{ selected_year.label }} · {{ selected_class.name }}</span>
-        <button class="btn btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer cette classe</button>
+        {% if is_primary_class %}
+        <button class="btn btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche de classe</button>
+        {% else %}
+        <form method="get" action="{{ url_for('curriculum_coverage.overview') }}" target="_blank" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <label class="visually-hidden" for="coverage-print-subject">Matière à imprimer</label>
+            <select class="form-select form-select-sm" id="coverage-print-subject" name="print_subject_id" required {% if not subjects %}disabled{% endif %}>
+                <option value="">Choisir une matière…</option>
+                {% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary" type="submit" {% if not subjects %}disabled{% endif %}>{{ icon('printer', 15) }} Imprimer la matière</button>
+        </form>
+        {% endif %}
     </div>
     {% endif %}
 </div>
@@ -58,9 +71,10 @@
     <div class="coverage-title-kicker">Document de suivi pédagogique</div>
     <h1>COUVERTURE DU PROGRAMME</h1>
     <div class="coverage-title-rule"></div>
-    <div class="coverage-print-context">
+    <div class="coverage-print-context {% if print_subject %}coverage-print-context-subject{% endif %}">
         <span><small>CLASSE</small><strong>{{ selected_class.name }}</strong></span>
         <span><small>CYCLE</small><strong>{{ cycle_label or '—' }}</strong></span>
+        {% if print_subject %}<span><small>MATIÈRE</small><strong>{{ print_subject.name }}</strong></span>{% endif %}
         <span><small>ANNÉE SCOLAIRE</small><strong>{{ selected_year.label }}</strong></span>
         <span><small>ÉDITION</small><strong>{{ printed_on.strftime('%d/%m/%Y') }}</strong></span>
     </div>
@@ -223,7 +237,8 @@
     .coverage-title-kicker{font-size:7pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9a713d}
     .coverage-print-title h1{margin:1mm 0;font-size:16pt;font-weight:900;letter-spacing:.06em;color:#17384b}
     .coverage-title-rule{width:18mm;margin:1.5mm auto 3mm;border-bottom:1.5pt solid #b88746}
-    .coverage-print-context{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:3mm;text-align:left}
+    .coverage-print-context{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3mm;text-align:left}
+    .coverage-print-context-subject{grid-template-columns:repeat(5,minmax(0,1fr))!important}
     .coverage-print-context>span{display:flex;flex-direction:column;gap:.7mm;padding:1.5mm 2mm;border-left:1.5pt solid #b88746;background:#f4f7f8}
     .coverage-print-context small{font-size:6.5pt;font-weight:800;letter-spacing:.08em;color:#6c808b}
     .coverage-print-context strong{font-size:9pt;color:#17384b}
@@ -251,6 +266,11 @@
     .coverage-signatory>span{display:block;min-height:5mm;font-size:7.5pt;font-weight:700;color:#536975}
     .coverage-signature-line{height:9mm;margin-top:2mm;border-bottom:1px solid #71848d}
     .coverage-signatory strong{display:block;margin-top:1.5mm;font-size:8pt;color:#17384b}
+    {% if not is_primary_class and not print_mode %}
+    .yn-main-content>*{display:none!important}
+    .yn-main-content::after{content:"Pour imprimer le suivi du cycle post-primaire ou secondaire, choisissez une matière.";display:block;padding:20mm;text-align:center;font-size:14pt;color:#17384b}
+    {% endif %}
 }
 </style>
+{% if print_mode %}<script>window.addEventListener('load', function () { window.print(); });</script>{% endif %}
 {% endblock %}

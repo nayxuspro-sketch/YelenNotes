@@ -6,6 +6,7 @@ from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
     CurriculumCoverageEntry,
+    EstablishmentSettings,
     LICENSE_MONOPOSTE,
     LICENSE_MULTIPOSTE,
     SchoolYear,
@@ -44,7 +45,7 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     page = client.get(f"/couverture-programme?year_id={year_id}&class_id={class_id}")
     assert page.status_code == 200
     assert "Couverture du programme" in page.get_data(as_text=True)
-    assert "Imprimer cette classe" in page.get_data(as_text=True)
+    assert "Imprimer la fiche de classe" in page.get_data(as_text=True)
     page_text = page.get_data(as_text=True)
     assert "coverage-print-masthead" in page_text
     assert "COUVERTURE DU PROGRAMME" in page_text
@@ -246,20 +247,50 @@ def test_curriculum_coverage_is_reserved_for_multiposte_network_license(app):
         assert is_feature_enabled("curriculum_coverage", LICENSE_MULTIPOSTE) is True
 
 
-def test_secondary_coverage_print_shows_teacher_per_subject(app, configured_school, network_license):
+def test_secondary_coverage_print_is_by_subject_with_teacher_and_cycle_director(
+    app, configured_school, network_license
+):
     with app.app_context():
         academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
         academic_class.cycle_name = "post_secondaire"
-        subject = db.session.get(Subject, configured_school["s_lec_id"])
-        subject.teacher_id = configured_school["titulaire_id"]
+        settings = EstablishmentSettings.get_singleton()
+        settings.cycle_directors_json = (
+            '{"post_secondaire":{"title":"Responsable du cycle","name":"M. Directeur Cycle"}}'
+        )
+        lecture = db.session.get(Subject, configured_school["s_lec_id"])
+        lecture.teacher_id = configured_school["titulaire_id"]
+        db.session.add_all([
+            CurriculumCoverageEntry(
+                class_id=academic_class.id,
+                subject_id=lecture.id,
+                topic="Lecture des fractions",
+                status="COVERED",
+                note="",
+                created_by_id=configured_school["admin_id"],
+            ),
+            CurriculumCoverageEntry(
+                class_id=academic_class.id,
+                subject_id=configured_school["s_calc_id"],
+                topic="Calcul mental",
+                status="TO_REVIEW",
+                note="",
+                created_by_id=configured_school["admin_id"],
+            ),
+        ])
         db.session.commit()
 
     client = _login(app.test_client())
     page = client.get(
-        f"/couverture-programme?year_id={configured_school['year_id']}&class_id={configured_school['cm2_id']}"
+        f"/couverture-programme?year_id={configured_school['year_id']}"
+        f"&class_id={configured_school['cm2_id']}&print_subject_id={configured_school['s_lec_id']}"
     )
     assert page.status_code == 200
     content = page.get_data(as_text=True)
     assert "Enseignant(e) · Lecture" in content
     assert "Titulaire CM2" in content
+    assert "Responsable du cycle" in content
+    assert "M. Directeur Cycle" in content
     assert "Titulaire de la classe" not in content
+    assert "Lecture des fractions" in content
+    assert "Calcul mental" not in content
+    assert "window.print()" in content

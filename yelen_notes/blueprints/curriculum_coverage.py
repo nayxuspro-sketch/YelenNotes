@@ -20,6 +20,7 @@ from yelen_notes.models import (
     Subject,
     TeacherClassAssignment,
 )
+from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.security import (
     get_accessible_classes_query,
     get_accessible_years_query,
@@ -74,7 +75,11 @@ def _is_primary_class(academic_class: AcademicClass | None) -> bool:
     return not cycle
 
 
-def _class_signatories(academic_class: AcademicClass, subjects: list[Subject]) -> tuple[bool, list[dict[str, str]]]:
+def _class_signatories(
+    academic_class: AcademicClass,
+    subjects: list[Subject],
+    settings: EstablishmentSettings,
+) -> tuple[bool, list[dict[str, str]]]:
     if _is_primary_class(academic_class):
         return True, [{"role": "Titulaire de la classe", "name": academic_class.titulaire_name or "Titulaire non renseigné"}]
 
@@ -86,6 +91,19 @@ def _class_signatories(academic_class: AcademicClass, subjects: list[Subject]) -
             else "Enseignant(e) non affecté(e)"
         )
         signatories.append({"role": "Enseignant(e)", "subject": subject.name, "name": teacher_name})
+
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    director = cycle_director_for(
+        settings,
+        cycle_name,
+        establishment_id=academic_class.establishment_id or academic_class.school_year.establishment_id or 1,
+    )
+    signatories.append({
+        "role": director["title"] if director else "Responsable de cycle",
+        "name": director["name"] if director and director.get("name") else "Responsable de cycle non renseigné",
+    })
     return False, signatories
 
 
@@ -195,6 +213,15 @@ def overview():
     entries = []
     entry_editable: dict[int, bool] = {}
     can_add = False
+    print_subject = None
+    raw_print_subject_id = request.args.get("print_subject_id")
+    requested_print_subject_id = request.args.get("print_subject_id", type=int)
+    if raw_print_subject_id and requested_print_subject_id is None:
+        abort(404)
+    print_mode = requested_print_subject_id is not None
+    if print_mode and selected_class is None:
+        abort(404)
+    settings = EstablishmentSettings.get_singleton()
 
     if selected_class is not None:
         subjects = [
@@ -204,12 +231,25 @@ def overview():
             .all()
             if user_can_view_subject(current_user, subject)
         ]
-        entries = (
-            CurriculumCoverageEntry.query.join(Subject)
-            .filter(CurriculumCoverageEntry.class_id == selected_class.id)
-            .order_by(Subject.display_order, Subject.name, CurriculumCoverageEntry.topic)
-            .all()
+        if print_mode:
+            if _is_primary_class(selected_class):
+                abort(404)
+            print_subject = next(
+                (subject for subject in subjects if subject.id == requested_print_subject_id),
+                None,
+            )
+            if print_subject is None:
+                abort(404)
+            subjects = [print_subject]
+
+        entry_query = CurriculumCoverageEntry.query.join(Subject).filter(
+            CurriculumCoverageEntry.class_id == selected_class.id
         )
+        if print_subject is not None:
+            entry_query = entry_query.filter(CurriculumCoverageEntry.subject_id == print_subject.id)
+        entries = entry_query.order_by(
+            Subject.display_order, Subject.name, CurriculumCoverageEntry.topic
+        ).all()
         entry_editable = {
             entry.id: _can_edit_coverage(selected_class, entry.subject) for entry in entries
         }
@@ -219,9 +259,8 @@ def overview():
     total = len(entries)
     covered_percent = round(counts["COVERED"] * 100 / total) if total else 0
     is_primary_class, signatories = (
-        _class_signatories(selected_class, subjects) if selected_class else (False, [])
+        _class_signatories(selected_class, subjects, settings) if selected_class else (False, [])
     )
-    settings = EstablishmentSettings.get_singleton()
     cycle_label = ""
     if selected_class:
         cycle_label = (
@@ -254,6 +293,8 @@ def overview():
         cycle_label=cycle_label,
         is_primary_class=is_primary_class,
         signatories=signatories,
+        print_mode=print_mode,
+        print_subject=print_subject,
         printed_on=date.today(),
     )
 
