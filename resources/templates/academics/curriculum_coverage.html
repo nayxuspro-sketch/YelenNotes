@@ -3,17 +3,41 @@
 {% block title %}Couverture du programme{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4 coverage-no-print">
     <div>
         <h1 class="yn-page-title mb-1">Couverture du programme</h1>
         <p class="text-muted small mb-0">Suivez les notions abordées, à reprendre ou encore à enseigner, par classe et par matière.</p>
     </div>
     {% if selected_class %}
-    <span class="badge text-bg-light border px-3 py-2">{{ selected_year.label }} · {{ selected_class.name }}</span>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge text-bg-light border px-3 py-2">{{ selected_year.label }} · {{ selected_class.name }}</span>
+        <button class="btn btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer cette classe</button>
+    </div>
     {% endif %}
 </div>
 
-<section class="card mb-4">
+{% if selected_class %}
+<header class="coverage-print-masthead">
+    <div class="coverage-print-school">
+        <strong>{{ settings.country or 'BURKINA FASO' }}</strong>
+        {% if settings.motto %}<span>{{ settings.motto }}</span>{% endif %}
+        {% if settings.ceb %}<span>CEB : {{ settings.ceb }}</span>{% endif %}
+    </div>
+    <div class="coverage-print-title">
+        <span>DOCUMENT DE TRAVAIL PÉDAGOGIQUE</span>
+        <h1>SUIVI DE LA COUVERTURE DU PROGRAMME</h1>
+        <strong>{{ selected_class.name }}</strong>
+        <small>Année scolaire {{ selected_year.label }}</small>
+    </div>
+    <div class="coverage-print-school coverage-print-school-right">
+        {% if settings.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% endif %}
+        <strong>{{ settings.school_name or 'Établissement scolaire' }}</strong>
+        {% if settings.locality %}<span>{{ settings.locality }}</span>{% endif %}
+    </div>
+</header>
+{% endif %}
+
+<section class="card mb-4 coverage-no-print">
     <div class="card-body">
         <form method="get" action="{{ url_for('curriculum_coverage.overview') }}" class="row g-3 align-items-end">
             <div class="col-sm-5 col-lg-4">
@@ -36,7 +60,7 @@
 {% if not selected_year or not selected_class %}
 <section class="card">{{ empty_state('book-open', 'Aucune classe accessible', 'Sélectionnez une année et une classe accessibles pour suivre la couverture du programme.') }}</section>
 {% else %}
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 coverage-summary">
     <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Notions suivies</div><div class="fs-2 fw-semibold">{{ total }}</div></div></section></div>
     <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Abordées</div><div class="fs-2 fw-semibold text-success">{{ counts['COVERED'] }}</div></div></section></div>
     <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">À reprendre</div><div class="fs-2 fw-semibold text-warning">{{ counts['TO_REVIEW'] }}</div></div></section></div>
@@ -132,6 +156,47 @@
     <div class="card-body">{{ empty_state('book-open-check', 'Aucune notion enregistrée', 'Ajoutez les notions de la classe pour commencer un suivi simple, lisible et non comparatif.') }}</div>
     {% endif %}
 </section>
-<p class="small text-muted mt-3 mb-0">Ce suivi aide à planifier les apprentissages. Il ne constitue ni un classement des enseignants ni une mesure automatique de la qualité pédagogique.</p>
+<p class="small text-muted mt-3 mb-0 coverage-no-print">Ce suivi aide à planifier les apprentissages. Il ne constitue ni un classement des enseignants ni une mesure automatique de la qualité pédagogique.</p>
+<div class="coverage-print-footer">
+    <p>Document de travail pédagogique · Édité le {{ printed_on.strftime('%d/%m/%Y') }} · Cet indicateur porte uniquement sur les notions enregistrées.</p>
+    <div class="coverage-signatures"><div><span>Enseignant(e)</span><i></i></div><div><span>Direction</span><i></i></div></div>
+</div>
 {% endif %}
+<style>
+.coverage-print-masthead,.coverage-print-footer{display:none}
+@media print{
+    @page{size:A4 portrait;margin:12mm}
+    html,body{background:#fff!important;color:#17384b!important;font-size:9pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .yn-sidebar,.yn-topbar,nav,aside,footer,.coverage-no-print{display:none!important}
+    .yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+    .coverage-print-masthead{display:grid!important;grid-template-columns:1fr 1.3fr 1fr;align-items:center;gap:5mm;margin:0 0 5mm;padding:0 0 3mm;border-bottom:1.5pt solid #17384b}
+    .coverage-print-school{display:flex;flex-direction:column;gap:1mm;font-size:7pt;color:#536975}
+    .coverage-print-school strong{color:#17384b;font-size:8pt}
+    .coverage-print-school-right{align-items:flex-end;text-align:right}
+    .coverage-print-school img{max-width:18mm;max-height:18mm;object-fit:contain;margin-bottom:1mm}
+    .coverage-print-title{text-align:center}
+    .coverage-print-title>span{font-size:6pt;font-weight:800;letter-spacing:.12em;color:#96703f}
+    .coverage-print-title h1{margin:1mm 0;font-size:12pt;font-weight:900;color:#17384b}
+    .coverage-print-title strong,.coverage-print-title small{display:block;font-size:9pt;color:#31596d}
+    .coverage-print-title small{margin-top:1mm;font-size:7pt}
+    .card{border:0!important;box-shadow:none!important;background:#fff!important}
+    .card-body{padding:0!important}
+    .coverage-summary .card-body{padding:2mm!important}
+    .row.g-3{margin-bottom:3mm!important}
+    .progress{height:2mm!important}
+    .table-responsive{overflow:visible!important}
+    table{width:100%!important;font-size:8pt!important;border-collapse:collapse!important}
+    thead{display:table-header-group}
+    th{background:#eaf0f3!important;color:#17384b!important;font-size:7pt!important;letter-spacing:.04em}
+    th,td{padding:2mm!important;border:1px solid #cbd6dc!important;vertical-align:top!important}
+    tbody tr{break-inside:avoid;page-break-inside:avoid}
+    th:last-child,td:last-child{display:none!important}
+    td input,td select{width:100%!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:#17384b!important;font:inherit!important;appearance:none!important}
+    .badge{border:1px solid #9aaab2!important;background:#fff!important;color:#17384b!important;font-size:7pt!important}
+    .coverage-print-footer{display:block!important;margin-top:5mm;padding-top:2mm;border-top:1px solid #aebdc4;color:#596d77;font-size:7pt}
+    .coverage-print-footer p{margin:0 0 8mm}
+    .coverage-signatures{display:grid;grid-template-columns:1fr 1fr;gap:30mm;text-align:center;color:#17384b;font-weight:700}
+    .coverage-signatures i{display:block;height:14mm;margin-top:2mm;border-bottom:1px solid #71848d}
+}
+</style>
 {% endblock %}
