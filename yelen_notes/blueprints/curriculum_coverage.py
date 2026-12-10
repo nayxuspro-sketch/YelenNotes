@@ -13,7 +13,6 @@ from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
     CurriculumCoverageEntry,
-    EstablishmentSettings,
     SchoolYear,
     Subject,
     TeacherClassAssignment,
@@ -194,7 +193,6 @@ def overview():
         counts=counts,
         total=total,
         covered_percent=covered_percent,
-        settings=EstablishmentSettings.get_singleton(),
         printed_on=date.today(),
     )
 

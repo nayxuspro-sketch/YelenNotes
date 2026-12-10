@@ -40,8 +40,9 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     assert page.status_code == 200
     assert "Couverture du programme" in page.get_data(as_text=True)
     assert "Imprimer cette classe" in page.get_data(as_text=True)
-    assert "coverage-print-masthead" in page.get_data(as_text=True)
-    assert "aucune notion enregistrée" in page.get_data(as_text=True).lower()
+    assert "Couverture du programme · CM2 A · Année 2026-2027" in page.get_data(as_text=True)
+    assert "coverage-print-masthead" not in page.get_data(as_text=True)
+    assert "aucune notion enregistrée pour cette classe" in page.get_data(as_text=True).lower()
     csrf = extract_csrf_token(page.data)
 
     created = client.post(
