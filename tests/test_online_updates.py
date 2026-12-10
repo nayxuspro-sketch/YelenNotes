@@ -639,6 +639,8 @@ def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_
 def test_signed_frozen_bundle_is_available_for_manual_import_without_relicensing(
     app, configured_school, monkeypatch
 ):
+    # Simule une installation v1.5.1 recevant son paquet de mise à jour v1.5.2.
+    monkeypatch.setitem(app.config, "APP_VERSION", "1.5.1")
     assert MAX_OFFLINE_UPDATE_BYTES == MAX_UPDATE_ARCHIVE_BYTES
     assert app.config["MAX_CONTENT_LENGTH"] < MAX_OFFLINE_UPDATE_BYTES
     assert app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"] > MAX_OFFLINE_UPDATE_BYTES

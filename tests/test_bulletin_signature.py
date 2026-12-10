@@ -68,9 +68,10 @@ def test_existing_signing_key_load_does_not_reapply_windows_acl(app, monkeypatch
     assert loaded.public_key() == original.public_key()
 
 
-def test_unreadable_local_key_reports_recovery_guidance(tmp_path):
+def test_unreadable_local_key_reports_recovery_guidance(tmp_path, monkeypatch):
     key_path = tmp_path / "ovicloud_bulletin_signing_private.pem"
     key_path.write_bytes(b"not-a-private-key")
+    monkeypatch.setattr(bulletin_signature_service, "_decode_private_key", lambda stored: stored)
 
     with pytest.raises(BulletinSignatureError, match="endommagé|format est invalide"):
         bulletin_signature_service._load_private_key(key_path)

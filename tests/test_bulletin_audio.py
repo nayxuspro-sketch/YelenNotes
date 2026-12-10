@@ -126,7 +126,8 @@ def test_local_speech_rejects_empty_or_oversized_text():
         synthesize_french_bulletin_audio("x" * (MAX_BULLETIN_AUDIO_CHARS + 1))
 
 
-def test_local_speech_reports_unsupported_non_windows_runtime():
+def test_local_speech_reports_unsupported_non_windows_runtime(monkeypatch):
+    monkeypatch.setattr(speech_service, "_is_windows_runtime", lambda: False)
     with pytest.raises(SpeechSynthesisError, match="build Windows"):
         synthesize_french_bulletin_audio("Texte de bulletin.")
 

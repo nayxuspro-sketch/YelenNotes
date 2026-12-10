@@ -25,6 +25,7 @@ def test_provisioned_public_key_matches_super_admin_reported_key_id():
     )
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Ce test vérifie le refus sur un système non-Windows.")
 def test_windows_key_provisioner_refuses_non_windows_without_creating_files(tmp_path):
     repo_root = Path(__file__).resolve().parents[1]
     private_key = tmp_path / "offline" / "update-private.pem"
