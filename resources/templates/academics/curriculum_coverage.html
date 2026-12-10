@@ -39,6 +39,32 @@
 {% if not selected_year or not selected_class %}
 <section class="card">{{ empty_state('book-open', 'Aucune classe accessible', 'Sélectionnez une année et une classe accessibles pour suivre la couverture du programme.') }}</section>
 {% else %}
+<header class="coverage-print-masthead">
+    <div class="coverage-print-country">
+        <strong>{{ settings.country or 'BURKINA FASO' }}</strong>
+        {% if settings.motto %}<span>{{ settings.motto }}</span>{% endif %}
+        {% if settings.ceb %}<span>CEB : {{ settings.ceb }}</span>{% endif %}
+    </div>
+    <div class="coverage-print-brand">
+        {% if settings.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% else %}<span class="coverage-print-logo-placeholder">YN</span>{% endif %}
+    </div>
+    <div class="coverage-print-school">
+        <strong>{{ settings.school_name or 'Établissement scolaire' }}</strong>
+        {% if settings.locality %}<span>{{ settings.locality }}</span>{% endif %}
+        {% if settings.address %}<span>{{ settings.address }}</span>{% endif %}
+    </div>
+</header>
+<section class="coverage-print-title">
+    <div class="coverage-title-kicker">Document de suivi pédagogique</div>
+    <h1>COUVERTURE DU PROGRAMME</h1>
+    <div class="coverage-title-rule"></div>
+    <div class="coverage-print-context">
+        <span><small>CLASSE</small><strong>{{ selected_class.name }}</strong></span>
+        <span><small>CYCLE</small><strong>{{ cycle_label or '—' }}</strong></span>
+        <span><small>ANNÉE SCOLAIRE</small><strong>{{ selected_year.label }}</strong></span>
+        <span><small>ÉDITION</small><strong>{{ printed_on.strftime('%d/%m/%Y') }}</strong></span>
+    </div>
+</section>
 <div class="row g-3 mb-4 coverage-summary">
     <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Notions suivies</div><div class="fs-2 fw-semibold">{{ total }}</div></div></section></div>
     <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Abordées</div><div class="fs-2 fw-semibold text-success">{{ counts['COVERED'] }}</div></div></section></div>
@@ -93,7 +119,6 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 coverage-print-table">
-            <caption class="coverage-print-caption">Couverture du programme · {{ selected_class.name }} · Année {{ selected_year.label }} · {{ printed_on.strftime('%d/%m/%Y') }}</caption>
             <thead><tr><th>Matière</th><th>Notion</th><th>État</th><th>Dernière séance</th><th>Repère</th><th class="text-end coverage-actions-column">Action</th></tr></thead>
             <tbody>
                 {% if entries %}
@@ -143,20 +168,68 @@
         </table>
     </div>
 </section>
+{% if signatories %}
+<section class="coverage-signatories">
+    <h2>Visas pédagogiques</h2>
+    <div class="coverage-signatories-grid {% if is_primary_class %}coverage-primary-signatory{% endif %}">
+        {% for signatory in signatories %}
+        <div class="coverage-signatory">
+            <span>{{ signatory.role }}{% if signatory.subject %} · {{ signatory.subject }}{% endif %}</span>
+            <div class="coverage-signature-line"></div>
+            <strong>{{ signatory.name }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 <p class="small text-muted mt-3 mb-0 coverage-no-print">Ce suivi aide à planifier les apprentissages. Il ne constitue ni un classement des enseignants ni une mesure automatique de la qualité pédagogique.</p>
 {% endif %}
 <style>
-.coverage-print-caption,.coverage-print-value{display:none}
+.coverage-print-masthead,.coverage-print-title,.coverage-signatories{display:none}
+.coverage-print-value{display:none}
 @media print{
-    @page{size:A4 landscape;margin:12mm}
-    html,body{background:#fff!important;color:#172f3d!important;font-size:10pt!important}
+    @page{
+        size:A4 landscape;
+        margin:15mm 12mm 18mm;
+        @bottom-left{
+            content:"OviCloud Notes · Couverture du programme";
+            color:#657985;
+            font-size:8pt;
+            border-top:.5pt solid #c8d3d9;
+            padding-top:2mm;
+        }
+        @bottom-right{
+            content:"Page " counter(page) " / " counter(pages);
+            color:#17384b;
+            font-size:8pt;
+            font-weight:700;
+            border-top:.5pt solid #c8d3d9;
+            padding-top:2mm;
+        }
+    }
+    html,body{background:#fff!important;color:#17384b!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .yn-sidebar,.yn-topbar,nav,aside,footer,.coverage-no-print,.coverage-summary,.progress,.alert,
     .coverage-table-toolbar,.coverage-edit-control,.coverage-actions-column{display:none!important}
     .yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
-    .coverage-table-card{border:0!important;box-shadow:none!important;background:#fff!important}
+    .coverage-print-masthead{display:grid!important;grid-template-columns:1fr 24mm 1fr;align-items:center;gap:5mm;padding:0 0 3mm;border-bottom:1.4pt solid #17384b;position:relative}
+    .coverage-print-masthead:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:28mm;border-bottom:2pt solid #b88746}
+    .coverage-print-country,.coverage-print-school{display:flex;flex-direction:column;gap:1mm;font-size:7.5pt;color:#536975}
+    .coverage-print-country strong,.coverage-print-school strong{font-size:9pt;color:#17384b}
+    .coverage-print-brand{display:grid;place-items:center}
+    .coverage-print-brand img{max-width:22mm;max-height:20mm;object-fit:contain}
+    .coverage-print-logo-placeholder{display:grid;place-items:center;width:16mm;height:16mm;border:1.2pt solid #b88746;border-radius:50%;color:#17384b;font-weight:800;font-size:11pt}
+    .coverage-print-school{text-align:right;align-items:flex-end}
+    .coverage-print-title{display:block!important;text-align:center;padding:3mm 0 4mm}
+    .coverage-title-kicker{font-size:7pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9a713d}
+    .coverage-print-title h1{margin:1mm 0;font-size:16pt;font-weight:900;letter-spacing:.06em;color:#17384b}
+    .coverage-title-rule{width:18mm;margin:1.5mm auto 3mm;border-bottom:1.5pt solid #b88746}
+    .coverage-print-context{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:3mm;text-align:left}
+    .coverage-print-context>span{display:flex;flex-direction:column;gap:.7mm;padding:1.5mm 2mm;border-left:1.5pt solid #b88746;background:#f4f7f8}
+    .coverage-print-context small{font-size:6.5pt;font-weight:800;letter-spacing:.08em;color:#6c808b}
+    .coverage-print-context strong{font-size:9pt;color:#17384b}
+    .coverage-table-card{margin:0!important;border:0!important;box-shadow:none!important;background:#fff!important}
     .table-responsive{overflow:visible!important}
-    .coverage-print-table{width:100%!important;table-layout:fixed;border-collapse:collapse!important;font-size:10pt!important}
-    .coverage-print-caption{display:table-caption!important;caption-side:top;padding:0 0 5mm;text-align:left;font-size:13pt;font-weight:750;color:#17384b}
+    .coverage-print-table{width:100%!important;table-layout:fixed;border-collapse:collapse!important;font-size:10pt!important;margin:0!important}
     .coverage-print-table thead{display:table-header-group}
     .coverage-print-table th:last-child,.coverage-print-table td:last-child{display:none!important}
     .coverage-print-table th{background:#eaf0f3!important;color:#17384b!important;font-size:9pt!important;font-weight:800}
@@ -170,6 +243,14 @@
     .coverage-edit-control{display:none!important}
     .coverage-print-value{display:inline!important;white-space:pre-wrap;overflow-wrap:anywhere}
     .coverage-print-table .badge{padding:1mm 2mm;border:1px solid #82939c!important;background:#fff!important;color:#17384b!important;font-size:9pt!important;font-weight:700}
+    .coverage-signatories{display:block!important;margin-top:5mm;break-inside:avoid;page-break-inside:avoid}
+    .coverage-signatories h2{margin:0 0 2mm;padding-bottom:1.5mm;border-bottom:1pt solid #c8d3d9;font-size:9pt;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#17384b}
+    .coverage-signatories-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
+    .coverage-primary-signatory{grid-template-columns:minmax(55mm,78mm);justify-content:end}
+    .coverage-signatory{min-height:23mm;padding:2mm 3mm;border:1px solid #d4dde2;border-radius:1mm;break-inside:avoid;page-break-inside:avoid;text-align:center}
+    .coverage-signatory>span{display:block;min-height:5mm;font-size:7.5pt;font-weight:700;color:#536975}
+    .coverage-signature-line{height:9mm;margin-top:2mm;border-bottom:1px solid #71848d}
+    .coverage-signatory strong{display:block;margin-top:1.5mm;font-size:8pt;color:#17384b}
 }
 </style>
 {% endblock %}

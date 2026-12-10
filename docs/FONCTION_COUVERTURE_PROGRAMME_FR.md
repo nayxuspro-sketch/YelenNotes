@@ -13,7 +13,7 @@ Le suivi de couverture aide l'enseignant à planifier les apprentissages par **a
    - **À reprendre** : déjà abordée, à renforcer ou réexpliquer.
 5. Ajouter au besoin un repère court, par exemple une page de manuel ou un exercice.
 
-Le tableau présente les nombres de notions dans chaque état et une progression descriptive des notions marquées « Abordée ». Le bouton **Imprimer cette classe** imprime uniquement le tableau, avec le nom de la classe et l'année dans sa légende. Cette proportion porte uniquement sur les notions que l'équipe a ajoutées; elle n'est ni une mesure officielle de maîtrise des élèves ni un classement d'enseignants.
+Le tableau présente les nombres de notions dans chaque état et une progression descriptive des notions marquées « Abordée ». Le bouton **Imprimer cette classe** produit une fiche A4 paysage avec l'en-tête de l'établissement, la classe, le cycle et l'année, le tableau, le visa adapté au cycle, ainsi que la pagination. Au primaire, le signataire est le titulaire de la classe; au secondaire, chaque matière affiche son enseignant affecté. Cette proportion porte uniquement sur les notions que l'équipe a ajoutées; elle n'est ni une mesure officielle de maîtrise des élèves ni un classement d'enseignants.
 
 ## Accès et conservation
 

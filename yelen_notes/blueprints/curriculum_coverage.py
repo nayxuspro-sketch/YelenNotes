@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import date
+import re
+import unicodedata
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
@@ -13,6 +15,7 @@ from yelen_notes.extensions import db
 from yelen_notes.models import (
     AcademicClass,
     CurriculumCoverageEntry,
+    EstablishmentSettings,
     SchoolYear,
     Subject,
     TeacherClassAssignment,
@@ -42,6 +45,48 @@ STATUS_BADGES = {
     "COVERED": "text-bg-success",
     "TO_REVIEW": "text-bg-warning",
 }
+
+
+def _normalise_school_label(value: str | None) -> str:
+    decomposed = unicodedata.normalize("NFKD", value or "")
+    plain = "".join(char for char in decomposed if not unicodedata.combining(char))
+    return " ".join(plain.casefold().replace("_", " ").replace("-", " ").split())
+
+
+def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+    if academic_class is None:
+        return False
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    cycle = _normalise_school_label(cycle_name)
+    words = set(cycle.split())
+    if "primaire" in words or "primary" in words:
+        return "post" not in words
+    if "secondaire" in words or "secondary" in words or "college" in words or "lycee" in words:
+        return False
+
+    level = _normalise_school_label(academic_class.level_label or academic_class.name)
+    if re.match(r"^(?:ci|cp(?:1|2)?|ce[12]|cm[12])(?:\b|$)", level):
+        return True
+    if re.match(r"^(?:6e|5e|4e|3e|2nde|seconde|premiere|terminale)(?:\b|$)", level):
+        return False
+    return not cycle
+
+
+def _class_signatories(academic_class: AcademicClass, subjects: list[Subject]) -> tuple[bool, list[dict[str, str]]]:
+    if _is_primary_class(academic_class):
+        return True, [{"role": "Titulaire de la classe", "name": academic_class.titulaire_name or "Titulaire non renseigné"}]
+
+    signatories = []
+    for subject in subjects:
+        teacher_name = (
+            subject.teacher.full_name if subject.teacher
+            else subject.titulaire.full_name if subject.titulaire
+            else "Enseignant(e) non affecté(e)"
+        )
+        signatories.append({"role": "Enseignant(e)", "subject": subject.name, "name": teacher_name})
+    return False, signatories
 
 
 def _selected_context():
@@ -173,6 +218,18 @@ def overview():
     counts = {status: sum(entry.status == status for entry in entries) for status in STATUS_LABELS}
     total = len(entries)
     covered_percent = round(counts["COVERED"] * 100 / total) if total else 0
+    is_primary_class, signatories = (
+        _class_signatories(selected_class, subjects) if selected_class else (False, [])
+    )
+    settings = EstablishmentSettings.get_singleton()
+    cycle_label = ""
+    if selected_class:
+        cycle_label = (
+            selected_class.cycle_name
+            or (selected_class.educational_cycle.name if selected_class.educational_cycle else "")
+            or selected_class.level_label
+            or ""
+        )
 
     return render_template(
         "academics/curriculum_coverage.html",
@@ -193,6 +250,10 @@ def overview():
         counts=counts,
         total=total,
         covered_percent=covered_percent,
+        settings=settings,
+        cycle_label=cycle_label,
+        is_primary_class=is_primary_class,
+        signatories=signatories,
         printed_on=date.today(),
     )
 
