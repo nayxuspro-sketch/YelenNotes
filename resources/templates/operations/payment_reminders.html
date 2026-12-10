@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Relances de paiement{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Relances de paiement</h1>
+        <p class="text-muted small mb-0">Coupons de rappel individuels, générés pour les élèves ayant un reste à payer dans la catégorie choisie.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+</div>
+
+<form method="get" action="{{ url_for('operations.payment_reminders') }}" class="card mb-4">
+    <div class="card-header fw-semibold">Critères de relance</div>
+    <div class="card-body row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label" for="reminder-year">Année scolaire</label>
+            <select class="form-select" id="reminder-year" name="school_year_id" required onchange="this.form.submit()">
+                {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label" for="reminder-category">Catégorie de paiement</label>
+            <select class="form-select" id="reminder-category" name="category_id" required>
+                <option value="">Choisir une catégorie…</option>
+                {% for category in categories %}<option value="{{ category.id }}" {% if selected_category and selected_category.id == category.id %}selected{% endif %}>{{ category.name }}{% if category.is_schooling %} · Scolarité{% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="reminder-class">Classe (facultatif)</label>
+            <select class="form-select" id="reminder-class" name="class_id">
+                <option value="">Toutes les classes</option>
+                {% for academic_class in classes %}<option value="{{ academic_class.id }}" {% if selected_class and selected_class.id == academic_class.id %}selected{% endif %}>{{ academic_class.name }}{% if academic_class.level_label %} · {{ academic_class.level_label }}{% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="issue-date">Date de relance</label>
+            <input class="form-control" type="date" id="issue-date" name="issue_date" value="{{ issue_date }}" required>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="due-date">Date limite (facultative)</label>
+            <input class="form-control" type="date" id="due-date" name="due_date" value="{{ due_date }}">
+        </div>
+        <div class="col-md-5">
+            <label class="form-label" for="signatory-name">Nom du signataire</label>
+            <input class="form-control" type="text" id="signatory-name" name="signatory_name" value="{{ signatory_name }}" maxlength="120">
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button class="btn btn-outline-primary flex-fill" type="submit">Afficher les redevables</button>
+            <button class="btn btn-primary flex-fill" type="submit" name="format" value="pdf" {% if not selected_category or not reminders or not valid_dates %}disabled{% endif %}>
+                {{ icon('download', 15) }} Générer le PDF
+            </button>
+        </div>
+        {% if not categories %}<div class="col-12"><div class="alert alert-warning mb-0">Aucune catégorie de frais n'est configurée pour cette année.</div></div>{% endif %}
+    </div>
+</form>
+
+{% if selected_category %}
+<div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">Aperçu · {{ selected_category.name }} · {{ selected_year.label }}{% if selected_class %} · {{ selected_class.name }}{% endif %}</span>
+        <span class="badge text-bg-warning">{{ reminders | length }} redevable(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover table-sm align-middle mb-0">
+            <thead><tr><th>Classe</th><th>N°</th><th>Élève</th><th class="text-end">Montant dû</th><th class="text-end">Déjà payé</th><th class="text-end">Reste à payer (FCFA)</th></tr></thead>
+            <tbody>
+            {% for item in reminders %}
+            <tr>
+                <td>{{ item.class_name }}</td><td>{{ item.roll_number }}</td><td>{{ item.student_name }} <small class="text-muted">{{ item.student_code }}</small></td>
+                <td class="text-end">{{ item.due | dec_fr }}</td><td class="text-end">{{ item.paid | dec_fr }}</td><td class="text-end fw-bold">{{ item.remaining | dec_fr }}</td>
+            </tr>
+            {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Aucun élève redevable pour cette catégorie et ces filtres.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer small text-muted">Le PDF reprend le format des coupons joints : trois rappels découpables par page, au format A5.</div>
+</div>
+{% else %}
+<div class="alert alert-info">Choisissez une catégorie de paiement pour afficher les élèves concernés et préparer les coupons de relance.</div>
+{% endif %}
+{% endblock %}

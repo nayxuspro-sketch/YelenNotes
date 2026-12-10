@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Fiche vierge — {{ subject.name }}{% endblock %}
+
+{% block content %}
+<div class="blank-sheet-actions d-flex justify-content-between align-items-center gap-2 mb-3">
+    <a href="{{ url_for('grades.grade_entry', class_id=academic_class.id, period_id=period.id, subject_id=subject.id) }}"
+       class="btn btn-sm btn-outline-secondary">{{ icon('arrow-left', 15) }} Retour à la saisie</a>
+    <button type="button" class="btn btn-sm btn-primary" onclick="window.print()">
+        {{ icon('printer', 15) }} Imprimer la fiche vierge
+    </button>
+</div>
+
+<article class="blank-grade-sheet">
+    <header class="blank-school-header">
+        <div class="blank-school-brand">
+            {% if settings.logo_filename %}
+            <img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">
+            {% else %}<span class="blank-logo">YN</span>{% endif %}
+            <div>
+                <div class="blank-school-country">{{ settings.country or 'BURKINA FASO' }}</div>
+                <h1>{{ settings.school_name or 'Établissement scolaire' }}</h1>
+                {% if settings.motto %}<div class="blank-motto">{{ settings.motto }}</div>{% endif %}
+                {% if settings.phone %}<div class="blank-contact">Tél. : {{ settings.phone }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="blank-school-seal">RELEVÉ<br>SCOLAIRE</div>
+    </header>
+
+    <div class="blank-context">
+        <div><span>ANNÉE SCOLAIRE</span><strong>{{ academic_class.school_year.label }}</strong></div>
+        <div><span>CLASSE</span><strong>{{ academic_class.name }}</strong></div>
+        <div><span>EFFECTIF</span><strong>{{ rows|length }} élève(s)</strong></div>
+    </div>
+
+    <section class="blank-title-band">
+        <div class="blank-eyebrow">Saisie manuelle · {{ period.name }}</div>
+        <h2>FEUILLE DE RELEVÉ DE NOTES</h2>
+        <div class="blank-subject-line">
+            <span><b>MATIÈRE</b> {{ subject.name }}</span>
+            <span><b>COEFFICIENT</b> {{ subject.coefficient | compact_fr }}</span>
+            <span><b>MOYENNE SUR</b> {{ subject.reference_scale | compact_fr }}</span>
+        </div>
+    </section>
+
+    <table class="blank-grade-table">
+        <colgroup>
+            <col class="col-id"><col class="col-name"><col class="col-sex">
+            <col class="col-small"><col class="col-small"><col class="col-small">
+            <col class="col-class"><col class="col-composition"><col class="col-average"><col class="col-weighted">
+        </colgroup>
+        <thead>
+            <tr>
+                <th>MATRICULE</th>
+                <th>NOM ET PRÉNOM(S)</th>
+                <th>SEXE</th>
+                <th>D1</th>
+                <th>D2</th>
+                <th>D3</th>
+                <th>NOTE<br>CLASSE</th>
+                <th>COMPOS.</th>
+                <th>MOYENNE</th>
+                <th>NOTE<br>POND.</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td class="student-code">{{ row.enrollment.student.unique_code or row.enrollment.roll_number }}</td>
+                <td class="student-full-name">{{ row.enrollment.student.full_name }}</td>
+                <td class="student-sex">{{ row.enrollment.student.sex }}</td>
+                <td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="blank-empty">Aucun élève actif dans cette classe.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="blank-closing">
+        <div class="class-count">
+            Arrêté la présente liste à <strong>{{ rows|length }} élève(s)</strong>, dont
+            <strong>{{ girls_count }} fille(s)</strong> et <strong>{{ boys_count }} garçon(s)</strong>.
+        </div>
+        <div class="blank-signature">
+            <div class="signature-place">{{ settings.locality or '........................' }}, le ....................................</div>
+            <div class="signature-role">Le/La professeur(e)</div>
+            <div class="signature-gap"></div>
+            <div class="signature-rule"></div>
+            <div class="signature-teacher">{{ teacher_name }}</div>
+        </div>
+    </div>
+    <div class="blank-sheet-footer">Fiche de travail à compléter manuellement · {{ academic_class.name }} · {{ subject.name }}</div>
+</article>
+
+<style>
+.blank-grade-sheet{--navy:#16364a;--blue:#23536c;--muted:#617486;--line:#bdcbd3;max-width:1000px;margin:0 auto;padding:28px 34px;background:#fff;color:#183548;border:1px solid #dfe7eb;border-radius:12px;box-shadow:0 12px 34px rgba(22,54,74,.08);font-family:Arial,Helvetica,sans-serif}
+.blank-school-header{min-height:92px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:18px;border:2px solid var(--navy);border-radius:8px}.blank-school-brand{display:flex;align-items:center;gap:14px}.blank-school-brand img{max-width:60px;max-height:60px;object-fit:contain}.blank-logo{width:54px;height:54px;border:2px solid #c4d4dd;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--blue)}.blank-school-country{font-size:9px;font-weight:700;letter-spacing:.12em;color:var(--muted);text-transform:uppercase}.blank-school-header h1{font-size:18px;margin:3px 0;font-weight:800;color:var(--navy)}.blank-motto,.blank-contact{font-size:10px;color:var(--muted)}.blank-school-seal{padding:8px 12px;border:1px solid #ccd9df;border-radius:5px;color:#557080;text-align:center;font-size:9px;font-weight:700;letter-spacing:.08em;line-height:1.4}
+.blank-context{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin:14px 0 12px}.blank-context>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;background:#f2f6f8;border-bottom:2px solid #d5e0e5}.blank-context span{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--muted)}.blank-context strong{font-size:11px;color:var(--navy)}
+.blank-title-band{text-align:center;padding:8px 0 14px}.blank-eyebrow{text-transform:uppercase;font-size:9px;font-weight:700;letter-spacing:.16em;color:#718797}.blank-title-band h2{font-size:17px;font-weight:800;letter-spacing:.055em;margin:5px 0 10px;color:var(--navy)}.blank-subject-line{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 20px;font-size:10px}.blank-subject-line span{padding:5px 9px;background:#f8fafb;border:1px solid #e1e8ec;border-radius:4px}.blank-subject-line b{font-size:8px;letter-spacing:.06em;color:var(--muted);margin-right:4px}
+.blank-grade-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}.blank-grade-table thead{display:table-header-group}.blank-grade-table th{height:41px;padding:5px 3px;background:var(--navy);color:#fff;border:1px solid var(--navy);text-align:center;font-size:8px;line-height:1.15;letter-spacing:.025em}.blank-grade-table td{height:31px;padding:4px 5px;border:1px solid var(--line)}.blank-grade-table tbody tr:nth-child(even){background:#f8fafb}.blank-grade-table .col-id{width:14%}.blank-grade-table .col-name{width:31%}.blank-grade-table .col-sex{width:5%}.blank-grade-table .col-small{width:6%}.blank-grade-table .col-class{width:8%}.blank-grade-table .col-composition{width:8%}.blank-grade-table .col-average{width:8%}.blank-grade-table .col-weighted{width:8%}.student-code{font-size:8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.student-full-name{font-weight:600;font-size:9px;overflow-wrap:anywhere}.student-sex{text-align:center;font-weight:700}.blank-empty{text-align:center;padding:18px!important;color:var(--muted)}
+.blank-closing{margin-top:18px;display:flex;justify-content:space-between;align-items:flex-start;gap:24px}.class-count{max-width:55%;padding-top:6px;font-size:10px;line-height:1.6}.blank-signature{width:275px;text-align:center}.signature-place{font-size:9px;color:var(--muted);white-space:nowrap}.signature-role{margin-top:11px;font-weight:700;font-size:11px}.signature-gap{height:48px}.signature-rule{border-bottom:1px solid #536d7d}.signature-teacher{margin-top:5px;font-weight:700;font-size:11px}.blank-sheet-footer{margin-top:17px;padding-top:7px;border-top:1px solid #dce5e9;text-align:center;font-size:8px;color:#8495a0}
+@page{size:A4 portrait;margin:9mm 10mm 11mm}
+@media print{html,body{background:#fff!important;color:#183548!important}.yn-sidebar,.yn-topbar,nav,aside,.blank-sheet-actions,.no-print,footer{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.blank-grade-sheet{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;font-size:8pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.blank-school-header{min-height:21mm;padding:2.5mm 4mm;border-radius:0;break-inside:avoid;page-break-inside:avoid}.blank-school-header h1{font-size:13pt}.blank-school-brand img{max-width:15mm;max-height:15mm}.blank-logo{width:14mm;height:14mm}.blank-context{margin:3mm 0 2mm;gap:2mm}.blank-context>div{padding:2mm 2.5mm}.blank-context span{font-size:7pt}.blank-context strong{font-size:8.5pt}.blank-title-band{padding:2mm 0 3mm}.blank-title-band h2{font-size:12pt;margin:1mm 0 2mm}.blank-eyebrow{font-size:7pt}.blank-subject-line{gap:1.5mm 4mm;font-size:8pt}.blank-subject-line span{padding:1mm 2mm}.blank-grade-table{font-size:7.5pt}.blank-grade-table th{height:12mm;padding:1mm .6mm;font-size:7pt;background:#16364a!important;color:#fff!important}.blank-grade-table td{height:7.3mm;padding:.6mm 1mm}.student-code{font-size:7pt}.student-full-name{font-size:7.5pt}.blank-grade-table tbody tr{break-inside:avoid;page-break-inside:avoid}.blank-closing{margin-top:5mm;break-inside:avoid;page-break-inside:avoid}.class-count{font-size:8pt}.blank-signature{width:72mm}.signature-place{font-size:7.5pt}.signature-role{margin-top:2mm;font-size:9pt}.signature-gap{height:13mm}.signature-teacher{font-size:9pt}.blank-sheet-footer{margin-top:3mm;padding-top:1.5mm;font-size:7pt}}
+@media(max-width:700px){.blank-grade-sheet{padding:18px 12px}.blank-school-header{padding:12px;gap:8px}.blank-school-header h1{font-size:14px}.blank-context{grid-template-columns:1fr}.blank-grade-table{font-size:8px}.blank-grade-table th{font-size:7px}.blank-grade-table td{padding:4px 2px}.blank-closing{flex-direction:column}.class-count{max-width:none}.blank-signature{width:100%}}
+</style>
+{% endblock %}

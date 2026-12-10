@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Cartes d’identité scolaires{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div><h1 class="h3 mb-1">Cartes d’identité scolaires</h1><p class="text-muted mb-0">Photos durables, sélection des inscriptions et impression A4 · 10 cartes maximum par page.</p></div>
+  </div>
+  <form class="card card-body mb-3" method="get">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="year_id">Année scolaire <span class="text-danger">*</span></label><select required class="form-select" id="year_id" name="year_id" onchange="this.form.submit()"><option value="">Choisir une année</option>{% for year in years %}<option value="{{ year.id }}" {% if year.id == year_id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label" for="class_id">Classe <span class="text-danger">*</span></label><select required class="form-select" id="class_id" name="class_id" onchange="this.form.submit()"><option value="">Choisir une classe</option>{% for cls in classes %}<option value="{{ cls.id }}" {% if selected_class and cls.id == selected_class.id %}selected{% endif %}>{{ cls.name }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label" for="q">Recherche</label><div class="input-group"><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="Nom, prénom ou code élève"><button class="btn btn-outline-primary">Rechercher</button></div></div>
+    </div>
+  </form>
+  {% if selected_class %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <div class="small text-muted">{{ enrollments|length }} inscription(s) active(s) · {{ selected_class.school_year.label }} — {{ selected_class.name }}</div>
+    {% if feature_enabled('student_cards.generation') %}<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-secondary" id="selectAll">Tout sélectionner</button><button type="button" class="btn btn-sm btn-outline-secondary" id="selectNone">Tout désélectionner</button></div>{% endif %}
+  </div>
+  {% if can_perm('student_cards.update') and feature_enabled('student_cards.stamps') %}
+  <div class="card card-body mb-3">
+    <div class="small text-muted mb-2">Le signataire est le directeur de l’établissement : le titre et le nom/prénoms proviennent des paramètres de l’année scolaire. Le cachet est imprimé entre le titre et le nom.</div>
+    <div class="fw-semibold mb-2">Cachet officiel de l’établissement</div>
+    {% if stamp_file and stamp_file.is_file() %}<img src="{{ url_for('student_cards.stamp_view', class_id=selected_class.id) }}" alt="Cachet de l’établissement" class="border rounded bg-white p-1 mb-2" style="width:70px;height:55px;object-fit:contain">{% else %}<div class="small text-muted mb-2">Aucun cachet chargé.</div>{% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('student_cards.upload_stamp', class_id=selected_class.id) }}" class="d-flex flex-wrap gap-2">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input class="form-control form-control-sm" type="file" name="stamp" accept="image/jpeg,image/png" required style="max-width:330px" aria-label="Fichier du cachet officiel">
+      <button class="btn btn-sm btn-outline-primary">{{ 'Remplacer le cachet' if stamp_file and stamp_file.is_file() else 'Charger le cachet' }}</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if feature_enabled('student_cards.generation') %}<form id="generateForm" method="post" action="{{ url_for('student_cards.generate') }}" target="_blank">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="year_id" value="{{ year_id }}"><input type="hidden" name="class_id" value="{{ selected_class.id }}">
+  </form>{% endif %}
+  <div class="table-responsive card">
+   <table class="table table-hover align-middle mb-0"><thead><tr>{% if feature_enabled('student_cards.generation') %}<th><span class="visually-hidden">Choisir</span></th>{% endif %}<th>N°</th><th>Élève</th>{% if feature_enabled('student_cards.photos') %}<th>Photo</th>{% endif %}<th>État du dossier</th>{% if feature_enabled('student_cards.photos') %}<th>Gestion de la photo</th>{% endif %}</tr></thead><tbody>
+    {% for enrollment in enrollments %}{% set has_photo = photo_path(enrollment.student_id).is_file() %}{% set incomplete = not has_photo or not enrollment.student.unique_code or not enrollment.student.birth_date %}
+    <tr>{% if feature_enabled('student_cards.generation') %}<td><input class="form-check-input student-choice" type="checkbox" name="enrollment_ids" value="{{ enrollment.id }}" form="generateForm" aria-label="Sélectionner {{ enrollment.student.full_name }}"></td>{% endif %}<td>{{ enrollment.roll_number }}</td><td><strong>{{ enrollment.student.full_name }}</strong><div class="small text-muted">{{ enrollment.student.unique_code }}</div></td>
+    {% if feature_enabled('student_cards.photos') %}<td>{% if has_photo %}<img src="{{ url_for('student_cards.photo_view', student_id=enrollment.student_id) }}" class="rounded border" style="width:44px;height:55px;object-fit:cover" alt="Photo de {{ enrollment.student.full_name }}">{% else %}<span class="badge text-bg-warning">Photo absente</span>{% endif %}</td>{% endif %}
+    <td>{% if incomplete %}<span class="badge text-bg-warning">Dossier incomplet</span>{% else %}<span class="badge text-bg-success">Complet</span>{% endif %}</td>
+    {% if feature_enabled('student_cards.photos') %}<td><div class="d-flex flex-wrap align-items-center gap-2">{% if can_perm('student_cards.update') %}<form method="post" enctype="multipart/form-data" action="{{ url_for('student_cards.upload_photo', student_id=enrollment.student_id) }}" class="d-flex gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input class="form-control form-control-sm" type="file" name="photo" accept="image/jpeg,image/png" required aria-label="Choisir photo de {{ enrollment.student.full_name }}" style="max-width:210px"><button class="btn btn-sm btn-outline-primary">{{ 'Remplacer' if has_photo else 'Importer' }}</button></form>{% if has_photo %}<form method="post" action="{{ url_for('student_cards.delete_photo', student_id=enrollment.student_id) }}" onsubmit="return confirm('Supprimer cette photo ?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger">Supprimer</button></form>{% endif %}{% endif %}</div></td>{% endif %}</tr>
+    {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Aucune inscription active ne correspond à ces filtres.</td></tr>{% endfor %}
+   </tbody></table>
+  </div>
+  {% if enrollments and feature_enabled('student_cards.generation') %}<div class="mt-3"><button class="btn btn-primary" type="submit" form="generateForm" onclick="if(!document.querySelector('.student-choice:checked')){alert('Sélectionnez au moins un élève.');return false}">Aperçu / générer le PDF sélectionné</button><span class="small text-muted ms-2">La fenêtre PDF permet le téléchargement et l’impression.</span></div>{% endif %}
+  {% elif not years %}<div class="alert alert-info">Aucune année/classe accessible n’est disponible.</div>{% endif %}
+</div>
+<script>
+(()=>{const boxes=[...document.querySelectorAll('.student-choice')];document.getElementById('selectAll')?.addEventListener('click',()=>boxes.forEach(x=>x.checked=true));document.getElementById('selectNone')?.addEventListener('click',()=>boxes.forEach(x=>x.checked=false));})();
+</script>
+{% endblock %}

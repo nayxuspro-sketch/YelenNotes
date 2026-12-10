@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from collections import defaultdict, deque
+import threading
+import time
 from urllib.parse import urlsplit
 
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
@@ -18,21 +20,112 @@ from yelen_notes.models import (
     UserRole,
     utcnow_naive,
 )
-from yelen_notes.security import ensure_rbac_initialized, invalidate_rbac_cache, record_audit_log
+from yelen_notes.security import (
+    clear_login_attempts_for_username,
+    ensure_rbac_initialized,
+    get_client_ip,
+    invalidate_rbac_cache,
+    is_multipostes_network_teacher,
+    is_strictly_scoped_parent,
+    has_permission,
+    record_audit_log,
+)
+from yelen_notes.security.password_policy import password_policy_error
+from yelen_notes.services.license_feature_service import is_feature_enabled
 
 auth_bp = Blueprint("auth", __name__)
 
-MAX_FAILED_ATTEMPTS = 5
-LOCKOUT_MINUTES = 5
+def _login_rate_state() -> tuple[dict[str, deque[float]], threading.Lock]:
+    state = current_app.extensions.setdefault(
+        "ovicloud_login_rate_state",
+        {"events": defaultdict(deque), "lock": threading.Lock()},
+    )
+    return state["events"], state["lock"]
+
+
+def _login_rate_keys(ip_address: str, username: str) -> tuple[str, str]:
+    ip_key = f"ip:{ip_address or 'local'}"
+    account_key = f"account:{ip_address or 'local'}:{(username or '').strip().lower()}"
+    return ip_key, account_key
+
+
+def _login_ip_retry_after(ip_address: str, username: str) -> int:
+    """Limite par adresse et par couple adresse/compte, sans verrouiller le compte globalement."""
+    now = time.monotonic()
+    window = max(60, int(current_app.config.get("LOGIN_IP_WINDOW_SECONDS", 600)))
+    ip_threshold = max(3, int(current_app.config.get("LOGIN_IP_MAX_FAILURES", 20)))
+    account_threshold = max(3, int(current_app.config.get("LOGIN_ACCOUNT_IP_MAX_FAILURES", 5)))
+    block_seconds = max(30, int(current_app.config.get("LOGIN_IP_BLOCK_SECONDS", 300)))
+    failure_events, lock = _login_rate_state()
+    with lock:
+        # Nettoyage borné pour éviter qu'une succession d'adresses conserve une mémoire illimitée.
+        for old_key in list(failure_events)[:4096]:
+            events = failure_events[old_key]
+            while events and now - events[0] > window:
+                events.popleft()
+            if not events:
+                failure_events.pop(old_key, None)
+        while len(failure_events) > 4096:
+            failure_events.pop(next(iter(failure_events)))
+
+        waits = []
+        for key, threshold in zip(_login_rate_keys(ip_address, username), (ip_threshold, account_threshold)):
+            events = failure_events[key]
+            while events and now - events[0] > window:
+                events.popleft()
+            if len(events) >= threshold:
+                remaining = block_seconds - (now - events[-threshold])
+                if remaining > 0:
+                    waits.append(max(1, int(remaining) + 1))
+        return max(waits, default=0)
+
+
+def _record_login_failure(ip_address: str, username: str) -> None:
+    now = time.monotonic()
+    window = max(60, int(current_app.config.get("LOGIN_IP_WINDOW_SECONDS", 600)))
+    failure_events, lock = _login_rate_state()
+    with lock:
+        for key in _login_rate_keys(ip_address, username):
+            events = failure_events[key]
+            events.append(now)
+            while events and now - events[0] > window:
+                events.popleft()
+
+
+def _clear_login_failures(username: str) -> None:
+    # Le succès réinitialise les compteurs du compte sur les IPs précédentes,
+    # mais pas les quotas globaux des adresses concernées.
+    clear_login_attempts_for_username(username)
 
 
 def _safe_next_url(target: str | None) -> str:
+    if is_strictly_scoped_parent(current_user):
+        default_url = (
+            url_for("operations.parent_portal")
+            if is_feature_enabled("parent_portal")
+            else url_for("auth.change_password")
+        )
+    elif is_multipostes_network_teacher(current_user) and is_feature_enabled("grades"):
+        default_url = url_for("grades.grade_entry")
+    elif is_feature_enabled("dashboard"):
+        default_url = url_for("dashboard.index")
+    elif is_feature_enabled("grades") and has_permission(current_user, "grades.view"):
+        default_url = url_for("grades.grade_entry")
+    elif is_feature_enabled("absences") and has_permission(current_user, "absences.view"):
+        default_url = url_for("operations.absences_manage")
+    else:
+        default_url = url_for("auth.change_password")
     if not target:
-        return url_for("dashboard.index")
+        return default_url
     parts = urlsplit(target)
     if parts.scheme or parts.netloc or not target.startswith("/"):
-        return url_for("dashboard.index")
+        return default_url
     return target
+
+
+def _bind_session_to_user_state(user: User) -> None:
+    """Lie la session à la version d'identifiants du compte, pas aux connexions ordinaires."""
+    session["user_state"] = f"{user.id}:{user.auth_version}"
 
 
 @auth_bp.route("/initialisation", methods=["GET", "POST"])
@@ -54,8 +147,9 @@ def bootstrap_admin():
             errors.append("L'identifiant doit comporter au moins 3 caractères sans espace.")
         if len(full_name) < 2:
             errors.append("Veuillez indiquer le nom complet de l'administrateur.")
-        if len(password) < 8:
-            errors.append("Le mot de passe doit contenir au moins 8 caractères.")
+        password_error = password_policy_error(password)
+        if password_error:
+            errors.append(password_error)
         if password != confirm:
             errors.append("La confirmation du mot de passe ne correspond pas.")
 
@@ -109,6 +203,7 @@ def bootstrap_admin():
 
         login_user(admin_user)
         session.permanent = True
+        _bind_session_to_user_state(admin_user)
         session["last_activity_ts"] = int(utcnow_naive().timestamp())
         flash(
             "Compte administrateur créé avec succès. Bienvenue dans OviCloud Notes ! "
@@ -126,32 +221,32 @@ def login():
         return redirect(url_for("auth.bootstrap_admin"))
 
     if current_user.is_authenticated:
-        return redirect(url_for("dashboard.index"))
+        return redirect(_safe_next_url(None))
 
     if request.method == "POST":
         username = (request.form.get("username") or "").strip().lower()
         password = request.form.get("password") or ""
         next_url = request.form.get("next") or request.args.get("next")
+        client_ip = get_client_ip()
+        retry_after = _login_ip_retry_after(client_ip, username)
+        if retry_after:
+            flash("Trop de tentatives depuis ce poste. Réessayez dans quelques minutes.", "danger")
+            return render_template("auth/login.html", next_url=next_url), 429
 
         user = User.query.filter_by(username=username).first()
         now = utcnow_naive()
 
         if user is not None and user.is_locked(now):
-            remaining_min = max(1, int(((user.locked_until - now).total_seconds() + 59) // 60))
             record_audit_log(
                 "AUTH_LOCKED",
                 f"Tentative de connexion sur le compte temporairement verrouillé '{username}'",
                 user=user,
                 commit=True,
             )
-            flash(
-                f"Ce compte est temporairement verrouillé suite à plusieurs échecs. Réessayez dans {remaining_min} min.",
-                "danger",
-            )
-            return render_template("auth/login.html", next_url=next_url), 429
+            flash("Identifiant ou mot de passe incorrect, ou compte inactif.", "danger")
+            return render_template("auth/login.html", next_url=next_url), 401
 
         if user is not None and user.is_suspended(now):
-            until_str = user.suspended_until.strftime("%d/%m/%Y à %H:%M") if user.suspended_until else ""
             record_audit_log(
                 "AUTH_SUSPENDED",
                 f"Tentative de connexion sur le compte suspendu '{username}'",
@@ -160,17 +255,13 @@ def login():
                 status="DENIED",
                 commit=True,
             )
-            flash(
-                f"Votre accès est temporairement suspendu jusqu'au {until_str}.",
-                "warning",
-            )
-            return render_template("auth/login.html", next_url=next_url), 403
+            flash("Identifiant ou mot de passe incorrect, ou compte inactif.", "danger")
+            return render_template("auth/login.html", next_url=next_url), 401
 
         if user is None or not user.is_active or not user.check_password(password):
+            _record_login_failure(client_ip, username)
             if user is not None:
                 user.failed_login_count = (user.failed_login_count or 0) + 1
-                if user.failed_login_count >= MAX_FAILED_ATTEMPTS:
-                    user.locked_until = now + timedelta(minutes=LOCKOUT_MINUTES)
             record_audit_log(
                 "AUTH_FAIL",
                 f"Échec d'authentification pour l'identifiant '{username or 'inconnu'}'",
@@ -192,6 +283,8 @@ def login():
             user=user,
             commit=True,
         )
+        _bind_session_to_user_state(user)
+        _clear_login_failures(username)
         if user.must_change_password:
             return redirect(url_for("auth.change_password"))
         return redirect(_safe_next_url(next_url))
@@ -228,8 +321,9 @@ def change_password():
         if not current_user.check_password(current_pw):
             flash("Le mot de passe actuel est incorrect.", "danger")
             return render_template("auth/change_password.html")
-        if len(new_pw) < 8:
-            flash("Le nouveau mot de passe doit contenir au moins 8 caractères.", "danger")
+        password_error = password_policy_error(new_pw)
+        if password_error:
+            flash(password_error, "danger")
             return render_template("auth/change_password.html")
         if new_pw != confirm_pw:
             flash("La confirmation du nouveau mot de passe ne correspond pas.", "danger")
@@ -245,7 +339,9 @@ def change_password():
             f"Changement de mot de passe effectué par '{current_user.username}'",
             commit=True,
         )
+        _bind_session_to_user_state(current_user)
+        clear_login_attempts_for_username(current_user.username)
         flash("Votre mot de passe a été mis à jour avec succès.", "success")
-        return redirect(url_for("dashboard.index"))
+        return redirect(_safe_next_url(None))
 
     return render_template("auth/change_password.html")

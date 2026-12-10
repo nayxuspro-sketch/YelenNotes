@@ -71,28 +71,11 @@
                             <input type="number" name="enr_{{ enr.id }}_roll_number" class="form-control form-control-sm text-center yn-tabular"
                                    min="1" value="{{ enr.roll_number }}" required>
                         </td>
-                        <td>
-                            <input type="text" name="enr_{{ enr.id }}_unique_code" class="form-control form-control-sm font-monospace"
-                                   value="{{ s.unique_code }}">
-                        </td>
-                        <td>
-                            <input type="text" name="enr_{{ enr.id }}_last_name" class="form-control form-control-sm fw-semibold"
-                                   value="{{ s.last_name }}" required>
-                        </td>
-                        <td>
-                            <input type="text" name="enr_{{ enr.id }}_first_names" class="form-control form-control-sm"
-                                   value="{{ s.first_names }}" required>
-                        </td>
-                        <td>
-                            <select name="enr_{{ enr.id }}_sex" class="form-select form-select-sm text-center" required>
-                                <option value="F" {% if s.sex == 'F' %}selected{% endif %}>F</option>
-                                <option value="M" {% if s.sex == 'M' %}selected{% endif %}>M</option>
-                            </select>
-                        </td>
-                        <td>
-                            <input type="date" name="enr_{{ enr.id }}_birth_date" class="form-control form-control-sm"
-                                   value="{{ s.birth_date.isoformat() }}" required>
-                        </td>
+                        <td class="font-monospace small">{{ s.unique_code }}</td>
+                        <td class="fw-semibold">{{ s.last_name }}</td>
+                        <td>{{ s.first_names }}</td>
+                        <td class="text-center">{{ s.sex }}</td>
+                        <td class="text-nowrap">{{ s.birth_date | date_fr }}</td>
                         <td class="text-center small text-nowrap yn-tabular">{{ s.age_at(ref_date) }} ans</td>
                         <td>
                             <input type="text" name="enr_{{ enr.id }}_schooling_status" class="form-control form-control-sm"

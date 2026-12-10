@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Couverture du programme{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4 coverage-no-print">
+    <div>
+        <h1 class="yn-page-title mb-1">Couverture du programme</h1>
+        <p class="text-muted small mb-0">Suivez les notions abordées, à reprendre ou encore à enseigner, par classe et par matière.</p>
+    </div>
+    {% if selected_class %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge text-bg-light border px-3 py-2">{{ selected_year.label }} · {{ selected_class.name }}</span>
+        {% if is_primary_class %}
+        <button class="btn btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche de classe</button>
+        {% else %}
+        <form method="get" action="{{ url_for('curriculum_coverage.overview') }}" target="_blank" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <label class="visually-hidden" for="coverage-print-subject">Matière à imprimer</label>
+            <select class="form-select form-select-sm" id="coverage-print-subject" name="print_subject_id" required {% if not subjects %}disabled{% endif %}>
+                <option value="">Choisir une matière…</option>
+                {% for subject in subjects %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-primary" type="submit" {% if not subjects %}disabled{% endif %}>{{ icon('printer', 15) }} Imprimer la matière</button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<section class="card mb-4 coverage-no-print">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('curriculum_coverage.overview') }}" class="row g-3 align-items-end">
+            <div class="col-sm-5 col-lg-4">
+                <label class="form-label" for="coverage-year">Année scolaire</label>
+                <select class="form-select" id="coverage-year" name="year_id" {% if not years %}disabled{% endif %}>
+                    {% for year in years %}<option value="{{ year.id }}" {% if selected_year and year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-5 col-lg-4">
+                <label class="form-label" for="coverage-class">Classe</label>
+                <select class="form-select" id="coverage-class" name="class_id" {% if not classes %}disabled{% endif %}>
+                    {% for class_item in classes %}<option value="{{ class_item.id }}" {% if selected_class and class_item.id == selected_class.id %}selected{% endif %}>{{ class_item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-2 col-lg-2"><button class="btn btn-primary w-100" type="submit">Afficher</button></div>
+        </form>
+    </div>
+</section>
+
+{% if not selected_year or not selected_class %}
+<section class="card">{{ empty_state('book-open', 'Aucune classe accessible', 'Sélectionnez une année et une classe accessibles pour suivre la couverture du programme.') }}</section>
+{% else %}
+<header class="coverage-print-masthead">
+    <div class="coverage-print-country">
+        <strong>{{ settings.country or 'BURKINA FASO' }}</strong>
+        {% if settings.motto %}<span>{{ settings.motto }}</span>{% endif %}
+        {% if settings.ceb %}<span>CEB : {{ settings.ceb }}</span>{% endif %}
+    </div>
+    <div class="coverage-print-brand">
+        {% if settings.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% else %}<span class="coverage-print-logo-placeholder">YN</span>{% endif %}
+    </div>
+    <div class="coverage-print-school">
+        <strong>{{ settings.school_name or 'Établissement scolaire' }}</strong>
+        {% if settings.locality %}<span>{{ settings.locality }}</span>{% endif %}
+        {% if settings.address %}<span>{{ settings.address }}</span>{% endif %}
+    </div>
+</header>
+<section class="coverage-print-title">
+    <div class="coverage-title-kicker">Document de suivi pédagogique</div>
+    <h1>COUVERTURE DU PROGRAMME</h1>
+    <div class="coverage-title-rule"></div>
+    <div class="coverage-print-context {% if print_subject %}coverage-print-context-subject{% endif %}">
+        <span><small>CLASSE</small><strong>{{ selected_class.name }}</strong></span>
+        <span><small>CYCLE</small><strong>{{ cycle_label or '—' }}</strong></span>
+        {% if print_subject %}<span><small>MATIÈRE</small><strong>{{ print_subject.name }}</strong></span>{% endif %}
+        <span><small>ANNÉE SCOLAIRE</small><strong>{{ selected_year.label }}</strong></span>
+        <span><small>ÉDITION</small><strong>{{ printed_on.strftime('%d/%m/%Y') }}</strong></span>
+    </div>
+</section>
+<div class="row g-3 mb-4 coverage-summary">
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Notions suivies</div><div class="fs-2 fw-semibold">{{ total }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Abordées</div><div class="fs-2 fw-semibold text-success">{{ counts['COVERED'] }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">À reprendre</div><div class="fs-2 fw-semibold text-warning">{{ counts['TO_REVIEW'] }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Non abordées</div><div class="fs-2 fw-semibold text-secondary">{{ counts['NOT_TAUGHT'] }}</div></div></section></div>
+</div>
+
+{% if total %}
+<div class="d-flex justify-content-between small mb-1"><span>Notions abordées</span><span>{{ covered_percent }} %</span></div>
+<div class="progress mb-4" role="progressbar" aria-label="Part des notions suivies marquées abordées" aria-valuenow="{{ covered_percent }}" aria-valuemin="0" aria-valuemax="100" style="height: .55rem">
+    <div class="progress-bar bg-success" style="width: {{ covered_percent }}%"></div>
+</div>
+{% endif %}
+
+{% if can_add %}
+<section class="card mb-4 coverage-no-print">
+    <div class="card-header d-flex align-items-center gap-2">{{ icon('plus', 16) }} Ajouter une notion</div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('curriculum_coverage.add_entry') }}" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <div class="col-md-3">
+                <label class="form-label" for="coverage-subject">Matière</label>
+                <select class="form-select" id="coverage-subject" name="subject_id" required>
+                    {% for subject in subjects if can_edit_subject[subject.id] %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="coverage-topic">Notion à suivre</label>
+                <input class="form-control" type="text" id="coverage-topic" name="topic" maxlength="160" placeholder="Ex. Les fractions simples" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="coverage-status">État initial</label>
+                <select class="form-select" id="coverage-status" name="status">
+                    {% for code, label in status_labels.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="coverage-note">Repère facultatif</label>
+                <input class="form-control" type="text" id="coverage-note" name="note" maxlength="240" placeholder="Ex. exercice ou page du manuel">
+            </div>
+            <div class="col-12 text-end"><button class="btn btn-primary" type="submit">{{ icon('save', 14) }} Enregistrer la notion</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section class="card coverage-table-card">
+    <div class="yn-table-toolbar coverage-table-toolbar">
+        <div class="fw-semibold">Suivi par matière <span class="text-muted fw-normal">({{ total }} notion{{ 's' if total != 1 }})</span></div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 coverage-print-table">
+            <colgroup>
+                <col class="coverage-col-subject"><col class="coverage-col-topic"><col class="coverage-col-status">
+                <col class="coverage-col-date"><col class="coverage-col-reference"><col class="coverage-actions-column">
+            </colgroup>
+            <thead><tr><th>Matière</th><th>Notion</th><th>État</th><th>Dernière séance</th><th>Repère pédagogique</th><th class="text-end coverage-actions-column">Action</th></tr></thead>
+            <tbody>
+                {% if entries %}
+                {% for entry in entries %}
+                {% set form_id = 'coverage-update-' ~ entry.id %}
+                <tr>
+                    <td class="fw-semibold">{{ entry.subject.name }}</td>
+                    <td>
+                        {% if entry_editable[entry.id] %}<input class="form-control form-control-sm coverage-edit-control" type="text" name="topic" value="{{ entry.topic }}" maxlength="160" required aria-label="Notion" form="{{ form_id }}">{% endif %}
+                        <span class="coverage-print-cell">{{ entry.topic }}</span>
+                    </td>
+                    <td>
+                        {% if entry_editable[entry.id] %}<select class="form-select form-select-sm coverage-edit-control" name="status" aria-label="État de la notion" form="{{ form_id }}">
+                            {% for code, label in status_labels.items() %}<option value="{{ code }}" {% if entry.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>{% endif %}
+                        <span class="coverage-print-cell"><span class="badge {{ status_badges[entry.status] }}">{{ status_labels[entry.status] }}</span></span>
+                    </td>
+                    <td><span class="coverage-print-cell coverage-print-date">{{ entry.last_taught_on.strftime('%d/%m/%Y') if entry.last_taught_on else '—' }}</span></td>
+                    <td>
+                        {% if entry_editable[entry.id] %}<input class="form-control form-control-sm coverage-edit-control" type="text" name="note" value="{{ entry.note }}" maxlength="240" aria-label="Repère pédagogique ou page" form="{{ form_id }}">{% endif %}
+                        <span class="coverage-print-cell">{{ entry.note or '—' }}</span>
+                    </td>
+                    <td class="text-end text-nowrap coverage-actions-column">
+                        {% if entry_editable[entry.id] %}
+                        <form id="{{ form_id }}" method="post" action="{{ url_for('curriculum_coverage.update_entry', entry_id=entry.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit" aria-label="Enregistrer {{ entry.topic }}">{{ icon('save', 14) }}</button>
+                        </form>
+                        <form method="post" action="{{ url_for('curriculum_coverage.delete_entry', entry_id=entry.id) }}" class="d-inline" onsubmit="return confirm('Retirer cette notion du suivi ?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Supprimer {{ entry.topic }}">{{ icon('trash-2', 14) }}</button>
+                        </form>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr><td colspan="5" class="text-center py-4">Aucune notion enregistrée pour cette classe.</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% if signatories %}
+<section class="coverage-signatories">
+    <h2>Visas pédagogiques</h2>
+    <div class="coverage-signatories-grid {% if is_primary_class %}coverage-primary-signatory{% endif %}">
+        {% for signatory in signatories %}
+        <div class="coverage-signatory">
+            <span>{{ signatory.role }}{% if signatory.subject %} · {{ signatory.subject }}{% endif %}</span>
+            <div class="coverage-signature-line"></div>
+            <strong>{{ signatory.name }}</strong>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+<p class="small text-muted mt-3 mb-0 coverage-no-print">Ce suivi aide à planifier les apprentissages. Il ne constitue ni un classement des enseignants ni une mesure automatique de la qualité pédagogique.</p>
+{% endif %}
+<style>
+.coverage-print-masthead,.coverage-print-title,.coverage-signatories{display:none}
+.coverage-print-cell{display:none}
+.coverage-table-card .table tbody td{font-size:.95rem;line-height:1.4}
+.coverage-table-card .form-control-sm,.coverage-table-card .form-select-sm{min-height:2.35rem;font-size:.9rem}
+@media print{
+    @page{
+        size:A4 landscape;
+        margin:15mm 12mm 18mm;
+        @bottom-left{
+            content:"OviCloud Notes · Couverture du programme";
+            color:#657985;
+            font-size:8pt;
+            border-top:.5pt solid #c8d3d9;
+            padding-top:2mm;
+        }
+        @bottom-right{
+            content:"PAGE " counter(page) " / " counter(pages);
+            color:#17384b;
+            font-size:8pt;
+            font-weight:700;
+            border-top:.5pt solid #c8d3d9;
+            padding-top:2mm;
+        }
+    }
+    html,body{background:#fff!important;color:#17384b!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .yn-sidebar,.yn-topbar,nav,aside,footer,.coverage-no-print,.coverage-summary,.progress,.alert,
+    .coverage-table-toolbar,.coverage-edit-control,.coverage-actions-column{display:none!important}
+    .yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+    .coverage-print-masthead{display:grid!important;grid-template-columns:1fr 24mm 1fr;align-items:center;gap:5mm;padding:0 0 3mm;border-bottom:1.4pt solid #17384b;position:relative}
+    .coverage-print-masthead:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:28mm;border-bottom:2pt solid #b88746}
+    .coverage-print-country,.coverage-print-school{display:flex;flex-direction:column;gap:1mm;min-width:0;overflow-wrap:anywhere;font-size:7.5pt;color:#536975}
+    .coverage-print-country strong,.coverage-print-school strong{font-size:9pt;color:#17384b}
+    .coverage-print-brand{display:grid;place-items:center}
+    .coverage-print-brand img{max-width:22mm;max-height:20mm;object-fit:contain}
+    .coverage-print-logo-placeholder{display:grid;place-items:center;width:16mm;height:16mm;border:1.2pt solid #b88746;border-radius:50%;color:#17384b;font-weight:800;font-size:11pt}
+    .coverage-print-school{text-align:right;align-items:flex-end}
+    .coverage-print-title{display:block!important;text-align:center;padding:3mm 0 4mm}
+    .coverage-title-kicker{font-size:7pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#9a713d}
+    .coverage-print-title h1{margin:1mm 0;font-size:16pt;font-weight:900;letter-spacing:.06em;color:#17384b}
+    .coverage-title-rule{width:18mm;margin:1.5mm auto 3mm;border-bottom:1.5pt solid #b88746}
+    .coverage-print-context{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3mm;text-align:left}
+    .coverage-print-context-subject{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+    .coverage-print-context>span{display:flex;flex-direction:column;gap:.7mm;padding:1.5mm 2mm;border-left:1.5pt solid #b88746;background:#f4f7f8}
+    .coverage-print-context small{font-size:6.5pt;font-weight:800;letter-spacing:.08em;color:#6c808b}
+    .coverage-print-context strong{font-size:9pt;color:#17384b;overflow-wrap:anywhere}
+    .coverage-table-card{margin:0!important;border:0!important;box-shadow:none!important;background:#fff!important}
+    .table-responsive{overflow:visible!important}
+    .coverage-print-table{width:100%!important;table-layout:fixed;border-collapse:separate!important;border-spacing:0!important;font-size:11pt!important;line-height:1.45!important;margin:0!important}
+    .coverage-print-table thead{display:table-header-group}
+    .coverage-print-table .coverage-actions-column{display:none!important}
+    .coverage-print-table .coverage-col-subject{width:16%!important}
+    .coverage-print-table .coverage-col-topic{width:28%!important}
+    .coverage-print-table .coverage-col-status{width:14%!important}
+    .coverage-print-table .coverage-col-date{width:18%!important}
+    .coverage-print-table .coverage-col-reference{width:24%!important}
+    .coverage-print-table th{background:#e5edf1!important;color:#102f43!important;font-size:9.5pt!important;font-weight:800;letter-spacing:.025em;text-transform:uppercase}
+    .coverage-print-table th,.coverage-print-table td{padding:3.5mm 3mm!important;border:0!important;border-bottom:1px solid #aebbc2!important;vertical-align:top!important;overflow-wrap:anywhere;hyphens:auto}
+    .coverage-print-table thead th{border-top:2px solid #17384b!important;border-bottom:2px solid #17384b!important;white-space:normal!important;word-break:normal;overflow-wrap:anywhere}
+    .coverage-print-table th:nth-child(4),.coverage-print-table td:nth-child(4){border-left:1px solid #c0cbd0!important;border-right:1px solid #c0cbd0!important;background-color:#f7f9fa!important}
+    .coverage-print-table tbody tr:nth-child(even){background:#f1f5f7!important}
+    .coverage-print-table tbody tr{break-inside:avoid;page-break-inside:avoid}
+    .coverage-print-table td:first-child{font-weight:750;color:#17384b}
+    .coverage-print-table th:nth-child(3),.coverage-print-table td:nth-child(3),.coverage-print-table th:nth-child(4),.coverage-print-table td:nth-child(4){text-align:center}
+    .coverage-print-table th:nth-child(4),.coverage-print-table td:nth-child(4){border-left:1px solid #c0cbd0!important;border-right:1px solid #c0cbd0!important}
+    .coverage-print-table td:nth-child(4){white-space:nowrap;font-variant-numeric:tabular-nums}
+    .coverage-print-table .coverage-print-cell{display:block!important;white-space:pre-wrap;overflow-wrap:anywhere;color:#172f3b!important;font-size:11pt!important}
+    .coverage-print-table .coverage-print-date{font-weight:650}
+    .coverage-edit-control{display:none!important}
+    .coverage-print-table .badge{display:inline-block;padding:1.2mm 2.2mm;border:1px solid #82939c!important;background:#fff!important;color:#17384b!important;font-size:9.5pt!important;font-weight:800;white-space:normal}
+    .coverage-print-table .badge.text-bg-secondary{border-left:2mm solid #64748b!important;background:#f0f2f4!important}
+    .coverage-print-table .badge.text-bg-success{border-left:2mm solid #26734d!important;background:#edf6f0!important}
+    .coverage-print-table .badge.text-bg-warning{border-left:2mm solid #ad7724!important;background:#fff7e8!important}
+    .coverage-signatories{display:block!important;margin-top:5mm;break-inside:avoid;page-break-inside:avoid}
+    .coverage-signatories h2{margin:0 0 2mm;padding-bottom:1.5mm;border-bottom:1pt solid #c8d3d9;font-size:9pt;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#17384b}
+    .coverage-signatories-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
+    .coverage-primary-signatory{grid-template-columns:repeat(2,minmax(55mm,1fr));justify-content:stretch}
+    .coverage-signatory{min-height:23mm;padding:2mm 3mm;border:1px solid #d4dde2;border-radius:1mm;break-inside:avoid;page-break-inside:avoid;text-align:center}
+    .coverage-signatory>span{display:block;min-height:5mm;font-size:7.5pt;font-weight:700;color:#536975}
+    .coverage-signature-line{height:9mm;margin-top:2mm;border-bottom:1px solid #71848d}
+    .coverage-signatory strong{display:block;margin-top:1.5mm;font-size:8pt;color:#17384b}
+    {% if not is_primary_class and not print_mode %}
+    .yn-main-content>*{display:none!important}
+    .yn-main-content::after{content:"Pour imprimer le suivi du cycle post-primaire ou secondaire, choisissez une matière.";display:block;padding:20mm;text-align:center;font-size:14pt;color:#17384b}
+    {% endif %}
+}
+</style>
+{% if print_mode %}<script>window.addEventListener('load', function () { window.print(); });</script>{% endif %}
+{% endblock %}

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Communication familles{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Communication familiale</h1>
+        <p class="text-muted small mb-0">Consentements, file locale et envoi confirmé par l'opérateur.</p>
+    </div>
+</div>
+<div class="alert alert-warning" role="status">
+    {{ icon('triangle-alert', 16) }} <strong>SMSGate Local Server utilise HTTP avec authentification Basic.</strong>
+    Configurez-le uniquement sur une liaison directe et isolée PC–téléphone (USB). N'exposez pas cette adresse au Wi-Fi de l'école ni à Internet. OviCloud refuse les adresses IP publiques.
+</div>
+
+<section class="card mb-4">
+    <div class="card-header fw-semibold">Connexion au téléphone Android (SMSGate)</div>
+    <div class="card-body">
+        <p class="small text-muted">Sur le téléphone : ouvrez SMSGate, activez <strong>Local Server</strong> puis <strong>Start Service</strong>. Relevez son IPv4 locale, son nom d'utilisateur et son mot de passe. Branchez le téléphone en USB et activez le partage de connexion USB. Ce test vérifie uniquement l'API; il n'envoie aucun SMS. La compatibilité du partage USB doit être validée avec le téléphone utilisé.</p>
+        <form method="post" action="{{ url_for('operations.family_sms_center') }}" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="save_gateway">
+            <div class="col-12 col-lg-4">
+                <label class="form-label" for="smsgate-url">Adresse locale SMSGate</label>
+                <input class="form-control" id="smsgate-url" name="base_url" type="url" maxlength="255" required placeholder="http://192.168.42.129:8080" value="{{ gateway_config.base_url if gateway_config else '' }}" autocomplete="off">
+                <div class="form-text">IPv4 privée uniquement; port 8080 par défaut.</div>
+            </div>
+            <div class="col-12 col-lg-3">
+                <label class="form-label" for="smsgate-user">Nom d'utilisateur</label>
+                <input class="form-control" id="smsgate-user" name="gateway_username" maxlength="128" required value="{{ gateway_config.username if gateway_config else '' }}" autocomplete="off">
+            </div>
+            <div class="col-12 col-lg-3">
+                <label class="form-label" for="smsgate-password">Mot de passe SMSGate</label>
+                <input class="form-control" id="smsgate-password" name="gateway_password" type="password" maxlength="256" {% if not gateway_config %}required{% endif %} placeholder="{{ 'Laisser vide pour conserver le mot de passe' if gateway_config else 'Mot de passe affiché dans SMSGate' }}" autocomplete="new-password">
+                <div class="form-text">Chiffré dans la base avec la clé secrète locale OviCloud; jamais réaffiché.</div>
+            </div>
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button class="btn btn-primary" type="submit">Enregistrer</button>
+                {% if gateway_config %}
+                <label class="form-check small ms-1"><input class="form-check-input" type="checkbox" name="clear_gateway" value="1"> Effacer</label>
+                {% endif %}
+            </div>
+        </form>
+        {% if gateway_config %}
+        <div class="mt-3 d-flex align-items-center gap-2">
+            <span class="badge text-bg-success">Configuré pour {{ gateway_config.base_url }}</span>
+            <form method="post" action="{{ url_for('operations.family_sms_center') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="test_gateway">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Tester la connexion (sans SMS)</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card mb-4">
+    <div class="card-header fw-semibold">Téléphones et consentements familiaux</div>
+    <div class="card-body">
+        <p class="small text-muted">À utiliser uniquement lorsque la famille a choisi explicitement les alertes. Saisir le numéro international complet. Les notes, moyennes et motifs d'absence ne sont jamais inclus.</p>
+        {% if parent_links %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Parent / tuteur</th><th>Élève</th><th>Téléphone</th><th>Alertes choisies</th><th>Source</th><th></th></tr></thead>
+                <tbody>
+                {% for link in parent_links %}
+                {% set pref = link.sms_preference %}
+                <tr>
+                    <td>{{ link.user.full_name }}<div class="small text-muted">{{ link.user.username }}</div></td>
+                    <td>{{ link.student.full_name }}</td>
+                    <td colspan="4">
+                        <form method="post" action="{{ url_for('operations.family_sms_center') }}" class="row g-2 align-items-center">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="save_preference">
+                            <input type="hidden" name="parent_student_link_id" value="{{ link.id }}">
+                            <div class="col-12 col-lg-4">
+                                <input class="form-control form-control-sm" type="tel" name="phone_number" maxlength="24" placeholder="+22670123456" value="{{ pref.phone_number if pref and pref.phone_number else '' }}" aria-label="Téléphone de {{ link.user.full_name }}" autocomplete="off">
+                            </div>
+                            <div class="col-12 col-lg-5">
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="result-{{ link.id }}" name="allow_results" value="1" {% if pref and pref.allow_results %}checked{% endif %}>
+                                    <label class="form-check-label small" for="result-{{ link.id }}">Bulletin disponible</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="absence-{{ link.id }}" name="allow_absences" value="1" {% if pref and pref.allow_absences %}checked{% endif %}>
+                                    <label class="form-check-label small" for="absence-{{ link.id }}">Absence (prénom + date)</label>
+                                </div>
+                                <div class="small text-muted">{{ 'Choix enregistré par le parent' if pref and pref.consent_source == 'PARENT_PORTAL' else ('Choix consigné par l’école' if pref else 'Aucun choix enregistré') }}</div>
+                            </div>
+                            <div class="col-12 col-lg-3"><button class="btn btn-sm btn-outline-primary" type="submit">Enregistrer le choix</button></div>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucun compte parent actif avec un élève rattaché dans votre périmètre.</p>
+        {% endif %}
+    </div>
+</section>
+
+<section class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Messages à vérifier et confirmer ({{ outbox | selectattr('status', 'equalto', 'PENDING_REVIEW') | list | length }})</span>
+        {{ icon('message-square-text', 16) }}
+    </div>
+    <div class="card-body">
+        {% set pending = outbox | selectattr('status', 'equalto', 'PENDING_REVIEW') | list %}
+        {% if pending %}
+        <div class="table-responsive">
+            <table class="table table-sm align-middle">
+                <thead><tr><th>Créé le</th><th>Famille / élève</th><th>Type</th><th>Destinataire</th><th>Aperçu du SMS</th><th>Action</th></tr></thead>
+                <tbody>
+                {% for item in pending %}
+                <tr>
+                    <td class="small">{{ item.created_at | datetime_fr }}</td>
+                    <td>{{ item.parent_link.user.full_name }}<div class="small text-muted">{{ item.student.full_name }}</div></td>
+                    <td>{{ 'Résultat' if item.category == 'RESULTS' else 'Absence' }}</td>
+                    <td class="text-nowrap">{{ item.destination_phone }}</td>
+                    <td class="small">{{ item.message_text }}</td>
+                    <td class="text-nowrap">
+                        <form method="post" action="{{ url_for('operations.family_sms_center') }}" onsubmit="return confirm('Envoyer maintenant ce SMS au numéro affiché ? Vérifiez une dernière fois le destinataire et le texte.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="send_message">
+                            <input type="hidden" name="outbox_id" value="{{ item.id }}">
+                            <button class="btn btn-sm btn-primary" type="submit" {% if not gateway_configured %}disabled title="Configurez SMSGate d'abord"{% endif %}>Envoyer</button>
+                        </form>
+                        <form class="mt-1" method="post" action="{{ url_for('operations.family_sms_center') }}" onsubmit="return confirm('Annuler cet aperçu ? Aucun SMS ne sera envoyé.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="cancel_message">
+                            <input type="hidden" name="outbox_id" value="{{ item.id }}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit">Annuler</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">Aucun SMS à examiner. Seuls les parents ayant choisi la catégorie correspondante reçoivent un aperçu.</p>
+        {% endif %}
+    </div>
+</section>
+
+{% set history = outbox | rejectattr('status', 'equalto', 'PENDING_REVIEW') | rejectattr('status', 'equalto', 'CANCELLED') | list %}
+{% if history %}
+<section class="card">
+    <div class="card-header fw-semibold">Historique de transmission locale</div>
+    <div class="card-body table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Date</th><th>Élève</th><th>Type</th><th>État</th><th>Détail</th></tr></thead>
+            <tbody>
+            {% for item in history %}
+            <tr>
+                <td class="small">{{ item.created_at | datetime_fr }}</td>
+                <td>{{ item.student.full_name }}</td>
+                <td>{{ 'Résultat' if item.category == 'RESULTS' else 'Absence' }}</td>
+                <td>
+                    {% if item.status == 'SUBMITTED' %}<span class="badge text-bg-success">Accepté par SMSGate</span>
+                    {% elif item.status == 'UNKNOWN' or item.status == 'SENDING' %}<span class="badge text-bg-warning">Résultat à vérifier — ne pas renvoyer</span>
+                    {% else %}<span class="badge text-bg-danger">Échec</span>{% endif %}
+                </td>
+                    {% set status_detail = item.last_error %}
+                    {% if not status_detail and item.gateway_message_id %}{% set status_detail = 'Référence SMSGate : ' ~ item.gateway_message_id %}{% endif %}
+                    <td class="small">{{ status_detail or "Consultez SMSGate sur le téléphone." }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

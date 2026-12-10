@@ -8,6 +8,9 @@ from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, Student, utcnow_naive
 
 
+_UNSET = object()
+
+
 class StudentValidationError(ValueError):
     """Erreur fonctionnelle lors de la création ou modification d'une fiche élève."""
 
@@ -65,6 +68,178 @@ def validate_student_birth_date(birth_date: date, ref_date: date) -> int:
     return age
 
 
+def update_student_record(
+    *,
+    student: Student,
+    last_name: str,
+    first_names: str,
+    sex: str,
+    birth_date: date,
+    birth_place: str | None | object = _UNSET,
+    father_name: str | None | object = _UNSET,
+    mother_name: str | None | object = _UNSET,
+    emergency_contact_name: str | None | object = _UNSET,
+    emergency_contact_phone: str | None | object = _UNSET,
+    commit: bool = True,
+) -> dict[str, dict[str, str]]:
+    """Met à jour l'identité permanente de l'élève sans modifier ses inscriptions."""
+    clean_last = normalize_last_name(last_name)
+    clean_first = normalize_first_names(first_names)
+    clean_sex = (sex or "").strip().upper()
+    if not clean_last or not clean_first:
+        raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
+    if clean_sex not in ("M", "F"):
+        raise StudentValidationError("Le sexe de l'élève doit être 'M' ou 'F'.")
+    validate_student_birth_date(birth_date, date.today())
+
+    def optional_value(raw: str | None | object, old: str | None, max_length: int) -> str | None:
+        if raw is _UNSET:
+            return old
+        return (str(raw or "").strip()[:max_length] or None)
+
+    values = {
+        "last_name": clean_last,
+        "first_names": clean_first,
+        "sex": clean_sex,
+        "birth_date": birth_date,
+        "birth_place": optional_value(birth_place, student.birth_place, 120),
+        "father_name": optional_value(father_name, student.father_name, 150),
+        "mother_name": optional_value(mother_name, student.mother_name, 150),
+        "emergency_contact_name": (
+            student.emergency_contact_name if emergency_contact_name is _UNSET
+            else (" ".join(str(emergency_contact_name or "").split())[:150] or None)
+        ),
+        "emergency_contact_phone": optional_value(emergency_contact_phone, student.emergency_contact_phone, 40),
+    }
+    changes = {}
+    for field, new_value in values.items():
+        old_value = getattr(student, field)
+        if old_value != new_value:
+            changes[field] = {"old": str(old_value or ""), "new": str(new_value or "")}
+            setattr(student, field, new_value)
+    if changes:
+        student.updated_at = utcnow_naive()
+    if commit:
+        db.session.commit()
+    return changes
+
+
+def register_student_record(
+    *,
+    establishment_id: int,
+    last_name: str,
+    first_names: str,
+    sex: str,
+    birth_date: date,
+    birth_place: str | None = None,
+    father_name: str | None = None,
+    mother_name: str | None = None,
+    emergency_contact_name: str | None = None,
+    emergency_contact_phone: str | None = None,
+    commit: bool = True,
+) -> Student:
+    """Enregistre l'identité permanente d'un élève sans créer d'inscription de classe."""
+    clean_last = normalize_last_name(last_name)
+    clean_first = normalize_first_names(first_names)
+    clean_sex = (sex or "").strip().upper()
+    if not clean_last or not clean_first:
+        raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
+    if clean_sex not in ("M", "F"):
+        raise StudentValidationError("Le sexe de l'élève doit être 'M' ou 'F'.")
+    validate_student_birth_date(birth_date, date.today())
+
+    identity_establishment_id = establishment_id or 1
+    establishment_filter = (
+        (Student.establishment_id == identity_establishment_id) | Student.establishment_id.is_(None)
+        if identity_establishment_id == 1
+        else Student.establishment_id == identity_establishment_id
+    )
+    same_identity = Student.query.filter(
+        establishment_filter,
+        Student.last_name == clean_last,
+        db.func.lower(Student.first_names) == clean_first.lower(),
+        Student.birth_date == birth_date,
+    ).first()
+    if same_identity is not None:
+        raise StudentValidationError(
+            f"Un dossier similaire existe déjà sous le matricule {same_identity.unique_code}. "
+            "Vérifiez l’identité et réutilisez ce matricule pour une inscription."
+        )
+
+    student = Student(
+        establishment_id=establishment_id or 1,
+        unique_code=generate_student_code(),
+        last_name=clean_last,
+        first_names=clean_first,
+        sex=clean_sex,
+        birth_date=birth_date,
+        birth_place=(birth_place or "").strip()[:120] or None,
+        father_name=(father_name or "").strip()[:150] or None,
+        mother_name=(mother_name or "").strip()[:150] or None,
+        emergency_contact_name=" ".join((emergency_contact_name or "").split())[:150] or None,
+        emergency_contact_phone=(emergency_contact_phone or "").strip()[:40] or None,
+    )
+    db.session.add(student)
+    if commit:
+        db.session.commit()
+    return student
+
+
+def enroll_registered_student(
+    *,
+    student: Student,
+    academic_class: AcademicClass,
+    roll_number: int | None = None,
+    schooling_status: str | None = None,
+    repeated_class_detail: str | None = None,
+    observations: str | None = None,
+    is_active: bool = True,
+    commit: bool = True,
+) -> ClassEnrollment:
+    """Inscrit un dossier existant par matricule dans une seule classe de l'année choisie."""
+    if academic_class.school_year.is_closed:
+        raise StudentValidationError("Impossible d'inscrire un élève dans une année scolaire clôturée.")
+    class_establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    if (student.establishment_id or 1) != class_establishment_id:
+        raise StudentValidationError("Ce matricule appartient à un autre établissement.")
+    validate_student_birth_date(student.birth_date, academic_class.school_year.age_reference_date)
+
+    existing = ClassEnrollment.query.filter_by(
+        student_id=student.id,
+        school_year_id=academic_class.school_year_id,
+    ).first()
+    if existing is not None:
+        raise StudentValidationError(
+            f"L'élève {student.full_name} ({student.unique_code}) est déjà inscrit(e) en "
+            f"{existing.academic_class.name} pour l'année {academic_class.school_year.label}."
+        )
+
+    assigned_roll = roll_number if roll_number is not None else next_roll_number(academic_class.id)
+    if assigned_roll <= 0:
+        raise StudentValidationError("Le numéro d'ordre doit être strictement positif.")
+    duplicate_roll = ClassEnrollment.query.filter_by(
+        class_id=academic_class.id,
+        roll_number=assigned_roll,
+    ).first()
+    if duplicate_roll is not None:
+        raise StudentValidationError(f"Le numéro d'ordre {assigned_roll} est déjà utilisé dans {academic_class.name}.")
+
+    enrollment = ClassEnrollment(
+        student_id=student.id,
+        class_id=academic_class.id,
+        school_year_id=academic_class.school_year_id,
+        roll_number=assigned_roll,
+        schooling_status=(schooling_status or "").strip()[:120] or None,
+        repeated_class_detail=(repeated_class_detail or "").strip()[:150] or None,
+        observations=(observations or "").strip() or None,
+        is_active=is_active,
+    )
+    db.session.add(enrollment)
+    if commit:
+        db.session.commit()
+    return enrollment
+
+
 def create_and_enroll_student(
     *,
     academic_class: AcademicClass,
@@ -72,6 +247,11 @@ def create_and_enroll_student(
     first_names: str,
     sex: str,
     birth_date: date,
+    birth_place: str | None = None,
+    father_name: str | None = None,
+    mother_name: str | None = None,
+    emergency_contact_name: str | None = None,
+    emergency_contact_phone: str | None = None,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -84,6 +264,11 @@ def create_and_enroll_student(
     clean_last = normalize_last_name(last_name)
     clean_first = normalize_first_names(first_names)
     clean_sex = (sex or "").strip().upper()
+    clean_birth_place = (birth_place or "").strip()[:120] or None
+    clean_father_name = (father_name or "").strip()[:150] or None
+    clean_mother_name = (mother_name or "").strip()[:150] or None
+    clean_emergency_contact_name = " ".join((emergency_contact_name or "").split())[:150] or None
+    clean_emergency_contact_phone = (emergency_contact_phone or "").strip()[:40] or None
 
     if not clean_last or not clean_first:
         raise StudentValidationError("Le nom et les prénoms de l'élève sont obligatoires.")
@@ -124,28 +309,41 @@ def create_and_enroll_student(
             first_names=clean_first,
             sex=clean_sex,
             birth_date=birth_date,
+            birth_place=clean_birth_place,
+            father_name=clean_father_name,
+            mother_name=clean_mother_name,
+            emergency_contact_name=clean_emergency_contact_name,
+            emergency_contact_phone=clean_emergency_contact_phone,
         )
         db.session.add(student)
         db.session.flush()
     else:
-        already_same_year = (
-            ClassEnrollment.query.join(AcademicClass)
-            .filter(
-                ClassEnrollment.student_id == student.id,
-                AcademicClass.school_year_id == academic_class.school_year_id,
-            )
-            .first()
-        )
+        already_same_year = ClassEnrollment.query.filter_by(
+            student_id=student.id,
+            school_year_id=academic_class.school_year_id,
+        ).first()
         if already_same_year is not None:
             raise StudentValidationError(
                 f"Cet élève ({student.unique_code}) est déjà inscrit dans la classe "
                 f"{already_same_year.academic_class.name} pour cette année scolaire."
             )
+        # Lors d'une réinscription par matricule, les valeurs vides ne remplacent pas le dossier permanent.
+        if clean_birth_place:
+            student.birth_place = clean_birth_place
+        if clean_father_name:
+            student.father_name = clean_father_name
+        if clean_mother_name:
+            student.mother_name = clean_mother_name
+        if clean_emergency_contact_name:
+            student.emergency_contact_name = clean_emergency_contact_name
+        if clean_emergency_contact_phone:
+            student.emergency_contact_phone = clean_emergency_contact_phone
 
     assigned_roll = roll_number if (roll_number and roll_number > 0) else next_roll_number(academic_class.id)
     enrollment = ClassEnrollment(
         student_id=student.id,
         class_id=academic_class.id,
+        school_year_id=academic_class.school_year_id,
         roll_number=assigned_roll,
         schooling_status=(schooling_status or "").strip()[:120] or None,
         repeated_class_detail=(repeated_class_detail or "").strip()[:150] or None,
@@ -165,6 +363,11 @@ def update_student_and_enrollment(
     first_names: str,
     sex: str,
     birth_date: date,
+    birth_place: str | None | object = _UNSET,
+    father_name: str | None | object = _UNSET,
+    mother_name: str | None | object = _UNSET,
+    emergency_contact_name: str | None | object = _UNSET,
+    emergency_contact_phone: str | None | object = _UNSET,
     roll_number: int | None = None,
     unique_code: str | None = None,
     schooling_status: str | None = None,
@@ -224,6 +427,23 @@ def update_student_and_enrollment(
     new_schooling = (schooling_status or "").strip()[:120] or None
     new_repeated = (repeated_class_detail or "").strip()[:150] or None
     new_obs = (observations or "").strip() or None
+    new_birth_place = (
+        student.birth_place if birth_place is _UNSET else (str(birth_place or "").strip()[:120] or None)
+    )
+    new_father_name = (
+        student.father_name if father_name is _UNSET else (str(father_name or "").strip()[:150] or None)
+    )
+    new_mother_name = (
+        student.mother_name if mother_name is _UNSET else (str(mother_name or "").strip()[:150] or None)
+    )
+    new_emergency_contact_name = (
+        student.emergency_contact_name if emergency_contact_name is _UNSET
+        else (" ".join(str(emergency_contact_name or "").split())[:150] or None)
+    )
+    new_emergency_contact_phone = (
+        student.emergency_contact_phone if emergency_contact_phone is _UNSET
+        else (str(emergency_contact_phone or "").strip()[:40] or None)
+    )
 
     changes: dict[str, dict[str, str]] = {}
 
@@ -238,6 +458,11 @@ def update_student_and_enrollment(
     _track("first_names", student.first_names, clean_first)
     _track("sex", student.sex, clean_sex)
     _track("birth_date", student.birth_date.isoformat(), birth_date.isoformat())
+    _track("birth_place", student.birth_place, new_birth_place)
+    _track("father_name", student.father_name, new_father_name)
+    _track("mother_name", student.mother_name, new_mother_name)
+    _track("emergency_contact_name", student.emergency_contact_name, new_emergency_contact_name)
+    _track("emergency_contact_phone", student.emergency_contact_phone, new_emergency_contact_phone)
     _track("roll_number", enrollment.roll_number, new_roll)
     _track("schooling_status", enrollment.schooling_status, new_schooling)
     _track("repeated_class_detail", enrollment.repeated_class_detail, new_repeated)
@@ -249,6 +474,11 @@ def update_student_and_enrollment(
         student.first_names = clean_first
         student.sex = clean_sex
         student.birth_date = birth_date
+        student.birth_place = new_birth_place
+        student.father_name = new_father_name
+        student.mother_name = new_mother_name
+        student.emergency_contact_name = new_emergency_contact_name
+        student.emergency_contact_phone = new_emergency_contact_phone
         student.updated_at = utcnow_naive()
 
         enrollment.roll_number = new_roll
@@ -344,14 +574,10 @@ def promote_or_repeat_students(
             continue
 
         # Vérifier si déjà inscrit dans l'année cible
-        already = (
-            ClassEnrollment.query.join(AcademicClass)
-            .filter(
-                ClassEnrollment.student_id == enrollment.student_id,
-                AcademicClass.school_year_id == target_class.school_year_id,
-            )
-            .first()
-        )
+        already = ClassEnrollment.query.filter_by(
+            student_id=enrollment.student_id,
+            school_year_id=target_class.school_year_id,
+        ).first()
         if already is not None:
             counts["skipped_existing"] += 1
             continue
@@ -364,6 +590,7 @@ def promote_or_repeat_students(
         new_enr = ClassEnrollment(
             student_id=enrollment.student_id,
             class_id=target_class.id,
+            school_year_id=target_class.school_year_id,
             roll_number=current_roll,
             schooling_status=enrollment.schooling_status,
             repeated_class_detail=repeated_info,

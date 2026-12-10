@@ -63,6 +63,26 @@ def client(app):
 
 
 @pytest.fixture()
+def network_license(app, monkeypatch):
+    """Simule une installation correctement licenciée MULTIPOSTE pour les tests du module financier."""
+    from yelen_notes.services.license_service import LicenseEvaluation
+
+    evaluation = LicenseEvaluation(
+        is_deployment_edition=False,
+        allowed=True,
+        status_code="VALID",
+        status_label="Licence Multiposte Réseau",
+        reason="Licence réseau de test.",
+        current_machine_fingerprint="YNM-TEST",
+        hostname="test-host",
+        os_label="test",
+        license_payload={"license_type": "MULTIPOSTE"},
+    )
+    monkeypatch.setattr("yelen_notes.evaluate_runtime_license", lambda *args, **kwargs: evaluation)
+    return app
+
+
+@pytest.fixture()
 def configured_school(app):
     """Crée un environnement scolaire configuré pour tester les calculs, droits, exports et PDF."""
     with app.app_context():
@@ -101,6 +121,9 @@ def configured_school(app):
 
         settings = EstablishmentSettings.get_singleton()
         settings.school_name = "École Primaire Publique de Tanghin"
+        settings.educational_cycles_json = '["primaire"]'
+        settings.custom_cycles_json = "[]"
+        settings.selected_custom_cycles_json = "[]"
         settings.ceb = "CEB de Ouagadougou II"
         settings.locality = "Ouagadougou"
         settings.active_school_year_id = yr.id

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="850" viewBox="0 0 1440 850" role="img" aria-labelledby="title desc">
+  <title id="title">Repère visuel de la configuration PostgreSQL</title>
+  <desc id="desc">Illustration schématique de la carte Moteur de base de données dans Administration et Sécurité, avec SQLite par défaut, un formulaire de connexion PostgreSQL, le bouton de test et la confirmation de migration.</desc>
+  <rect width="1440" height="850" fill="#f5f7fb"/>
+  <rect width="220" height="850" fill="#11243a"/>
+  <rect x="18" y="20" width="42" height="42" rx="10" fill="#1769aa"/><text x="39" y="48" text-anchor="middle" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="white">YN</text>
+  <text x="70" y="38" font-family="Arial,sans-serif" font-size="16" font-weight="700" fill="white">OviCloud Notes</text><text x="70" y="57" font-family="Arial,sans-serif" font-size="11" fill="#c8d4e2">Administration</text>
+  <text x="22" y="110" font-family="Arial,sans-serif" font-size="11" font-weight="700" fill="#9eb1c6">ADMINISTRATION &amp; SÉCURITÉ</text>
+  <rect x="12" y="130" width="196" height="40" rx="7" fill="#1b6cb0"/><text x="27" y="155" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="white">Sauvegardes &amp; moteur</text>
+  <text x="22" y="198" font-family="Arial,sans-serif" font-size="13" fill="#d7e0ea">Comptes utilisateurs</text><text x="22" y="230" font-family="Arial,sans-serif" font-size="13" fill="#d7e0ea">Journaux &amp; diagnostic</text>
+  <rect x="220" width="1220" height="62" fill="white"/><text x="252" y="38" font-family="Arial,sans-serif" font-size="14" fill="#526173">Accueil　›　Administration &amp; Sécurité　›　Sauvegardes</text>
+  <text x="265" y="116" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#1f2937">Sauvegardes et moteur de base de données</text>
+  <text x="265" y="149" font-family="Arial,sans-serif" font-size="15" fill="#526173">SQLite reste le choix par défaut. Le changement de moteur est réservé au Super Admin.</text>
+  <rect x="265" y="185" width="1130" height="626" rx="14" fill="white" stroke="#d8e0e8"/>
+  <path d="M265 199a14 14 0 0 1 14-14h1102a14 14 0 0 1 14 14v48H265z" fill="#f8fafc" stroke="#d8e0e8"/>
+  <circle cx="294" cy="216" r="10" fill="#e7f0fa"/><path d="M290 216h8m-4-4v8" stroke="#2268a5" stroke-width="2"/><text x="316" y="222" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#243447">Moteur de base de données</text>
+  <text x="295" y="280" font-family="Arial,sans-serif" font-size="14" fill="#526173">PostgreSQL doit être installé, démarré et joignable. YelenNotes n'installe pas le service.</text>
+  <text x="295" y="304" font-family="Arial,sans-serif" font-size="14" fill="#526173">La base cible doit être créée au préalable et vide; les identifiants sont chiffrés dans la configuration locale.</text>
+  <circle cx="305" cy="338" r="10" fill="white" stroke="#1769aa" stroke-width="2"/><circle cx="305" cy="338" r="5" fill="#1769aa"/><text x="326" y="344" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#1769aa">SQLite actif (par défaut)</text>
+  <circle cx="535" cy="338" r="10" fill="white" stroke="#94a3b8" stroke-width="2"/><text x="556" y="344" font-family="Arial,sans-serif" font-size="14" fill="#526173">PostgreSQL — moteur cible</text>
+  <g font-family="Arial,sans-serif" font-size="13" fill="#293747">
+    <text x="296" y="391">Hôte du serveur</text><text x="520" y="391">Port</text><text x="690" y="391">Base vide</text><text x="954" y="391">Utilisateur</text><text x="1172" y="391">Mot de passe</text>
+  </g>
+  <g fill="#fff" stroke="#cbd5e1">
+    <rect x="296" y="402" width="208" height="43" rx="6"/><rect x="520" y="402" width="150" height="43" rx="6"/><rect x="690" y="402" width="250" height="43" rx="6"/><rect x="954" y="402" width="200" height="43" rx="6"/><rect x="1172" y="402" width="192" height="43" rx="6"/>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="14" fill="#66758a"><text x="310" y="429">localhost</text><text x="534" y="429">5432</text><text x="704" y="429">yelen_notes</text><text x="968" y="429">yn_admin</text><text x="1186" y="429">••••••••••</text></g>
+  <rect x="296" y="466" width="210" height="42" rx="7" fill="white" stroke="#1769aa" stroke-width="1.5"/><text x="401" y="492" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="#1769aa">Tester PostgreSQL</text>
+  <rect x="296" y="534" width="1068" height="55" rx="8" fill="#fff7df" stroke="#edd58a"/><text x="316" y="558" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#72551c">Avant migration</text><text x="316" y="578" font-family="Arial,sans-serif" font-size="13" fill="#72551c">Une sauvegarde SQLite vérifiée sera créée; les données seront copiées vers PostgreSQL et les totaux contrôlés.</text>
+  <text x="296" y="633" font-family="Arial,sans-serif" font-size="13" fill="#526173">Ressaisissez les paramètres testés, tapez MIGRER puis confirmez pour démarrer le basculement.</text>
+  <rect x="296" y="653" width="1068" height="43" rx="6" fill="#fff" stroke="#cbd5e1"/><text x="312" y="680" font-family="Arial,sans-serif" font-size="14" fill="#66758a">Confirmation : MIGRER</text>
+  <rect x="296" y="721" width="300" height="48" rx="8" fill="#b42332"/><text x="446" y="751" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="white">Sauvegarder, migrer et activer</text>
+  <text x="620" y="750" font-family="Arial,sans-serif" font-size="13" fill="#66758a">Le serveur redémarre après validation; SQLite est conservé.</text>
+  <text x="265" y="836" font-family="Arial,sans-serif" font-size="12" fill="#697586">ILLUSTRATION SCHÉMATIQUE — valeurs fictives; ce visuel n'est pas une capture d'une installation active.</text>
+</svg>

@@ -64,6 +64,28 @@
                 </div>
 
                 <div class="card-body p-4">
+                    {% if lic_eval.days_remaining is not none %}
+                        {% if lic_eval.days_remaining < 0 %}
+                        <div class="alert alert-danger d-flex align-items-start gap-2 mb-3" role="alert">
+                            {{ icon('calendar-x', 18) }}
+                            <div class="fw-semibold">Licence expirée depuis {{ -lic_eval.days_remaining }} jour{% if lic_eval.days_remaining < -1 %}s{% endif %}.</div>
+                        </div>
+                        {% elif lic_eval.expiry_warning_due %}
+                        <div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="alert">
+                            {{ icon('triangle-alert', 18) }}
+                            <div class="fw-semibold">Attention : {{ lic_eval.days_remaining }} jour{% if lic_eval.days_remaining != 1 %}s{% endif %} restant{% if lic_eval.days_remaining != 1 %}s{% endif %} avant l'expiration du {{ lic_eval.expires_on | date_fr }}. Demandez le renouvellement à l'administrateur.</div>
+                        </div>
+                        {% else %}
+                        <div class="alert alert-success d-flex align-items-center gap-2 mb-3" role="status">
+                            {{ icon('calendar-check', 18) }}
+                            <strong>{{ lic_eval.days_remaining }} jours restants — échéance le {{ lic_eval.expires_on | date_fr }}.</strong>
+                        </div>
+                        {% endif %}
+                    {% elif lic_eval.is_deployment_edition %}
+                        <div class="alert alert-primary d-flex align-items-center gap-2 mb-3" role="status">{{ icon('key-round', 18) }} <strong>Version de déploiement — sans échéance.</strong></div>
+                    {% elif lic_eval.allowed and lic_eval.license_payload %}
+                        <div class="alert alert-success d-flex align-items-center gap-2 mb-3" role="status">{{ icon('calendar-check', 18) }} <strong>Licence sans date d'expiration.</strong></div>
+                    {% endif %}
                     {% if lic_eval.allowed %}
                     <div class="alert alert-success d-flex align-items-start gap-2 mb-4">
                         {{ icon('check-circle', 18) }}

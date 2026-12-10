@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import and_, or_
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
@@ -23,9 +24,17 @@ from yelen_notes.models import (
     TIE_MODES,
     AcademicClass,
     CalculationPolicy,
+    EstablishmentSettings,
+    EducationalCycle,
+    EducationalLevel,
+    Grade,
     GradingScaleItem,
     SchoolYear,
     Subject,
+    TeacherClassAssignment,
+    Titulaire,
+    TitulaireCycle,
+    User,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -33,18 +42,147 @@ from yelen_notes.security import (
     get_accessible_years_query,
     has_permission,
     is_strictly_scoped_teacher,
+    is_subject_limited_teacher_for_class,
     permission_required,
     record_audit_log,
     user_can_access_establishment,
     user_can_manage_class_subjects,
     user_can_view_class,
 )
+from yelen_notes.services.educational_cycles import available_cycles, cycle_director_for, read_cycle_directors
+from yelen_notes.services.cycle_registry import ensure_educational_cycle, ensure_educational_level
 from yelen_notes.services.calculation_service import (
     resolve_policy_for_class,
     validate_grading_scale_intervals,
 )
 
 academics_bp = Blueprint("academics", __name__)
+
+
+def _available_establishment_cycles(user) -> list[str]:
+    """Cycles configurés, complétés par les cycles déjà utilisés dans les classes accessibles."""
+    cycles = available_cycles(EstablishmentSettings.get_singleton())
+    known = {cycle.casefold() for cycle in cycles}
+    for academic_class in get_accessible_classes_query(user).all():
+        cycle_name = (academic_class.cycle_name or "").strip()
+        if cycle_name and cycle_name.casefold() not in known:
+            cycles.append(cycle_name)
+            known.add(cycle_name.casefold())
+    return cycles
+
+
+def _subject_level_options(user, academic_class: AcademicClass, cycle_name: str) -> list[str]:
+    """Niveaux normalisés et rattachés au cycle choisi."""
+    cycle_key = (cycle_name or "").strip().casefold()
+    if not cycle_key:
+        return [academic_class.level_label or academic_class.name]
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = ensure_educational_cycle(
+        establishment_id,
+        cycle_name,
+        is_active=cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+    )
+    accessible_classes = get_accessible_classes_query(user).all()
+    for class_item in accessible_classes:
+        class_cycle = (class_item.cycle_name or "").strip().casefold()
+        level_name = (class_item.level_label or "").strip()
+        if level_name and (class_cycle == cycle_key or (not class_cycle and class_item.id == academic_class.id)):
+            ensure_educational_level(cycle, level_name)
+    if not EducationalLevel.query.filter_by(cycle_id=cycle.id).first():
+        fallback_level = academic_class.level_label or academic_class.name
+        ensure_educational_level(cycle, fallback_level)
+    return [
+        level.name
+        for level in EducationalLevel.query.filter_by(cycle_id=cycle.id).order_by(EducationalLevel.name).all()
+    ]
+
+
+def _teachers_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[User]:
+    """Personnels actifs affectés à au moins une classe du cycle, dans le même établissement."""
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = EducationalCycle.query.filter(
+        EducationalCycle.establishment_id == establishment_id,
+        db.func.lower(EducationalCycle.name) == cycle_name.strip().casefold(),
+    ).first()
+    cycle_match = (
+        or_(
+            AcademicClass.cycle_id == cycle.id,
+            and_(AcademicClass.cycle_id.is_(None), db.func.lower(AcademicClass.cycle_name) == cycle_name.strip().casefold()),
+        )
+        if cycle
+        else db.func.lower(AcademicClass.cycle_name) == cycle_name.strip().casefold()
+    )
+    teachers = (
+        db.session.query(User)
+        .join(TeacherClassAssignment, TeacherClassAssignment.user_id == User.id)
+        .join(AcademicClass, AcademicClass.id == TeacherClassAssignment.class_id)
+        .join(SchoolYear, SchoolYear.id == AcademicClass.school_year_id)
+        .filter(
+            User.is_active.is_(True),
+            cycle_match,
+            db.func.coalesce(AcademicClass.establishment_id, SchoolYear.establishment_id) == establishment_id,
+        )
+        .distinct()
+        .order_by(User.full_name, User.username)
+        .all()
+    )
+    return [teacher for teacher in teachers if not teacher.is_suspended()]
+
+
+def _titulars_for_cycle(academic_class: AcademicClass, cycle_name: str) -> list[Titulaire]:
+    """Titulars enabled for this cycle in the class's establishment."""
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    cycle = EducationalCycle.query.filter(
+        EducationalCycle.establishment_id == establishment_id,
+        db.func.lower(EducationalCycle.name) == (cycle_name or "").strip().casefold(),
+    ).first()
+    if cycle is None:
+        return []
+    return (
+        Titulaire.query.join(TitulaireCycle, TitulaireCycle.titulaire_id == Titulaire.id)
+        .filter(
+            Titulaire.establishment_id == establishment_id,
+            Titulaire.is_active.is_(True),
+            TitulaireCycle.cycle_id == cycle.id,
+        )
+        .order_by(Titulaire.full_name, Titulaire.id)
+        .all()
+    )
+
+
+def _copyable_titulaire_id(subject: Subject, destination: AcademicClass, cycle_name: str) -> int | None:
+    titulaire = subject.titulaire
+    if titulaire is None or not titulaire.is_active:
+        return None
+    destination_establishment_id = destination.establishment_id or destination.school_year.establishment_id or 1
+    if titulaire.establishment_id != destination_establishment_id:
+        return None
+    cycle_key = (cycle_name or "").strip().casefold()
+    if not cycle_key or not any(cycle.name.strip().casefold() == cycle_key for cycle in titulaire.cycles):
+        return None
+    return titulaire.id
+
+
+def _user_can_delete_class_subjects(user, academic_class: AcademicClass) -> bool:
+    if (
+        not user.is_authenticated
+        or not user.is_active
+        or user.is_suspended()
+        or academic_class.school_year.is_closed
+        or not user_can_access_establishment(
+            user, academic_class.establishment_id or academic_class.school_year.establishment_id
+        )
+    ):
+        return False
+    if is_strictly_scoped_teacher(user):
+        if is_subject_limited_teacher_for_class(user, academic_class) or not academic_class.is_active:
+            return False
+        assignment = TeacherClassAssignment.query.filter_by(
+            user_id=user.id,
+            class_id=academic_class.id,
+        ).first()
+        return bool(assignment and assignment.can_edit_grades)
+    return True
 
 
 def _parse_dec(raw: str | None, field_label: str) -> Decimal:
@@ -69,6 +207,10 @@ def classes_list():
     if selected_year and not user_can_access_establishment(current_user, selected_year.establishment_id):
         abort(403)
     can_edit = has_permission(current_user, "classes.create")
+    can_update_classes = has_permission(current_user, "classes.update")
+    establishment_settings = EstablishmentSettings.get_singleton()
+    cycle_options = _available_establishment_cycles(current_user)
+    cycle_directors = read_cycle_directors(establishment_settings.cycle_directors_json)
 
     if request.method == "POST":
         if not can_edit or selected_year is None:
@@ -77,46 +219,92 @@ def classes_list():
             flash("Impossible de créer une classe dans une année scolaire clôturée.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
+        submitted_cycles = request.form.getlist("cycle_name")
+        if len(submitted_cycles) != 1 or submitted_cycles[0] not in cycle_options:
+            flash("Cochez exactement un cycle activé dans les paramètres de l'établissement.", "danger")
+            return redirect(url_for("academics.classes_list", year_id=selected_year.id))
+        cycle_name = submitted_cycles[0]
         name = (request.form.get("name") or "").strip()
         level_label = (request.form.get("level_label") or "").strip() or None
         director_name = (request.form.get("director_name") or "").strip()
         director_title = (request.form.get("director_title") or "Le Directeur").strip()
-        titulaire_name = (request.form.get("titulaire_name") or "").strip()
+        cycle_director = cycle_director_for(
+            establishment_settings,
+            cycle_name,
+            selected_year.establishment_id or 1,
+        )
+        if cycle_director:
+            director_name = cycle_director["name"]
+            director_title = cycle_director["title"]
         display_order = request.form.get("display_order", type=int) or 1
         copy_subjects_from_id = request.form.get("copy_subjects_from_id", type=int)
 
-        if not name or not director_name or not titulaire_name:
-            flash("L'intitulé de la classe, le nom du directeur/directrice et le nom du titulaire sont obligatoires.", "danger")
+        if not name or not director_name:
+            flash("L'intitulé de la classe et le nom du directeur/directrice sont obligatoires.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
         if AcademicClass.query.filter_by(school_year_id=selected_year.id, name=name).first():
             flash(f"La classe « {name} » existe déjà pour l'année {selected_year.label}.", "danger")
             return redirect(url_for("academics.classes_list", year_id=selected_year.id))
 
+        cycle_record = ensure_educational_cycle(
+            selected_year.establishment_id or 1,
+            cycle_name,
+            is_active=cycle_name in available_cycles(establishment_settings),
+        )
         ac = AcademicClass(
             establishment_id=selected_year.establishment_id or 1,
             school_year_id=selected_year.id,
             name=name,
+            cycle_name=cycle_name,
+            cycle_id=cycle_record.id,
             level_label=level_label,
             director_name=director_name,
             director_title=director_title,
-            titulaire_name=titulaire_name,
+            titulaire_name="",
             display_order=max(1, display_order),
             is_active=True,
         )
         db.session.add(ac)
         db.session.flush()
+        if is_strictly_scoped_teacher(current_user):
+            # Le créateur enseignant devient titulaire de sa nouvelle classe, dans son établissement.
+            db.session.add(
+                TeacherClassAssignment(
+                    user_id=current_user.id,
+                    class_id=ac.id,
+                    can_edit_grades=True,
+                )
+            )
 
         copied_count = 0
         if copy_subjects_from_id:
             source_cls = db.session.get(AcademicClass, copy_subjects_from_id)
-            if source_cls is not None and user_can_access_establishment(current_user, source_cls.establishment_id):
+            if source_cls is not None and user_can_view_class(current_user, source_cls.id):
                 for subj in source_cls.subjects:
+                    copied_cycle_name = ac.cycle_name or subj.cycle_name
+                    copied_cycle = (
+                        ensure_educational_cycle(
+                            ac.establishment_id or selected_year.establishment_id or 1,
+                            copied_cycle_name,
+                            is_active=copied_cycle_name in available_cycles(establishment_settings),
+                        )
+                        if copied_cycle_name
+                        else None
+                    )
+                    copied_level_name = subj.level_label or ac.level_label
+                    copied_level = ensure_educational_level(copied_cycle, copied_level_name) if copied_cycle and copied_level_name else None
                     db.session.add(
                         Subject(
                             class_id=ac.id,
                             name=subj.name,
                             short_label=subj.short_label,
+                            cycle_name=copied_cycle_name,
+                            cycle_id=copied_cycle.id if copied_cycle else None,
+                            level_label=copied_level_name,
+                            level_id=copied_level.id if copied_level else None,
+                            teacher_id=subj.teacher_id if (subj.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
+                            titulaire_id=_copyable_titulaire_id(subj, ac, copied_cycle_name),
                             coefficient=subj.coefficient,
                             min_score=subj.min_score,
                             max_score=subj.max_score,
@@ -160,6 +348,9 @@ def classes_list():
         classes=classes,
         all_existing_classes=all_existing_classes,
         can_edit=can_edit,
+        can_update_classes=can_update_classes,
+        cycle_options=cycle_options,
+        cycle_directors=cycle_directors,
     )
 
 
@@ -173,16 +364,33 @@ def update_class(class_id: int):
         flash("L'année scolaire est clôturée : les informations historisées de la classe sont figées.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
+    establishment_settings = EstablishmentSettings.get_singleton()
+    cycle_options = _available_establishment_cycles(current_user)
+    if ac.cycle_name and ac.cycle_name not in cycle_options:
+        cycle_options.append(ac.cycle_name)
+    submitted_cycles = request.form.getlist("cycle_name")
+    if len(submitted_cycles) != 1 or submitted_cycles[0] not in cycle_options:
+        flash("Cochez exactement un cycle activé pour cette classe.", "danger")
+        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
+    cycle_name = submitted_cycles[0]
+
     name = (request.form.get("name") or "").strip()
     director_name = (request.form.get("director_name") or "").strip()
     director_title = (request.form.get("director_title") or "Le Directeur").strip()
-    titulaire_name = (request.form.get("titulaire_name") or "").strip()
+    cycle_director = cycle_director_for(
+        establishment_settings,
+        cycle_name,
+        ac.establishment_id or ac.school_year.establishment_id or 1,
+    )
+    if cycle_director and cycle_name != ac.cycle_name:
+        director_name = cycle_director["name"]
+        director_title = cycle_director["title"]
     level_label = (request.form.get("level_label") or "").strip() or None
     display_order = request.form.get("display_order", type=int) or ac.display_order
     is_active = request.form.get("is_active") == "1"
 
-    if not name or not director_name or not titulaire_name:
-        flash("Intitulé, directeur/directrice et titulaire sont obligatoires.", "danger")
+    if not name or not director_name:
+        flash("L'intitulé de la classe et le nom du directeur/directrice sont obligatoires.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
     dup = AcademicClass.query.filter(
@@ -194,11 +402,17 @@ def update_class(class_id: int):
         flash(f"Une autre classe porte déjà le nom « {name} » cette année.", "danger")
         return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
 
+    cycle_record = ensure_educational_cycle(
+        ac.establishment_id or ac.school_year.establishment_id or 1,
+        cycle_name,
+        is_active=cycle_name in available_cycles(establishment_settings),
+    )
     ac.name = name
+    ac.cycle_name = cycle_name
+    ac.cycle_id = cycle_record.id
     ac.level_label = level_label
     ac.director_name = director_name
     ac.director_title = director_title
-    ac.titulaire_name = titulaire_name
     ac.display_order = max(1, display_order)
     ac.is_active = is_active
 
@@ -228,6 +442,25 @@ def subjects_entry_shortcut():
     return redirect(url_for("academics.classes_list"))
 
 
+@academics_bp.route("/classes/<int:class_id>/matieres/enseignants")
+@permission_required("subjects.view", module="subjects")
+def subject_teachers(class_id: int):
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    if not user_can_view_class(current_user, academic_class.id):
+        abort(403)
+    cycle_name = (request.args.get("cycle") or "").strip()
+    if cycle_name not in _available_establishment_cycles(current_user):
+        return jsonify({"teachers": []}), 400
+    titulars = _titulars_for_cycle(academic_class, cycle_name)
+    levels = _subject_level_options(current_user, academic_class, cycle_name)
+    return jsonify(
+        {
+            "teachers": [{"id": titulaire.id, "name": titulaire.full_name} for titulaire in titulars],
+            "levels": levels,
+        }
+    )
+
+
 @academics_bp.route("/classes/<int:class_id>/matieres", methods=["GET", "POST"])
 @permission_required("subjects.view", module="subjects")
 def class_subjects(class_id: int):
@@ -241,8 +474,13 @@ def class_subjects(class_id: int):
         abort(403)
 
     can_edit = user_can_manage_class_subjects(current_user, ac)
+    can_delete = has_permission(current_user, "subjects.delete") and _user_can_delete_class_subjects(current_user, ac)
     policy = resolve_policy_for_class(ac)
     default_ref_scale = policy.general_average_scale if policy else Decimal("10.00")
+    cycle_options = _available_establishment_cycles(current_user)
+    default_cycle = ac.cycle_name if ac.cycle_name in cycle_options else (cycle_options[0] if cycle_options else "")
+    level_options = _subject_level_options(current_user, ac, default_cycle)
+    initial_teachers = _titulars_for_cycle(ac, default_cycle) if default_cycle else []
 
     if request.method == "POST":
         if not can_edit or not has_permission(current_user, "subjects.create"):
@@ -282,11 +520,29 @@ def class_subjects(class_id: int):
                 if src_s.name.strip().lower() in existing_names:
                     continue
                 max_ord += 1
+                copied_cycle_name = ac.cycle_name or src_s.cycle_name
+                copied_cycle = (
+                    ensure_educational_cycle(
+                        ac.establishment_id or ac.school_year.establishment_id or 1,
+                        copied_cycle_name,
+                        is_active=copied_cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+                    )
+                    if copied_cycle_name
+                    else None
+                )
+                copied_level_name = src_s.level_label or ac.level_label
+                copied_level = ensure_educational_level(copied_cycle, copied_level_name) if copied_cycle and copied_level_name else None
                 db.session.add(
                     Subject(
                         class_id=ac.id,
                         name=src_s.name,
                         short_label=src_s.short_label,
+                        cycle_name=copied_cycle_name,
+                        cycle_id=copied_cycle.id if copied_cycle else None,
+                        level_label=copied_level_name,
+                        level_id=copied_level.id if copied_level else None,
+                        teacher_id=src_s.teacher_id if (src_s.cycle_name or "").casefold() == (copied_cycle_name or "").casefold() else None,
+                        titulaire_id=_copyable_titulaire_id(src_s, ac, copied_cycle_name),
                         coefficient=src_s.coefficient,
                         min_score=src_s.min_score,
                         max_score=src_s.max_score,
@@ -318,6 +574,11 @@ def class_subjects(class_id: int):
         display_order = request.form.get("display_order", type=int)
         include_in_average = request.form.get("include_in_average") == "1"
         allow_exemption = request.form.get("allow_exemption") == "1"
+        submitted_cycles = request.form.getlist("cycle_name")
+        cycle_name = submitted_cycles[0] if len(submitted_cycles) == 1 else ""
+        level_label = (request.form.get("level_label") or "").strip()
+        titulaire_id = request.form.get("titulaire_id", type=int)
+        legacy_teacher_id = request.form.get("teacher_id", type=int)
 
         try:
             coef = _parse_dec(request.form.get("coefficient"), "Coefficient")
@@ -329,8 +590,29 @@ def class_subjects(class_id: int):
             return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
         errors: list[str] = []
+        if len(submitted_cycles) != 1 or cycle_name not in cycle_options:
+            errors.append("Cochez exactement un cycle existant dans l'établissement.")
+        submitted_level_options = _subject_level_options(current_user, ac, cycle_name) if cycle_name in cycle_options else []
+        if not level_label or level_label not in submitted_level_options:
+            errors.append("Le niveau de la matière est obligatoire et doit appartenir au cycle sélectionné.")
+        eligible_titulars = _titulars_for_cycle(ac, cycle_name) if cycle_name in cycle_options else []
+        eligible_titular_ids = {titulaire.id for titulaire in eligible_titulars}
+        if titulaire_id is not None:
+            if titulaire_id not in eligible_titular_ids:
+                errors.append("Sélectionnez un titulaire actif associé au cycle de cette matière.")
+            legacy_teacher_id = None
+        elif legacy_teacher_id is not None:
+            # Compatibilité avec les formulaires/API de l'ancienne version; la nouvelle
+            # interface n'affiche que les titulaires configurés par cycle.
+            eligible_legacy_ids = {teacher.id for teacher in _teachers_for_cycle(ac, cycle_name)}
+            if legacy_teacher_id not in eligible_legacy_ids:
+                errors.append("Sélectionnez un membre du personnel affecté à ce cycle.")
+        else:
+            errors.append("Sélectionnez un titulaire actif associé au cycle de cette matière.")
         if not name:
             errors.append("Le nom de la matière est obligatoire.")
+        if short_label and len(short_label) > 30:
+            errors.append("Le nom abrégé ne peut pas dépasser 30 caractères.")
         if coef <= 0:
             errors.append("Le coefficient doit être strictement supérieur à zéro.")
         if min_s < 0:
@@ -355,10 +637,22 @@ def class_subjects(class_id: int):
             )
             display_order = (int(max_ord) + 1) if max_ord else 1
 
+        subject_cycle = ensure_educational_cycle(
+            ac.establishment_id or ac.school_year.establishment_id or 1,
+            cycle_name,
+            is_active=cycle_name in available_cycles(EstablishmentSettings.get_singleton()),
+        )
+        subject_level = ensure_educational_level(subject_cycle, level_label)
         subj = Subject(
             class_id=ac.id,
             name=name,
             short_label=short_label,
+            cycle_name=cycle_name,
+            cycle_id=subject_cycle.id,
+            level_label=level_label,
+            level_id=subject_level.id,
+            titulaire_id=titulaire_id,
+            teacher_id=legacy_teacher_id,
             coefficient=coef,
             min_score=min_s,
             max_score=max_s,
@@ -402,7 +696,12 @@ def class_subjects(class_id: int):
         subjects=subjects,
         policy=policy,
         default_ref_scale=default_ref_scale,
+        cycle_options=cycle_options,
+        level_options=level_options,
+        default_cycle=default_cycle,
+        initial_teachers=initial_teachers,
         can_edit=can_edit,
+        can_delete=can_delete,
     )
 
 
@@ -435,6 +734,9 @@ def update_subject(subject_id: int):
         flash(str(exc), "danger")
         return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
+    if short_label and len(short_label) > 30:
+        flash("Le nom abrégé ne peut pas dépasser 30 caractères.", "danger")
+        return redirect(url_for("academics.class_subjects", class_id=ac.id))
     if not name or coef <= 0 or min_s < 0 or min_s >= max_s or ref_s <= 0:
         flash("Paramètres incohérents : vérifiez que Note min < Note max, Coefficient > 0 et Barème > 0.", "danger")
         return redirect(url_for("academics.class_subjects", class_id=ac.id))
@@ -470,6 +772,41 @@ def update_subject(subject_id: int):
     return redirect(url_for("academics.class_subjects", class_id=ac.id))
 
 
+@academics_bp.route("/matieres/<int:subject_id>/supprimer", methods=["POST"])
+@permission_required("subjects.delete", module="subjects")
+def delete_subject(subject_id: int):
+    subj = db.get_or_404(Subject, subject_id)
+    ac = subj.academic_class
+    if not _user_can_delete_class_subjects(current_user, ac):
+        record_audit_log(
+            "ACCESS_DENIED",
+            f"Suppression de matière refusée sur {subj.name} ({ac.name}) pour {current_user.username} ({current_user.role})",
+            commit=True,
+        )
+        abort(403)
+
+    if Grade.query.filter_by(subject_id=subj.id).first() is not None:
+        flash(
+            f"Impossible de supprimer « {subj.name } » : des notes ou saisies y sont déjà associées. "
+            "Désactivez la matière pour préserver l'historique.",
+            "danger",
+        )
+        return redirect(url_for("academics.class_subjects", class_id=ac.id))
+
+    deleted_name = subj.name
+    db.session.delete(subj)
+    db.session.flush()
+    record_audit_log(
+        "SUBJECT_DELETE",
+        f"Suppression de la matière '{deleted_name}' dans {ac.name}",
+        target_type="Subject",
+        target_id=subject_id,
+        commit=True,
+    )
+    flash(f"Matière « {deleted_name} » supprimée.", "success")
+    return redirect(url_for("academics.class_subjects", class_id=ac.id))
+
+
 @academics_bp.route("/regles-et-appreciations", methods=["GET", "POST"])
 @permission_required("subjects.view", module="subjects")
 def policies_and_scales():
@@ -484,19 +821,32 @@ def policies_and_scales():
         if selected_year
         else []
     )
+    establishment_cycle_options = (
+        EducationalCycle.query.filter_by(establishment_id=selected_year.establishment_id or 1)
+        .order_by(EducationalCycle.name)
+        .all()
+        if selected_year
+        else []
+    )
 
     raw_class_id = request.args.get("class_id")
-    if raw_class_id is None and request.method == "POST":
-        raw_class_id = request.form.get("class_id") or ""
+    raw_cycle_id = request.args.get("cycle_id")
+    if request.method == "POST":
+        if raw_class_id is None:
+            raw_class_id = request.form.get("class_id") or ""
+        if raw_cycle_id is None:
+            raw_cycle_id = request.form.get("cycle_id") or ""
 
-    # Pour un enseignant titulaire, sélectionner par défaut sa classe s'il n'a pas demandé explicitement la règle année entière
-    if (
+    # Pour un enseignant titulaire, sélectionner par défaut sa classe sauf demande explicite d'une portée annuelle/cycle.
+    default_teacher_class = (
         raw_class_id is None
+        and raw_cycle_id is None
         and request.method == "GET"
         and is_strictly_scoped_teacher(current_user)
-        and request.args.get("scope") != "year"
+        and request.args.get("scope") not in {"year", "cycle"}
         and year_classes
-    ):
+    )
+    if default_teacher_class:
         target_class = year_classes[0]
         target_class_id = target_class.id
     else:
@@ -506,6 +856,18 @@ def policies_and_scales():
         if target_class and selected_year and target_class.school_year_id != selected_year.id:
             target_class = None
             target_class_id = None
+
+    raw_cycle_str = (raw_cycle_id or "").strip()
+    target_cycle_id = int(raw_cycle_str) if raw_cycle_str.isdigit() else None
+    target_cycle = db.session.get(EducationalCycle, target_cycle_id) if target_cycle_id else None
+    if target_cycle is not None and (
+        selected_year is None
+        or target_cycle.establishment_id != (selected_year.establishment_id or 1)
+        or target_cycle not in establishment_cycle_options
+    ):
+        abort(400)
+    if target_class is not None and target_cycle is not None:
+        abort(400)
 
     if target_class is not None and not user_can_view_class(current_user, target_class.id):
         record_audit_log(
@@ -524,23 +886,63 @@ def policies_and_scales():
             and not selected_year.is_closed
         )
 
-    policy = (
-        CalculationPolicy.query.filter_by(
+    inherited_cycle_policy = None
+    resolved_class_cycle_id = None
+    if target_class is not None:
+        policy = CalculationPolicy.query.filter_by(
             school_year_id=selected_year.id,
-            class_id=target_class_id,
+            class_id=target_class.id,
+            cycle_id=None,
         ).first()
-        if selected_year
-        else None
-    )
-    year_default_policy = (
-        CalculationPolicy.query.filter_by(
+        class_cycle_id = target_class.cycle_id
+        if class_cycle_id is None and target_class.cycle_name:
+            class_cycle = next(
+                (cycle for cycle in establishment_cycle_options if cycle.name.strip().casefold() == target_class.cycle_name.strip().casefold()),
+                None,
+            )
+            class_cycle_id = class_cycle.id if class_cycle else None
+        resolved_class_cycle_id = class_cycle_id
+        inherited_cycle_policy = (
+            CalculationPolicy.query.filter_by(
+                school_year_id=selected_year.id,
+                class_id=None,
+                cycle_id=class_cycle_id,
+            ).first()
+            if class_cycle_id
+            else None
+        )
+        year_default_policy = CalculationPolicy.query.filter_by(
             school_year_id=selected_year.id,
             class_id=None,
+            cycle_id=None,
         ).first()
-        if (selected_year and target_class_id is not None)
-        else None
-    )
-    display_policy = policy or year_default_policy
+        fallback_policy = inherited_cycle_policy or year_default_policy
+    elif target_cycle is not None:
+        policy = CalculationPolicy.query.filter_by(
+            school_year_id=selected_year.id,
+            class_id=None,
+            cycle_id=target_cycle.id,
+        ).first()
+        year_default_policy = CalculationPolicy.query.filter_by(
+            school_year_id=selected_year.id,
+            class_id=None,
+            cycle_id=None,
+        ).first()
+        fallback_policy = year_default_policy
+    else:
+        policy = CalculationPolicy.query.filter_by(
+            school_year_id=selected_year.id,
+            class_id=None,
+            cycle_id=None,
+        ).first() if selected_year else None
+        year_default_policy = None
+        fallback_policy = None
+    display_policy = policy or fallback_policy
+    scope_query = {
+        "year_id": selected_year.id if selected_year else "",
+        "class_id": target_class.id if target_class else "",
+        "cycle_id": target_cycle.id if target_cycle else "",
+    }
 
     scale_warnings: list[str] = []
 
@@ -548,34 +950,34 @@ def policies_and_scales():
         if not can_edit or selected_year is None:
             record_audit_log(
                 "ACCESS_DENIED",
-                f"Modification des barèmes/règles refusée sur {request.path} (class_id={target_class_id}) pour {current_user.username} ({current_user.role})",
+                f"Modification des barèmes/règles refusée sur {request.path} (class_id={target_class_id}, cycle_id={target_cycle_id}) pour {current_user.username} ({current_user.role})",
                 commit=True,
             )
             abort(403)
 
-        if request.form.get("action") == "delete_override" and target_class_id and policy:
+        if request.form.get("action") == "delete_override" and (target_class or target_cycle) and policy:
+            deleted_scope = target_class.name if target_class else f"cycle {target_cycle.name}"
             db.session.delete(policy)
             record_audit_log(
                 "POLICY_OVERRIDE_DELETE",
-                f"Suppression de la règle spécifique de la classe {target_class.name if target_class else target_class_id}",
+                f"Suppression de la règle spécifique de {deleted_scope}",
                 commit=True,
             )
-            flash("La règle spécifique à la classe a été supprimée ; la règle de l'année s'applique.", "info")
-            return redirect(url_for("academics.policies_and_scales", year_id=selected_year.id))
+            if target_class:
+                flash("La règle spécifique à la classe a été supprimée ; la règle de son cycle ou de l'année s'applique.", "info")
+            else:
+                flash("La règle spécifique au cycle a été supprimée ; la règle générale de l'année s'applique.", "info")
+            return redirect(url_for("academics.policies_and_scales", **scope_query))
 
         try:
             gen_scale = _parse_dec(request.form.get("general_average_scale"), "Barème de moyenne générale")
         except ValueError as exc:
             flash(str(exc), "danger")
-            return redirect(
-                url_for("academics.policies_and_scales", year_id=selected_year.id, class_id=target_class_id or "")
-            )
+            return redirect(url_for("academics.policies_and_scales", **scope_query))
 
         if gen_scale <= 0:
             flash("Le barème de moyenne générale doit être strictement positif.", "danger")
-            return redirect(
-                url_for("academics.policies_and_scales", year_id=selected_year.id, class_id=target_class_id or "")
-            )
+            return redirect(url_for("academics.policies_and_scales", **scope_query))
 
         decimal_places = request.form.get("decimal_places", type=int)
         if decimal_places is None or decimal_places not in (0, 1, 2, 3, 4):
@@ -619,14 +1021,13 @@ def policies_and_scales():
         if not validation.is_valid:
             for err in validation.errors:
                 flash(err, "danger")
-            return redirect(
-                url_for("academics.policies_and_scales", year_id=selected_year.id, class_id=target_class_id or "")
-            )
+            return redirect(url_for("academics.policies_and_scales", **scope_query))
 
         if policy is None:
             policy = CalculationPolicy(
                 school_year_id=selected_year.id,
-                class_id=target_class_id,
+                class_id=target_class.id if target_class else None,
+                cycle_id=target_cycle.id if target_cycle else None,
                 general_average_scale=gen_scale,
             )
             db.session.add(policy)
@@ -660,11 +1061,14 @@ def policies_and_scales():
                 )
             )
 
+        scope_label = (
+            target_class.name
+            if target_class
+            else (f"cycle {target_cycle.name}" if target_cycle else "Année entière")
+        )
         record_audit_log(
             "CALCULATION_POLICY_SAVE",
-            f"Enregistrement des règles de calcul et appréciations ({selected_year.label}"
-            + (f" - {target_class.name}" if target_class else " - Année entière")
-            + ")",
+            f"Enregistrement des règles de calcul et appréciations ({selected_year.label} - {scope_label})",
             target_type="CalculationPolicy",
             target_id=policy.id,
             commit=True,
@@ -672,9 +1076,7 @@ def policies_and_scales():
         for warn in validation.warnings:
             flash(warn, "warning")
         flash("Règles de calcul et grille des appréciations enregistrées avec succès.", "success")
-        return redirect(
-            url_for("academics.policies_and_scales", year_id=selected_year.id, class_id=target_class_id or "")
-        )
+        return redirect(url_for("academics.policies_and_scales", **scope_query))
 
     if display_policy is not None and display_policy.scale_items:
         chk = validate_grading_scale_intervals(
@@ -690,15 +1092,30 @@ def policies_and_scales():
         )
         scale_warnings = chk.warnings
 
+    inherited_policy_source = ""
+    if target_class is not None or target_cycle is not None:
+        inherited_policy_source = f"règle générale de l'année ({selected_year.label})"
+        if target_class is not None and inherited_cycle_policy is not None:
+            inherited_cycle = target_class.educational_cycle or db.session.get(
+                EducationalCycle,
+                resolved_class_cycle_id,
+            )
+            if inherited_cycle is not None:
+                inherited_policy_source = f"cycle {inherited_cycle.name}"
+
     return render_template(
         "academics/policies_scales.html",
         all_years=all_years,
         selected_year=selected_year,
         year_classes=year_classes,
+        cycle_options=establishment_cycle_options,
         target_class=target_class,
+        target_cycle=target_cycle,
         policy=display_policy,
         has_class_override=(policy is not None and target_class is not None),
-        using_inherited_policy=(policy is None and year_default_policy is not None and target_class is not None),
+        has_cycle_override=(policy is not None and target_cycle is not None),
+        using_inherited_policy=(policy is None and fallback_policy is not None and (target_class is not None or target_cycle is not None)),
+        inherited_policy_source=inherited_policy_source,
         scale_warnings=scale_warnings,
         can_edit=can_edit,
     )

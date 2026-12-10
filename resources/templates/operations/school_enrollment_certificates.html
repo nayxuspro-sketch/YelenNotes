@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Certificat de scolarité{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Certificats de scolarité</h1>
+        <p class="text-muted small mb-0">Sélectionnez l'année scolaire et saisissez le matricule pour retrouver l'inscription correspondante.</p>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+</div>
+
+<form method="get" action="{{ url_for('operations.school_enrollment_certificates') }}" class="card mb-4">
+    <div class="card-header fw-semibold">Recherche de l'élève</div>
+    <div class="card-body row g-3 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label" for="certificate-year">Année scolaire</label>
+            <select class="form-select" id="certificate-year" name="school_year_id" required>
+                {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="student-matricule">Matricule de l'élève</label>
+            <input class="form-control" type="search" id="student-matricule" name="matricule" value="{{ matricule }}" maxlength="40" required placeholder="ex. ELV-2026-0001">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="certificate-date">Date d'émission</label>
+            <input class="form-control" type="date" id="certificate-date" name="issue_date" value="{{ issue_date }}" required>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="certificate-signatory">Nom du signataire</label>
+            <input class="form-control" type="text" id="certificate-signatory" name="signatory_name" value="{{ signatory_name }}" maxlength="120" required>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label" for="certificate-title">Fonction</label>
+            <input class="form-control" type="text" id="certificate-title" name="signatory_title" value="{{ signatory_title }}" maxlength="100" required>
+        </div>
+        <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-primary" type="submit">{{ icon('search', 15) }} Rechercher</button>
+        </div>
+        {% if not valid_issue_date %}<div class="col-12"><div class="alert alert-danger mb-0">La date d'émission saisie est invalide.</div></div>{% endif %}
+    </div>
+</form>
+
+{% if matricule and valid_issue_date %}
+<div class="card">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold">Résultat · Matricule {{ matricule }} · {{ selected_year.label }}</span>
+        <span class="badge text-bg-primary">{{ matching_enrollments | length }} inscription(s) active(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Élève</th><th>Sexe</th><th>Date de naissance</th><th>Classe</th><th class="text-end">Certificat</th></tr></thead>
+            <tbody>
+            {% for enrollment in matching_enrollments %}
+            <tr>
+                <td><strong>{{ enrollment.student.full_name }}</strong><br><small class="text-muted">{{ enrollment.student.unique_code }}</small></td>
+                <td>{{ 'Féminin' if enrollment.student.sex == 'F' else 'Masculin' }}</td>
+                <td>{{ enrollment.student.birth_date | date_fr }}</td>
+                <td>{{ enrollment.academic_class.name }}{% if enrollment.academic_class.level_label %} · {{ enrollment.academic_class.level_label }}{% endif %}</td>
+                <td class="text-end">
+                    <a class="btn btn-sm btn-primary" href="{{ url_for('operations.school_enrollment_certificate_pdf', enrollment_id=enrollment.id, school_year_id=selected_year.id, matricule=matricule, issue_date=issue_date, signatory_name=signatory_name, signatory_title=signatory_title) }}">
+                        {{ icon('download', 14) }} Télécharger / imprimer
+                    </a>
+                </td>
+            </tr>
+            {% else %}<tr><td colspan="5" class="text-center text-muted py-4">Aucune inscription active avec ce matricule pour l'année sélectionnée.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer small text-muted">Le certificat est établi pour l'année et la classe de l'inscription active affichée.</div>
+</div>
+{% else %}
+<div class="alert alert-info">Le certificat est délivré uniquement si le matricule correspond à une inscription active dans l'année sélectionnée.</div>
+{% endif %}
+{% endblock %}

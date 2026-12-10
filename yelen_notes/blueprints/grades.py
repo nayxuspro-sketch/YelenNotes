@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
@@ -15,6 +17,7 @@ from yelen_notes.models import (
     AcademicClass,
     ClassEnrollment,
     EvaluationPeriod,
+    EstablishmentSettings,
     Grade,
     GradeHistory,
     StudentPeriodObservation,
@@ -22,19 +25,26 @@ from yelen_notes.models import (
 )
 from yelen_notes.security import (
     any_permission_required,
-    get_accessible_classes_query,
+    get_accessible_grade_classes_query,
     has_any_permission,
+    is_multipostes_network_teacher,
+    is_strictly_scoped_parent,
     has_permission,
     is_strictly_scoped_teacher,
+    is_subject_limited_teacher_for_class,
     permission_required,
     record_audit_log,
     user_can_edit_grades,
     user_can_view_class,
+    user_can_view_grade_class,
+    user_can_view_subject,
 )
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
     compute_period_class_results,
+    format_compact_decimal_fr,
 )
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids, is_financially_blocked
 from yelen_notes.services.grade_service import (
     GradeConflictError,
     GradeValidationError,
@@ -42,14 +52,36 @@ from yelen_notes.services.grade_service import (
     save_student_observation,
     upsert_single_grade,
 )
+from yelen_notes.services.educational_cycles import cycle_director_for
+from yelen_notes.services.offline_class_analysis import analyze_class_period
+from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
 
 grades_bp = Blueprint("grades", __name__)
+
+
+def _class_cycle_label(academic_class: AcademicClass | None) -> str:
+    if academic_class is None:
+        return ""
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    return " ".join((cycle_name or "").casefold().replace("_", " ").replace("-", " ").split())
+
+
+def _is_primary_class(academic_class: AcademicClass | None) -> bool:
+    cycle_label = _class_cycle_label(academic_class)
+    return ("primaire" in cycle_label or "primary" in cycle_label) and "post" not in cycle_label.split()
+
+
+def _is_post_primary_secondary_class(academic_class: AcademicClass | None) -> bool:
+    cycle_label = _class_cycle_label(academic_class)
+    return ("post" in cycle_label.split() and "primaire" in cycle_label) or "secondaire" in cycle_label or "secondary" in cycle_label
 
 
 def _resolve_class_and_period():
     selected_year = get_selected_school_year()
     classes = (
-        get_accessible_classes_query(current_user, selected_year.id).all()
+        get_accessible_grade_classes_query(current_user, selected_year.id).all()
         if selected_year
         else []
     )
@@ -87,6 +119,9 @@ def grade_entry():
     can_edit = False
     edit_lock_reason = ""
     results = None
+    subject_limited = bool(
+        selected_class and is_subject_limited_teacher_for_class(current_user, selected_class)
+    )
     all_subjects: list[Subject] = []
     displayed_subjects: list[Subject] = []
     grade_inputs: dict[tuple[int, int], tuple[str, int]] = {}
@@ -97,9 +132,11 @@ def grade_entry():
             current_user, selected_class, selected_period
         )
         results = compute_period_class_results(selected_class, selected_period)
-        all_subjects = results.subjects
+        all_subjects = [subject for subject in results.subjects if user_can_view_subject(current_user, subject)]
         if subject_filter_id:
             displayed_subjects = [s for s in all_subjects if s.id == subject_filter_id]
+            if subject_limited and not displayed_subjects:
+                abort(403)
         else:
             displayed_subjects = list(all_subjects)
 
@@ -128,6 +165,14 @@ def grade_entry():
                     cell = row.subject_cells.get(subject_filter_id)
                     if cell and cell.status != "NON_SAISIE":
                         continue
+                elif subject_limited:
+                    if not any(
+                        (cell := row.subject_cells.get(subject.id)) is not None
+                        and cell.status == "NON_SAISIE"
+                        and subject.include_in_average
+                        for subject in displayed_subjects
+                    ):
+                        continue
                 elif row.missing_count == 0:
                     continue
             displayed_rows.append(row)
@@ -149,6 +194,290 @@ def grade_entry():
         grade_inputs=grade_inputs,
         can_edit=can_edit,
         edit_lock_reason=edit_lock_reason,
+        subject_limited=subject_limited,
+        primary_class=_is_primary_class(selected_class),
+        secondary_class=_is_post_primary_secondary_class(selected_class),
+    )
+
+
+@grades_bp.route("/notes/bilan-trimestriel")
+@permission_required("grades.view", module="grades")
+def class_period_balance():
+    """Bilan de classe imprimable avec diagnostic pédagogique local et explicable."""
+    if is_multipostes_network_teacher(current_user):
+        abort(403)
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    if not class_id or not period_id:
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    if (
+        academic_class.school_year_id != period.school_year_id
+        or not user_can_view_grade_class(current_user, academic_class.id)
+        or is_subject_limited_teacher_for_class(current_user, academic_class)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    previous_period = (
+        EvaluationPeriod.query.filter(
+            EvaluationPeriod.school_year_id == period.school_year_id,
+            EvaluationPeriod.display_order < period.display_order,
+        )
+        .order_by(EvaluationPeriod.display_order.desc())
+        .first()
+    )
+    previous_results = (
+        compute_period_class_results(academic_class, previous_period)
+        if previous_period is not None
+        else None
+    )
+    analysis = analyze_class_period(results, previous_results)
+    threshold = results.general_scale / 2
+    student_rows = [*results.ranked_rows, *results.unranked_active_rows]
+    summary_rows = []
+    for sex, label in (("F", "Filles"), ("M", "Garçons")):
+        students_of_sex = [
+            row for row in results.active_rows if row.enrollment.student.sex == sex
+        ]
+        ranked_of_sex = [
+            row for row in results.ranked_rows if row.enrollment.student.sex == sex
+        ]
+        summary_rows.append(
+            {
+                "label": label,
+                "enrolled": len(students_of_sex),
+                "composed": sum(row.entered_count > 0 for row in students_of_sex),
+                "passed": sum(
+                    row.rounded_average is not None and row.rounded_average >= threshold
+                    for row in ranked_of_sex
+                ),
+            }
+        )
+    summary_rows.append(
+        {
+            "label": "Total",
+            "enrolled": results.active_count,
+            "composed": sum(row.entered_count > 0 for row in results.active_rows),
+            "passed": results.pass_count,
+        }
+    )
+    settings = EstablishmentSettings.get_singleton()
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    cycle_profile = cycle_director_for(
+        settings,
+        cycle_name,
+        establishment_id=academic_class.establishment_id or academic_class.school_year.establishment_id or 1,
+    )
+    cycle_signatory = {
+        "role": cycle_profile["title"] if cycle_profile else "Responsable du cycle",
+        "title": "",
+        "name": cycle_profile["name"] if cycle_profile else "",
+    }
+    signatories = (
+        [
+            {"role": "Titulaire de la classe", "title": "", "name": academic_class.titulaire_name},
+            cycle_signatory,
+        ]
+        if _is_primary_class(academic_class)
+        else [cycle_signatory]
+    )
+    return render_template(
+        "grades/class_period_balance.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        results=results,
+        analysis=analysis,
+        previous_period=previous_period,
+        student_rows=student_rows,
+        summary_rows=summary_rows,
+        signatories=signatories,
+        cycle_signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
+        issue_date=date.today(),
+    )
+
+
+@grades_bp.route("/notes/releve/imprimer")
+@permission_required("grades.view", module="grades")
+def print_subject_grade_sheet():
+    """Fiche imprimable par matière, ou relevé complet signé au primaire."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    subject_id = request.args.get("subject_id", type=int)
+    print_all = request.args.get("all") == "1"
+    if not class_id or not period_id or (not subject_id and not print_all):
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    if academic_class.school_year_id != period.school_year_id:
+        abort(403)
+
+    if print_all:
+        if not _is_primary_class(academic_class) or not user_can_view_grade_class(current_user, academic_class.id):
+            abort(403)
+        subjects = Subject.query.filter_by(class_id=academic_class.id, is_active=True).order_by(
+            Subject.display_order, Subject.name
+        ).all()
+        if not subjects:
+            abort(404)
+        teacher_name = academic_class.titulaire_name
+    else:
+        subject = db.get_or_404(Subject, subject_id)
+        if (
+            subject.class_id != academic_class.id
+            or not subject.is_active
+            or not user_can_view_subject(current_user, subject)
+        ):
+            abort(403)
+        subjects = [subject]
+        teacher_name = (
+            subject.titulaire.full_name if subject.titulaire
+            else subject.teacher.full_name if subject.teacher
+            else "Enseignant(e) non affecté(e)"
+        )
+
+    results = compute_period_class_results(academic_class, period)
+    rows = results.active_rows
+    recorded_count = sum(
+        row.subject_cells[subj.id].status != "NON_SAISIE"
+        for row in rows for subj in subjects
+    )
+    settings = EstablishmentSettings.get_singleton()
+    return render_template(
+        "grades/subject_grade_sheet.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        subjects=subjects,
+        all_subjects=print_all,
+        teacher_name=teacher_name,
+        rows=rows,
+        recorded_count=recorded_count,
+    )
+
+
+@grades_bp.route("/notes/releve-vierge/imprimer")
+@permission_required("grades.view", module="grades")
+def print_blank_subject_grade_sheet():
+    """Fiche vierge par matière au secondaire, ou toutes matières au primaire."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    subject_id = request.args.get("subject_id", type=int)
+    print_all = request.args.get("all") == "1"
+    if not class_id or not period_id or (not subject_id and not print_all):
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    if academic_class.school_year_id != period.school_year_id:
+        abort(403)
+
+    if print_all:
+        if not _is_primary_class(academic_class) or not user_can_view_grade_class(current_user, academic_class.id):
+            abort(403)
+        results = compute_period_class_results(academic_class, period)
+        settings = EstablishmentSettings.get_singleton()
+        subjects = results.subjects
+        if not subjects:
+            abort(404)
+        return render_template(
+            "grades/blank_primary_grade_sheet.html",
+            settings=settings,
+            academic_class=academic_class,
+            period=period,
+            subjects=subjects,
+            rows=results.active_rows,
+            teacher_name=academic_class.titulaire_name or "Titulaire non renseigné",
+            girls_count=sum(row.enrollment.student.sex == "F" for row in results.active_rows),
+            boys_count=sum(row.enrollment.student.sex == "M" for row in results.active_rows),
+        )
+
+    subject = db.get_or_404(Subject, subject_id)
+    if (
+        not _is_post_primary_secondary_class(academic_class)
+        or subject.class_id != academic_class.id
+        or not subject.is_active
+        or not user_can_view_subject(current_user, subject)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    settings = EstablishmentSettings.get_singleton()
+    teacher_name = (
+        subject.titulaire.full_name if subject.titulaire
+        else subject.teacher.full_name if subject.teacher
+        else "Enseignant(e) non affecté(e)"
+    )
+    return render_template(
+        "grades/blank_subject_grade_sheet.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        subject=subject,
+        rows=results.active_rows,
+        teacher_name=teacher_name,
+        girls_count=sum(row.enrollment.student.sex == "F" for row in results.active_rows),
+        boys_count=sum(row.enrollment.student.sex == "M" for row in results.active_rows),
+    )
+
+
+@grades_bp.route("/notes/progression-remediation")
+@any_permission_required("grades.view", "bulletins.view", module="grades")
+def progress_remediation():
+    """Repères transparents de progression et pistes imprimables, sans diagnostic automatisé."""
+    if is_multipostes_network_teacher(current_user):
+        abort(403)
+    if is_strictly_scoped_parent(current_user):
+        return redirect(url_for("operations.parent_portal"))
+
+    selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
+    previous_period = None
+    subject_progress = []
+    signals = []
+    if selected_class is not None and selected_period is not None:
+        limited_subject_ids = (
+            {
+                subject.id
+                for subject in selected_class.subjects
+                if user_can_view_subject(current_user, subject)
+            }
+            if is_subject_limited_teacher_for_class(current_user, selected_class)
+            else None
+        )
+        ordered_periods = [p for p in periods if p.school_year_id == selected_period.school_year_id]
+        period_index = next((i for i, period in enumerate(ordered_periods) if period.id == selected_period.id), -1)
+        if period_index > 0:
+            previous_period = ordered_periods[period_index - 1]
+        current_results = compute_period_class_results(selected_class, selected_period)
+        previous_results = (
+            compute_period_class_results(selected_class, previous_period)
+            if previous_period is not None
+            else None
+        )
+        subject_progress = build_subject_progress(
+            current_results, previous_results, subject_ids=limited_subject_ids
+        )
+        signals = build_remediation_signals(
+            current_results, previous_results, subject_ids=limited_subject_ids
+        )
+
+    return render_template(
+        "grades/progress_remediation.html",
+        settings=EstablishmentSettings.get_singleton(),
+        selected_year=selected_year,
+        classes=classes,
+        periods=periods,
+        selected_class=selected_class,
+        selected_period=selected_period,
+        previous_period=previous_period,
+        subject_progress=subject_progress,
+        signals=signals,
     )
 
 
@@ -173,6 +502,12 @@ def api_save_cell():
 
     if not enrollment or not period or not subject:
         return jsonify({"ok": False, "error": "Élève, période ou matière introuvable."}), 404
+    if subject.class_id != enrollment.class_id:
+        return jsonify({"ok": False, "error": "Cette matière ne correspond pas à la classe de l'élève."}), 403
+    if is_subject_limited_teacher_for_class(current_user, enrollment.academic_class) and not user_can_view_subject(current_user, subject):
+        return jsonify({"ok": False, "error": "Vous ne pouvez saisir que les notes des matières qui vous sont affectées."}), 403
+    if is_financially_blocked(enrollment.id):
+        return jsonify({"ok": False, "error": "Saisie bloquée : aucun paiement de scolarité n'a été enregistré pour cet élève."}), 403
 
     allowed, reason = user_can_edit_grades(current_user, enrollment.academic_class, period)
     if not allowed:
@@ -218,21 +553,33 @@ def api_save_cell():
     # Recalcul de la ligne de l'élève pour rafraîchir instantanément son état / moyenne provisoire
     results = compute_period_class_results(enrollment.academic_class, period)
     st_row = results.all_rows_by_enrollment.get(enrollment.id)
-    return jsonify(
-        {
-            "ok": True,
-            "normalized_input": format_grade_raw_input(grade),
-            "status": grade.status,
-            "version": grade.version,
-            "student_summary": {
-                "is_complete": st_row.is_complete if st_row else False,
-                "missing_count": st_row.missing_count if st_row else 0,
-                "display_average": st_row.display_average if st_row else "—",
-                "rank_label": st_row.rank_label if st_row else "—",
-                "unranked_reason": st_row.unranked_reason if st_row else "",
-            },
+    response = {
+        "ok": True,
+        "normalized_input": format_grade_raw_input(grade),
+        "status": grade.status,
+        "version": grade.version,
+    }
+    if is_subject_limited_teacher_for_class(current_user, enrollment.academic_class):
+        own_subjects = [subject for subject in results.subjects if user_can_view_subject(current_user, subject)]
+        entered_count = sum(
+            1
+            for subject in own_subjects
+            if st_row and st_row.subject_cells[subject.id].status != "NON_SAISIE"
+        )
+        response["subject_summary"] = {"entered_count": entered_count, "subject_count": len(own_subjects)}
+    else:
+        response["student_summary"] = {
+            "is_complete": st_row.is_complete if st_row else False,
+            "missing_count": st_row.missing_count if st_row else 0,
+            "display_average": st_row.display_average if st_row else "—",
+            "display_total_points": (
+                format_compact_decimal_fr(st_row.total_weighted_points)
+                if st_row else "—"
+            ),
+            "rank_label": st_row.rank_label if st_row else "—",
+            "unranked_reason": st_row.unranked_reason if st_row else "",
         }
-    )
+    return jsonify(response)
 
 
 @grades_bp.route("/notes/enregistrer-grille", methods=["POST"])
@@ -251,9 +598,16 @@ def save_grid_form():
         flash(reason, "danger")
         return redirect(url_for("grades.grade_entry", class_id=ac.id, period_id=period.id))
 
-    subjects = Subject.query.filter_by(class_id=ac.id, is_active=True).all()
+    subjects = [
+        subject
+        for subject in Subject.query.filter_by(class_id=ac.id, is_active=True).all()
+        if not is_subject_limited_teacher_for_class(current_user, ac)
+        or user_can_view_subject(current_user, subject)
+    ]
     subj_map = {s.id: s for s in subjects}
-    enr_map = {e.id: e for e in ac.enrollments if e.is_active}
+    active_enrollments = [e for e in ac.enrollments if e.is_active]
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in active_enrollments])
+    enr_map = {e.id: e for e in active_enrollments if e.id not in blocked_ids}
 
     changed_count = 0
     errors: list[str] = []
@@ -322,12 +676,19 @@ def save_grid_form():
 @grades_bp.route("/notes/observations", methods=["GET", "POST"])
 @permission_required("grades.view", module="grades")
 def period_observations():
+    if is_multipostes_network_teacher(current_user):
+        abort(403)
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
+    if selected_class and is_subject_limited_teacher_for_class(current_user, selected_class):
+        abort(403)
     scope = request.args.get("scope") or request.form.get("scope") or "PERIODE"
     if scope not in ("PERIODE", "ANNUEL"):
         scope = "PERIODE"
 
     can_edit = False
+    blocked_ids = financially_blocked_enrollment_ids(
+        [enrollment.id for enrollment in selected_class.enrollments]
+    ) if selected_class else set()
     can_validate_director = has_permission(current_user, "grades.validate")
     if selected_class:
         if scope == "ANNUEL":
@@ -343,7 +704,7 @@ def period_observations():
         if not can_edit:
             abort(403)
         for enr in selected_class.enrollments:
-            if not enr.is_active:
+            if not enr.is_active or enr.id in blocked_ids:
                 continue
             t_obs = request.form.get(f"t_obs_{enr.id}")
             d_obs = (
@@ -397,7 +758,7 @@ def period_observations():
     computed_results = None
     student_results_by_enrollment = {}
     if selected_class:
-        active_enrollments = [e for e in selected_class.enrollments if e.is_active]
+        active_enrollments = [e for e in selected_class.enrollments if e.is_active and e.id not in blocked_ids]
         enr_ids = [e.id for e in active_enrollments]
         if enr_ids:
             q = StudentPeriodObservation.query.filter(
@@ -436,21 +797,29 @@ def period_observations():
 @permission_required("grades.view", module="grades")
 def grade_history_view():
     """Consultation de l'historique horodaté des saisies et corrections de notes (§8.2 CdC)."""
+    if is_multipostes_network_teacher(current_user):
+        abort(403)
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
     entries = []
     enr_lookup = {}
     subj_lookup = {}
 
     if selected_class and selected_period:
-        if not user_can_view_class(current_user, selected_class.id):
+        if not user_can_view_grade_class(current_user, selected_class.id):
             abort(403)
-        enr_lookup = {e.id: e for e in selected_class.enrollments}
-        subj_lookup = {s.id: s for s in selected_class.subjects}
-        if enr_lookup:
+        blocked_ids = financially_blocked_enrollment_ids([e.id for e in selected_class.enrollments])
+        enr_lookup = {e.id: e for e in selected_class.enrollments if e.id not in blocked_ids}
+        subj_lookup = {
+            subject.id: subject
+            for subject in selected_class.subjects
+            if user_can_view_subject(current_user, subject)
+        }
+        if enr_lookup and subj_lookup:
             entries = (
                 GradeHistory.query.filter(
                     GradeHistory.period_id == selected_period.id,
                     GradeHistory.enrollment_id.in_(list(enr_lookup.keys())),
+                    GradeHistory.subject_id.in_(list(subj_lookup.keys())),
                 )
                 .order_by(GradeHistory.changed_at.desc(), GradeHistory.id.desc())
                 .limit(300)

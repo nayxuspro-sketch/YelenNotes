@@ -18,13 +18,15 @@ import re
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
+    ROLE_ADMIN_ETAB,
     ROLE_COMPTABLE,
+    ROLE_SUPER_ADMIN,
     AcademicClass,
     Role,
     User,
     UserRole,
 )
-from yelen_notes.security import ensure_rbac_initialized, invalidate_rbac_cache
+from yelen_notes.security import ensure_rbac_initialized, ensure_user_role_synced, invalidate_rbac_cache
 from yelen_notes.services.student_service import create_and_enroll_student
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -85,7 +87,7 @@ def test_design_system_offline_inter_fonts_zero_emojis_and_theme_tokens(client):
         assert match is None, f"Emoji interdit trouvé dans {tpl}: {match.group(0)!r}"
 
 
-def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, configured_school):
+def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, configured_school, network_license):
     """§4, §5, §6, §9, §14 : App Shell 3 zones, KPI/menus filtrés par RBAC et feuilles A4 blanches."""
     with app.app_context():
         ensure_rbac_initialized()
@@ -105,6 +107,7 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
             birth_date=date(2015, 9, 3),
         )
         role_comp = Role.query.filter_by(code=ROLE_COMPTABLE).first()
+        role_admin_etab = Role.query.filter_by(code=ROLE_ADMIN_ETAB).first()
         comptable = User(
             username="comptable_design",
             full_name="Comptable Design",
@@ -114,8 +117,28 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
         )
         comptable.set_password("Comptable2026!")
         db.session.add(comptable)
+        admin_etab = User(
+            username="admin_etab_dashboard",
+            full_name="Administrateur établissement",
+            role=ROLE_ADMIN_ETAB,
+            establishment_id=1,
+            is_active=True,
+        )
+        admin_etab.set_password("AdminEtabDashboard2026!")
+        db.session.add(admin_etab)
+        super_admin = User(
+            username="superadmin_dashboard",
+            full_name="Super Admin Dashboard",
+            role=ROLE_SUPER_ADMIN,
+            is_active=True,
+        )
+        super_admin.set_password("SuperAdminDashboard2026!")
+        db.session.add(super_admin)
         db.session.flush()
         db.session.add(UserRole(user_id=comptable.id, role_id=role_comp.id))
+        db.session.add(UserRole(user_id=admin_etab.id, role_id=role_admin_etab.id))
+        ensure_user_role_synced(admin_etab)
+        ensure_user_role_synced(super_admin)
         db.session.commit()
         invalidate_rbac_cache()
         cm2_id = configured_school["cm2_id"]
@@ -132,11 +155,14 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     assert "yn-breadcrumbs" in adm_html
     assert "data-yn-theme-toggle" in adm_html
     assert "yn-sidebar-collapse-btn" in adm_html
+    assert "yn-nav-group is-open" not in adm_html
     assert "Effectif actif" in adm_html
     assert "Équipe enseignante" in adm_html
     assert "Taux de réussite" in adm_html
     assert "Situation financière" in adm_html
     assert "Répartition par sexe" in adm_html
+    # Le rôle historique ADMIN est une compatibilité explicite avec Super Admin.
+    assert 'id="dashboard-backup-button"' in adm_html
 
     # 2. Enseignant : voit ses KPI pédagogiques, mais JAMAIS la situation financière ni l'admin RBAC
     teacher_client = app.test_client()
@@ -148,6 +174,7 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     assert "Situation financière" not in tch_html
     assert "Comptabilité scolaire" not in tch_html
     assert "Rôles & Permissions" not in tch_html
+    assert 'id="dashboard-backup-button"' not in tch_html
 
     # 3. Comptable : voit la Situation financière & Comptabilité, mais JAMAIS la saisie des notes ni les bulletins
     comp_client = app.test_client()
@@ -158,8 +185,24 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     assert "Comptabilité scolaire" in cmp_html
     assert "Saisie des notes" not in cmp_html
     assert "Bulletins scolaires PDF" not in cmp_html
+    assert 'id="dashboard-backup-button"' not in cmp_html
 
-    # 4. Identité administrative distincte sur papier blanc (§9) pour tous les états scolaires
+    establishment_admin_client = app.test_client()
+    establishment_admin_response = _login(
+        establishment_admin_client,
+        "admin_etab_dashboard",
+        "AdminEtabDashboard2026!",
+    )
+    assert establishment_admin_response.status_code == 200
+    assert 'id="dashboard-backup-button"' not in establishment_admin_response.data.decode("utf-8")
+
+    # 4. Le bouton de sauvegarde du tableau de bord est réservé au Super Admin
+    super_client = app.test_client()
+    super_response = _login(super_client, "superadmin_dashboard", "SuperAdminDashboard2026!")
+    assert super_response.status_code == 200
+    assert 'id="dashboard-backup-button"' in super_response.data.decode("utf-8")
+
+    # 5. Identité administrative distincte sur papier blanc (§9) pour tous les états scolaires
     for doc_url in (
         f"/resultats/bulletins?class_id={cm2_id}&period_id={t1_id}",
         f"/resultats/releve?class_id={cm2_id}&period_id={t1_id}",

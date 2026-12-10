@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from tests.conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import AcademicClass, ROLE_ENSEIGNANT, TeacherClassAssignment, User
 
 
 def test_complete_school_workflow_over_http(app, client):
@@ -86,6 +88,32 @@ def test_complete_school_workflow_over_http(app, client):
     )
     assert r.status_code == 200
 
+    # 4 bis. Configuration du cycle proposé avant toute création de classe
+    settings_page = client.get("/etablissement")
+    tok = extract_csrf_token(settings_page.data)
+    r = client.post(
+        "/etablissement",
+        data={
+            "csrf_token": tok,
+            "country": "Burkina Faso",
+            "motto": "La Patrie ou la Mort, nous Vaincrons",
+            "establishment_motto": "Excellence",
+            "ceb": "CEB de Ouagadougou IV",
+            "school_name": "École Primaire Publique de Pissy",
+            "school_code": "PISSY",
+            "locality": "Ouagadougou",
+            "address": "Pissy",
+            "phone": "70000000",
+            "email": "",
+            "educational_cycles": ["primaire"],
+            "cycle_director_cycle": ["Primaire"],
+            "cycle_director_title": ["Le Directeur"],
+            "cycle_director_name": ["M. KABORÉ Adama"],
+        },
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+
     # 5. Création d'une classe et de deux matières
     tok = extract_csrf_token(client.get("/classes").data)
     r = client.post(
@@ -94,6 +122,7 @@ def test_complete_school_workflow_over_http(app, client):
             "csrf_token": tok,
             "year_id": "1",
             "name": "CM2",
+            "cycle_name": "Primaire",
             "level_label": "CM2",
             "titulaire_name": "Mme OUÉDRAOGO Salimata",
             "director_title": "Le Directeur",
@@ -103,6 +132,14 @@ def test_complete_school_workflow_over_http(app, client):
         follow_redirects=True,
     )
     assert r.status_code == 200
+    with app.app_context():
+        teacher = User(username="teacher_cm2", full_name="Mme Enseignante", role=ROLE_ENSEIGNANT, is_active=True)
+        teacher.set_password("TeacherPassword2026!")
+        db.session.add(teacher)
+        db.session.flush()
+        db.session.add(TeacherClassAssignment(user_id=teacher.id, class_id=1, can_edit_grades=True))
+        db.session.commit()
+        teacher_id = teacher.id
 
     for subj_name, short, max_s, coef in [("Lecture", "Lect", "10", "2"), ("Calcul", "Calc", "20", "2")]:
         tok = extract_csrf_token(client.get("/classes/1/matieres").data)
@@ -112,6 +149,9 @@ def test_complete_school_workflow_over_http(app, client):
                 "csrf_token": tok,
                 "name": subj_name,
                 "short_label": short,
+                "cycle_name": "Primaire",
+                "level_label": "CM2",
+                "teacher_id": str(teacher_id),
                 "min_score": "0",
                 "max_score": max_s,
                 "reference_scale": "10",
@@ -123,23 +163,41 @@ def test_complete_school_workflow_over_http(app, client):
         )
         assert r.status_code == 200
 
-    # 6. Inscription de deux élèves
+    # 6. Enregistrement préalable des élèves puis affectation en classe par matricule
     for ln, fn, sx, bd in [("SAWADOGO", "Aïcha", "F", "2015-04-12"), ("ZONGO", "Issa", "M", "2015-06-20")]:
-        tok = extract_csrf_token(client.get("/eleves?class_id=1").data)
+        registration_page = client.get("/eleves")
+        tok = extract_csrf_token(registration_page.data)
         r = client.post(
             "/eleves",
             data={
                 "csrf_token": tok,
-                "class_id": "1",
                 "last_name": ln,
                 "first_names": fn,
                 "sex": sx,
                 "birth_date": bd,
+            },
+            follow_redirects=True,
+        )
+        assert r.status_code == 200
+        assert f"Dossier de {ln}" in r.get_data(as_text=True)
+        with app.app_context():
+            from yelen_notes.models import Student
+
+            matricule = Student.query.filter_by(last_name=ln).one().unique_code
+        enrollment_page = client.get(f"/inscriptions?class_id=1&matricule={matricule}")
+        tok = extract_csrf_token(enrollment_page.data)
+        r = client.post(
+            "/inscriptions",
+            data={
+                "csrf_token": tok,
+                "class_id": "1",
+                "unique_code": matricule,
                 "schooling_status": "Public",
             },
             follow_redirects=True,
         )
         assert r.status_code == 200
+        assert f"{matricule}" in r.get_data(as_text=True)
 
     # 7. Enregistrement groupé des notes et observations
     notes_html = client.get("/notes?class_id=1&period_id=1")

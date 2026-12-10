@@ -9,6 +9,7 @@ Les données scolaires sont stockées séparément dans C:\\ProgramData\\YelenNo
 """
 
 from pathlib import Path
+from PyInstaller.utils.hooks import collect_all
 
 ROOT_DIR = Path(SPECPATH).resolve().parent
 
@@ -19,14 +20,39 @@ added_files = [
     (str(ROOT_DIR / "migrations"), "migrations"),
     (str(ROOT_DIR / "config" / "yelen_notes.example.ini"), "config"),
     (str(ROOT_DIR / "config" / "yelen_publisher_pub.json"), "config"),
+    (str(ROOT_DIR / "packaging" / "apply_frozen_update.ps1"), "packaging"),
     (str(ROOT_DIR / "VERSION.txt"), "."),
     (str(ROOT_DIR / "README.txt"), "."),
 ]
+# Clé publique de confiance facultative : elle ne doit être provisionnée qu'après validation
+# indépendante de son empreinte; aucune clé privée n'est incluse dans le build.
+update_public_key = ROOT_DIR / "config" / "ovicloud_update_pub.pem"
+if update_public_key.is_file():
+    added_files.append((str(update_public_key), "config"))
+
+# Modules runtime-découverts par le signataire et le vérificateur QR local.
+extra_datas = []
+extra_binaries = []
+extra_hiddenimports = []
+for package_name in ("fitz", "pymupdf", "qrcode", "psycopg"):
+    package_datas, package_binaries, package_hiddenimports = collect_all(package_name)
+    extra_datas.extend(package_datas)
+    extra_binaries.extend(package_binaries)
+    extra_hiddenimports.extend(package_hiddenimports)
 
 hidden_imports = [
+    "fitz",
+    "pymupdf",
+    "qrcode",
+    "zxingcpp",
     "waitress",
     "logging.config",
     "sqlalchemy.dialects.sqlite",
+    "sqlalchemy.dialects.postgresql.psycopg",
+    "psycopg",
+    "psycopg.pq",
+    "psycopg_binary",
+    "psycopg_binary.pq",
     "sqlalchemy.sql.default_comparator",
     "flask_migrate",
     "alembic",
@@ -37,13 +63,18 @@ hidden_imports = [
     "reportlab",
     "reportlab.pdfbase.ttfonts",
     "PIL",
+    "cryptography",
+    "cryptography.hazmat.backends.openssl",
+    "cryptography.hazmat.primitives.asymmetric.ed25519",
+    "cryptography.hazmat.primitives.serialization",
+    *extra_hiddenimports,
 ]
 
 a = Analysis(
     [str(ROOT_DIR / "run.py")],
     pathex=[str(ROOT_DIR)],
-    binaries=[],
-    datas=added_files,
+    binaries=extra_binaries,
+    datas=added_files + extra_datas,
     hiddenimports=hidden_imports,
     hookspath=[],
     hooksconfig={},

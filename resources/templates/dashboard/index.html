@@ -34,8 +34,8 @@
             {{ icon('file-text', 15) }} Bulletins PDF
         </a>
         {% endif %}
-        {% if has_any_perm('settings.update', 'settings.manage') %}
-        <a href="{{ url_for('admin.backups_manage') }}" class="btn btn-outline-secondary btn-sm">
+        {% if is_super_admin_user %}
+        <a id="dashboard-backup-button" href="{{ url_for('admin.backups_manage') }}" class="btn btn-outline-secondary btn-sm">
             {{ icon('database', 15) }} Sauvegarde
         </a>
         {% endif %}

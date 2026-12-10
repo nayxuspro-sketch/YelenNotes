@@ -1,0 +1,551 @@
+diff --git a/resources/templates/operations/accounting.html b/resources/templates/operations/accounting.html
+index 5e353d5..1661dc5 100644
+--- a/resources/templates/operations/accounting.html
++++ b/resources/templates/operations/accounting.html
+@@ -12,6 +12,7 @@
+         <a href="{{ url_for('operations.finance_schedules_manage') }}" class="btn btn-sm btn-outline-primary">Rubriques et catégories de frais</a>
+         <a href="{{ url_for('operations.student_payment_report') }}" class="btn btn-sm btn-outline-primary">État des paiements</a>
+         <a href="{{ url_for('operations.debtor_register') }}" class="btn btn-sm btn-outline-primary">Fiche des redevables</a>
++        <a href="{{ url_for('operations.payment_reminders') }}" class="btn btn-sm btn-outline-primary">Relances de paiement</a>
+         {% if can_create %}<a href="{{ url_for('operations.student_payment_record') }}" class="btn btn-sm btn-success">Enregistrer un paiement élève</a>{% endif %}
+         {% if can_export %}
+         <a href="{{ url_for('operations.accounting_export_csv') }}" class="btn btn-sm btn-outline-secondary">
+diff --git a/resources/templates/operations/payment_reminders.html b/resources/templates/operations/payment_reminders.html
+new file mode 100644
+index 0000000..aeb33e8
+--- /dev/null
++++ b/resources/templates/operations/payment_reminders.html
+@@ -0,0 +1,82 @@
++{% extends "base.html" %}
++{% from "components/ui.html" import icon %}
++{% block title %}Relances de paiement{% endblock %}
++{% block content %}
++<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
++    <div>
++        <h1 class="yn-page-title mb-1">Relances de paiement</h1>
++        <p class="text-muted small mb-0">Coupons de rappel individuels, générés pour les élèves ayant un reste à payer dans la catégorie choisie.</p>
++    </div>
++    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
++</div>
++
++<form method="get" action="{{ url_for('operations.payment_reminders') }}" class="card mb-4">
++    <div class="card-header fw-semibold">Critères de relance</div>
++    <div class="card-body row g-3 align-items-end">
++        <div class="col-md-3">
++            <label class="form-label" for="reminder-year">Année scolaire</label>
++            <select class="form-select" id="reminder-year" name="school_year_id" required onchange="this.form.submit()">
++                {% for year in school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
++            </select>
++        </div>
++        <div class="col-md-4">
++            <label class="form-label" for="reminder-category">Catégorie de paiement</label>
++            <select class="form-select" id="reminder-category" name="category_id" required>
++                <option value="">Choisir une catégorie…</option>
++                {% for category in categories %}<option value="{{ category.id }}" {% if selected_category and selected_category.id == category.id %}selected{% endif %}>{{ category.name }}{% if category.is_schooling %} · Scolarité{% endif %}</option>{% endfor %}
++            </select>
++        </div>
++        <div class="col-md-3">
++            <label class="form-label" for="reminder-class">Classe (facultatif)</label>
++            <select class="form-select" id="reminder-class" name="class_id">
++                <option value="">Toutes les classes</option>
++                {% for academic_class in classes %}<option value="{{ academic_class.id }}" {% if selected_class and selected_class.id == academic_class.id %}selected{% endif %}>{{ academic_class.name }}{% if academic_class.level_label %} · {{ academic_class.level_label }}{% endif %}</option>{% endfor %}
++            </select>
++        </div>
++        <div class="col-md-2">
++            <label class="form-label" for="issue-date">Date de relance</label>
++            <input class="form-control" type="date" id="issue-date" name="issue_date" value="{{ issue_date }}" required>
++        </div>
++        <div class="col-md-3">
++            <label class="form-label" for="due-date">Date limite (facultative)</label>
++            <input class="form-control" type="date" id="due-date" name="due_date" value="{{ due_date }}">
++        </div>
++        <div class="col-md-5">
++            <label class="form-label" for="signatory-name">Nom du signataire</label>
++            <input class="form-control" type="text" id="signatory-name" name="signatory_name" value="{{ signatory_name }}" maxlength="120">
++        </div>
++        <div class="col-md-4 d-flex gap-2">
++            <button class="btn btn-outline-primary flex-fill" type="submit">Afficher les redevables</button>
++            <button class="btn btn-primary flex-fill" type="submit" name="format" value="pdf" {% if not selected_category or not reminders or not valid_dates %}disabled{% endif %}>
++                {{ icon('download', 15) }} Générer le PDF
++            </button>
++        </div>
++        {% if not categories %}<div class="col-12"><div class="alert alert-warning mb-0">Aucune catégorie de frais n'est configurée pour cette année.</div></div>{% endif %}
++    </div>
++</form>
++
++{% if selected_category %}
++<div class="card">
++    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
++        <span class="fw-semibold">Aperçu · {{ selected_category.name }} · {{ selected_year.label }}{% if selected_class %} · {{ selected_class.name }}{% endif %}</span>
++        <span class="badge text-bg-warning">{{ reminders | length }} redevable(s)</span>
++    </div>
++    <div class="table-responsive">
++        <table class="table table-hover table-sm align-middle mb-0">
++            <thead><tr><th>Classe</th><th>N°</th><th>Élève</th><th class="text-end">Montant dû</th><th class="text-end">Déjà payé</th><th class="text-end">Reste à payer (FCFA)</th></tr></thead>
++            <tbody>
++            {% for item in reminders %}
++            <tr>
++                <td>{{ item.class_name }}</td><td>{{ item.roll_number }}</td><td>{{ item.student_name }} <small class="text-muted">{{ item.student_code }}</small></td>
++                <td class="text-end">{{ item.due | dec_fr }}</td><td class="text-end">{{ item.paid | dec_fr }}</td><td class="text-end fw-bold">{{ item.remaining | dec_fr }}</td>
++            </tr>
++            {% else %}<tr><td colspan="6" class="text-center text-muted py-4">Aucun élève redevable pour cette catégorie et ces filtres.</td></tr>{% endfor %}
++            </tbody>
++        </table>
++    </div>
++    <div class="card-footer small text-muted">Le PDF reprend le format des coupons joints : trois rappels découpables par page, au format A5.</div>
++</div>
++{% else %}
++<div class="alert alert-info">Choisissez une catégorie de paiement pour afficher les élèves concernés et préparer les coupons de relance.</div>
++{% endif %}
++{% endblock %}
+diff --git a/tests/test_payment_reminders.py b/tests/test_payment_reminders.py
+new file mode 100644
+index 0000000..ce63833
+--- /dev/null
++++ b/tests/test_payment_reminders.py
+@@ -0,0 +1,98 @@
++from datetime import date
++from decimal import Decimal
++
++from conftest import extract_csrf_token
++from yelen_notes.extensions import db
++from yelen_notes.models import AcademicClass, FeeSchedule, FinanceCategory
++from yelen_notes.services.finance_service import record_student_payment
++from yelen_notes.services.student_service import create_and_enroll_student
++
++
++def _login_admin(client):
++    page = client.get("/connexion", follow_redirects=True)
++    return client.post(
++        "/connexion",
++        data={"csrf_token": extract_csrf_token(page.data), "username": "admin", "password": "AdminPass2026!"},
++        follow_redirects=True,
++    )
++
++
++def test_payment_reminders_filter_category_and_class_and_download_cutout_pdf(
++    app, client, configured_school, monkeypatch
++):
++    import yelen_notes.blueprints.operations as operations
++
++    monkeypatch.setattr(operations, "_require_network_finance_license", lambda: None)
++    with app.app_context():
++        cm2 = db.session.get(AcademicClass, configured_school["cm2_id"])
++        ce1 = db.session.get(AcademicClass, configured_school["ce1_id"])
++        students = [
++            create_and_enroll_student(
++                academic_class=cm2,
++                last_name=f"DEBITEUR{i}",
++                first_names=f"Eleve{i}",
++                sex="F" if i % 2 else "M",
++                birth_date=date(2016, 1, i + 1),
++            )
++            for i in range(4)
++        ]
++        create_and_enroll_student(
++            academic_class=ce1,
++            last_name="AUTRECLASSE",
++            first_names="Awa",
++            sex="F",
++            birth_date=date(2016, 2, 1),
++        )
++        ape = FinanceCategory(establishment_id=1, name="Cotisation APE")
++        schooling = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
++        db.session.add_all([ape, schooling])
++        db.session.flush()
++        ape_cm2 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=ape.id,
++            name="Cotisation annuelle", academic_level="CM2", amount_due=Decimal("12000"),
++        )
++        ape_ce1 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=ape.id,
++            name="Cotisation annuelle", academic_level="CE1", amount_due=Decimal("8000"),
++        )
++        tuition_cm2 = FeeSchedule(
++            establishment_id=1, school_year_id=configured_school["year_id"], category_id=schooling.id,
++            name="Tranche de scolarité", academic_level="CM2", amount_due=Decimal("25000"),
++        )
++        db.session.add_all([ape_cm2, ape_ce1, tuition_cm2])
++        db.session.flush()
++        record_student_payment(
++            enrollment=students[0], schedule=ape_cm2, amount=Decimal("2000"),
++            payment_date=date(2026, 11, 25), due_date=date(2026, 12, 20),
++        )
++        record_student_payment(
++            enrollment=students[0], schedule=tuition_cm2, amount=Decimal("25000"),
++            payment_date=date(2026, 11, 25), due_date=None,
++        )
++        db.session.commit()
++        year_id, ape_id, cm2_id = configured_school["year_id"], ape.id, cm2.id
++
++    assert _login_admin(client).status_code == 200
++    query = f"school_year_id={year_id}&category_id={ape_id}&class_id={cm2_id}&issue_date=2026-11-30&due_date=2026-12-15&signatory_name=Intendant"
++    preview = client.get(f"/comptabilite/relances?{query}")
++    assert preview.status_code == 200
++    preview_html = preview.get_data(as_text=True)
++    assert "4 redevable(s)" in preview_html
++    assert "DEBITEUR0 Eleve0" in preview_html
++    assert "AUTRECLASSE" not in preview_html
++    assert "Générer le PDF" in preview_html
++
++    response = client.get(f"/comptabilite/relances?{query}&format=pdf")
++    assert response.status_code == 200
++    assert response.mimetype == "application/pdf"
++    import fitz
++
++    pdf = fitz.open(stream=response.data, filetype="pdf")
++    assert len(pdf) == 2  # Trois coupons par feuille A5.
++    text = "\n".join(page.get_text() for page in pdf)
++    assert text.count("RAPPEL DE PAIEMENT EN DATE DU 30/11/2026") == 4
++    assert "COTISATION APE" in text
++    assert "AUTRECLASSE" not in text
++    assert "15/12/2026" in text
++    assert "Intendant" in text
++    assert "10 000 FCFA" in text or "10 000 FCFA" in text
+diff --git a/yelen_notes/blueprints/operations.py b/yelen_notes/blueprints/operations.py
+index d00645c..33ddcd3 100644
+--- a/yelen_notes/blueprints/operations.py
++++ b/yelen_notes/blueprints/operations.py
+@@ -79,6 +79,7 @@ from yelen_notes.services.calculation_service import (
+ from yelen_notes.services.pdf_service import (
+     generate_annual_bulletins_pdf,
+     generate_debtor_register_pdf,
++    generate_payment_reminders_pdf,
+     generate_periodic_bulletins_pdf,
+ )
+ from yelen_notes.services.family_sms_service import (
+@@ -1089,6 +1090,189 @@ def debtor_register():
+     )
+ 
+ 
++@operations_bp.route("/comptabilite/relances")
++@permission_required("accounting.view", module="accounting")
++def payment_reminders():
++    """Prépare l'aperçu et le PDF de relances des élèves avec un solde positif dans une catégorie."""
++    _require_network_finance_license()
++    est_id = get_current_establishment_id(current_user)
++    if not user_can_access_establishment(current_user, est_id):
++        abort(403)
++
++    school_years = SchoolYear.query.filter_by(establishment_id=est_id).order_by(SchoolYear.id.desc()).all()
++    if not school_years:
++        flash("Aucune année scolaire n'est configurée pour cet établissement.", "warning")
++        return redirect(url_for("operations.accounting_manage"))
++    requested_year_id = request.args.get("school_year_id", type=int)
++    selected_year = next((year for year in school_years if year.id == requested_year_id), None)
++    if selected_year is None:
++        selected_year = get_selected_school_year()
++        if selected_year not in school_years:
++            selected_year = school_years[0]
++
++    categories = (
++        FinanceCategory.query.join(FeeSchedule, FeeSchedule.category_id == FinanceCategory.id)
++        .filter(
++            FinanceCategory.establishment_id == est_id,
++            FeeSchedule.establishment_id == est_id,
++            FeeSchedule.school_year_id == selected_year.id,
++        )
++        .distinct()
++        .order_by(FinanceCategory.name)
++        .all()
++    )
++    requested_category_id = request.args.get("category_id", type=int)
++    selected_category = next((item for item in categories if item.id == requested_category_id), None)
++
++    classes = (
++        AcademicClass.query.filter_by(school_year_id=selected_year.id)
++        .filter(db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id)
++        .order_by(AcademicClass.display_order, AcademicClass.name)
++        .all()
++    )
++    requested_class_id = request.args.get("class_id", type=int)
++    selected_class = next((item for item in classes if item.id == requested_class_id), None)
++
++    issue_raw = request.args.get("issue_date", "")
++    due_raw = request.args.get("due_date", "")
++    issue_date = date.today()
++    due_date = None
++    valid_dates = True
++    try:
++        if issue_raw:
++            issue_date = datetime.strptime(issue_raw, "%Y-%m-%d").date()
++        if due_raw:
++            due_date = datetime.strptime(due_raw, "%Y-%m-%d").date()
++    except ValueError:
++        valid_dates = False
++        flash("La date de relance ou la date limite n'est pas valide.", "danger")
++    if due_date and due_date < issue_date:
++        valid_dates = False
++        flash("La date limite de paiement ne peut pas précéder la date de relance.", "danger")
++
++    reminders = []
++    if selected_category is not None:
++        enrollment_query = (
++            ClassEnrollment.query.join(AcademicClass, AcademicClass.id == ClassEnrollment.class_id)
++            .filter(
++                AcademicClass.school_year_id == selected_year.id,
++                db.func.coalesce(AcademicClass.establishment_id, selected_year.establishment_id) == est_id,
++                ClassEnrollment.is_active.is_(True),
++            )
++        )
++        if selected_class is not None:
++            enrollment_query = enrollment_query.filter(ClassEnrollment.class_id == selected_class.id)
++        enrollments = enrollment_query.order_by(
++            AcademicClass.display_order,
++            AcademicClass.name,
++            ClassEnrollment.roll_number,
++            ClassEnrollment.id,
++        ).all()
++
++        schedules = (
++            FeeSchedule.query.filter_by(
++                establishment_id=est_id,
++                school_year_id=selected_year.id,
++                category_id=selected_category.id,
++            )
++            .order_by(FeeSchedule.name, FeeSchedule.id)
++            .all()
++        )
++        schedule_ids = [schedule.id for schedule in schedules]
++        enrollment_ids = [item.id for item in enrollments]
++        paid_map = {}
++        if schedule_ids and enrollment_ids:
++            paid_rows = (
++                db.session.query(
++                    StudentPayment.enrollment_id,
++                    StudentPayment.fee_schedule_id,
++                    db.func.sum(StudentPayment.amount),
++                )
++                .filter(
++                    StudentPayment.establishment_id == est_id,
++                    StudentPayment.enrollment_id.in_(enrollment_ids),
++                    StudentPayment.fee_schedule_id.in_(schedule_ids),
++                )
++                .group_by(StudentPayment.enrollment_id, StudentPayment.fee_schedule_id)
++                .all()
++            )
++            paid_map = {
++                (enrollment_id, schedule_id): Decimal(str(amount or 0))
++                for enrollment_id, schedule_id, amount in paid_rows
++            }
++
++        for enrollment in enrollments:
++            level = (enrollment.academic_class.level_label or "").strip()
++            applicable = [schedule for schedule in schedules if schedule.academic_level in (None, "", level)]
++            due_amount = Decimal("0.00")
++            paid_amount = Decimal("0.00")
++            remaining_amount = Decimal("0.00")
++            for schedule in applicable:
++                due = Decimal(str(schedule.amount_due))
++                paid = paid_map.get((enrollment.id, schedule.id), Decimal("0.00"))
++                due_amount += due
++                paid_amount += paid
++                remaining_amount += max(Decimal("0.00"), due - paid)
++            if remaining_amount > 0:
++                reminders.append({
++                    "student_name": enrollment.student.full_name,
++                    "student_code": enrollment.student.unique_code,
++                    "class_name": enrollment.academic_class.name,
++                    "roll_number": enrollment.roll_number,
++                    "due": due_amount,
++                    "paid": paid_amount,
++                    "remaining": remaining_amount,
++                })
++
++    if request.args.get("format") == "pdf":
++        if selected_category is None:
++            flash("Sélectionnez une catégorie de paiement pour produire les relances.", "warning")
++        elif not valid_dates:
++            pass
++        elif not reminders:
++            flash("Aucun élève redevable dans cette catégorie avec les filtres sélectionnés.", "info")
++        else:
++            signatory_name = (request.args.get("signatory_name") or current_user.full_name or "L'Intendant").strip()
++            pdf_bytes = generate_payment_reminders_pdf(
++                EstablishmentSettings.get_singleton(),
++                current_app.config["RUNTIME_PATHS"],
++                selected_year.label,
++                selected_category.name,
++                reminders,
++                issue_date,
++                due_date,
++                signatory_name,
++            )
++            record_audit_log(
++                "PAYMENT_REMINDERS_PDF_EXPORT",
++                f"Génération PDF de {len(reminders)} relance(s) — {selected_category.name} ({selected_year.label})",
++                module="accounting",
++                establishment_id=est_id,
++                commit=True,
++            )
++            return send_file(
++                io.BytesIO(pdf_bytes),
++                mimetype="application/pdf",
++                as_attachment=True,
++                download_name="relances_paiement.pdf",
++            )
++
++    return render_template(
++        "operations/payment_reminders.html",
++        school_years=school_years,
++        selected_year=selected_year,
++        categories=categories,
++        selected_category=selected_category,
++        classes=classes,
++        selected_class=selected_class,
++        reminders=reminders,
++        issue_date=issue_raw or date.today().isoformat(),
++        due_date=due_raw,
++        signatory_name=(request.args.get("signatory_name") or current_user.full_name or "L'Intendant").strip(),
++        valid_dates=valid_dates,
++    )
++
++
+ @operations_bp.route("/comptabilite/exporter")
+ @permission_required("accounting.export", module="accounting")
+ def accounting_export_csv():
+diff --git a/yelen_notes/services/pdf_service.py b/yelen_notes/services/pdf_service.py
+index 7f48543..5ac4dde 100644
+--- a/yelen_notes/services/pdf_service.py
++++ b/yelen_notes/services/pdf_service.py
+@@ -8,17 +8,19 @@ from __future__ import annotations
+ 
+ import io
+ from datetime import datetime
++from decimal import Decimal
+ from pathlib import Path
+ from typing import Any, Callable, Sequence
+ from xml.sax.saxutils import escape
+ 
+ import fitz
+ from reportlab.lib import colors
+-from reportlab.lib.pagesizes import A4, landscape
++from reportlab.lib.pagesizes import A4, A5, landscape
+ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+ from reportlab.lib.units import mm
+ from reportlab.pdfbase import pdfmetrics
+ from reportlab.pdfbase.ttfonts import TTFont
++from reportlab.pdfgen import canvas as reportlab_canvas
+ from reportlab.platypus import (
+     Image as RLImage,
+     KeepTogether,
+@@ -284,6 +286,119 @@ def _footer_canvas_callback(canvas, doc):
+     canvas.restoreState()
+ 
+ 
++def generate_payment_reminders_pdf(
++    settings: EstablishmentSettings,
++    paths: RuntimePaths,
++    school_year_label: str,
++    category_name: str,
++    reminders: Sequence[dict[str, Any]],
++    issue_date,
++    due_date,
++    signatory_name: str,
++) -> bytes:
++    """Crée des coupons de relance individuels, trois par feuille A5, découpables."""
++    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
++    buffer = io.BytesIO()
++    page_width, page_height = A5
++    pdf = reportlab_canvas.Canvas(buffer, pagesize=A5, pageCompression=1)
++    pdf.setTitle(f"Relances de paiement - {category_name} - {school_year_label}")
++    pdf.setAuthor(settings.school_name or APP_NAME)
++
++    margin = 28
++    content_x = margin
++    content_width = page_width - 2 * margin
++    slot_height = (page_height - 2 * margin) / 3
++    issue_label = issue_date.strftime("%d/%m/%Y")
++    due_phrase = f"au plus tard le <b>{due_date.strftime('%d/%m/%Y')}</b>" if due_date else "dans les meilleurs délais"
++    body_style = ParagraphStyle(
++        "PaymentReminderBody", fontName=font_reg, fontSize=9.5, leading=13.5,
++        textColor=colors.HexColor("#171717"), alignment=4,
++    )
++    balance_style = ParagraphStyle(
++        "PaymentReminderBalance", fontName=font_bold, fontSize=10.5, leading=13,
++        textColor=colors.black,
++    )
++    header_style = ParagraphStyle(
++        "PaymentReminderHeader", fontName=font_bold, fontSize=8, leading=10,
++        textColor=colors.black, alignment=1,
++    )
++
++    def format_amount(amount) -> str:
++        rendered = format(Decimal(str(amount)).quantize(Decimal("0.01")), ",.2f")
++        rendered = rendered.replace(",", "\u202f").replace(".", ",")
++        return rendered[:-3] if rendered.endswith(",00") else rendered
++
++    def draw_scissors(y: float) -> None:
++        pdf.saveState()
++        pdf.setStrokeColor(colors.HexColor("#333333"))
++        pdf.setLineWidth(0.6)
++        pdf.setDash(2, 2)
++        pdf.line(content_x, y, page_width - margin, y)
++        pdf.setDash()
++        center_x = page_width / 2
++        pdf.setFillColor(colors.white)
++        pdf.circle(center_x, y, 6, stroke=0, fill=1)
++        pdf.setLineWidth(0.8)
++        pdf.circle(center_x - 2, y + 2, 1.6, stroke=1, fill=0)
++        pdf.circle(center_x + 2, y - 2, 1.6, stroke=1, fill=0)
++        pdf.line(center_x - 1, y + 1, center_x + 4, y + 5)
++        pdf.line(center_x + 1, y - 1, center_x - 4, y - 5)
++        pdf.restoreState()
++
++    for index, item in enumerate(reminders):
++        within_page = index % 3
++        top = page_height - margin - within_page * slot_height
++        bottom = top - slot_height
++        header_y = top - 29
++        pdf.setStrokeColor(colors.HexColor("#222222"))
++        pdf.setLineWidth(0.8)
++        pdf.rect(content_x, header_y, content_width, 18, stroke=1, fill=0)
++        header = Paragraph(
++            f"RAPPEL DE PAIEMENT EN DATE DU {issue_label} &nbsp;(MLE: {_safe(item['student_code'])})",
++            header_style,
++        )
++        _, header_height = header.wrap(content_width - 12, 15)
++        header.drawOn(pdf, content_x + 6, header_y + (18 - header_height) / 2)
++
++        body = Paragraph(
++            "Chers parents, nous vous rappelons de passer à l'établissement régler les frais "
++            f"de <b>{_safe(category_name.upper())}</b> pour l'année scolaire "
++            f"<b>{_safe(school_year_label)}</b> de votre enfant "
++            f"<b>{_safe(item['student_name'])}</b> en classe de "
++            f"<b>{_safe(item['class_name'])}</b>, {due_phrase}.",
++            body_style,
++        )
++        body_top = header_y - 11
++        body_bottom_limit = bottom + 59
++        _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
++        if body_height > body_top - body_bottom_limit:
++            # Names/categories can be long; tighten leading/font slightly, never shrink the whole page.
++            compact_style = ParagraphStyle(
++                "PaymentReminderBodyCompact", parent=body_style, fontSize=8.7, leading=11.5
++            )
++            body = Paragraph(body.text, compact_style)
++            _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
++        body.drawOn(pdf, content_x, body_top - body_height)
++
++        balance_y = body_top - body_height - 16
++        balance = Paragraph(f"Reste à payer : {format_amount(item['remaining'])} FCFA.", balance_style)
++        balance.wrap(content_width * 0.7, 14)
++        balance.drawOn(pdf, content_x, balance_y)
++        pdf.setFont(font_reg, 9)
++        pdf.drawRightString(page_width - margin, balance_y + 1, "L'Intendant")
++        pdf.setFont(font_bold, 9)
++        pdf.drawRightString(page_width - margin, bottom + 34, (signatory_name or "").strip())
++        pdf.drawCentredString(page_width / 2, bottom + 18, "MERCI DE VOTRE COLLABORATION !")
++
++        if within_page < 2 and index < len(reminders) - 1:
++            draw_scissors(bottom)
++        if within_page == 2 or index == len(reminders) - 1:
++            pdf.showPage()
++
++    pdf.save()
++    return buffer.getvalue()
++
++
+ def generate_debtor_register_pdf(
+     settings: EstablishmentSettings,
+     paths: RuntimePaths,

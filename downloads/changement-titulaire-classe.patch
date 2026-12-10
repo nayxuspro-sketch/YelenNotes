@@ -1,0 +1,181 @@
+diff --git a/resources/templates/academics/classes.html b/resources/templates/academics/classes.html
+index 490ff4f..ddb024c 100644
+--- a/resources/templates/academics/classes.html
++++ b/resources/templates/academics/classes.html
+@@ -143,10 +143,39 @@
+                             </td>
+                             <td class="text-end">
+                                 <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
++                                    {% if can_update_classes and not selected_year.is_closed %}
++                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#changeClassTitulaire-{{ cls.id }}">
++                                        Changer le titulaire
++                                    </button>
++                                    {% endif %}
+                                     <a href="{{ url_for('academics.class_subjects', class_id=cls.id) }}" class="btn btn-sm btn-outline-primary">Matières & barèmes</a>
+                                     <a href="{{ url_for('students.students_list', class_id=cls.id) }}" class="btn btn-sm btn-outline-secondary">Élèves</a>
+                                     <a href="{{ url_for('grades.grade_entry', class_id=cls.id) }}" class="btn btn-sm btn-primary">Notes</a>
+                                 </div>
++                                {% if can_update_classes and not selected_year.is_closed %}
++                                <div class="modal fade text-start" id="changeClassTitulaire-{{ cls.id }}" tabindex="-1" aria-labelledby="changeClassTitulaireLabel-{{ cls.id }}" aria-hidden="true">
++                                    <div class="modal-dialog modal-dialog-centered">
++                                        <div class="modal-content">
++                                            <form method="post" action="{{ url_for('academics.change_class_titulaire', class_id=cls.id) }}">
++                                                <div class="modal-header">
++                                                    <h2 class="modal-title fs-5" id="changeClassTitulaireLabel-{{ cls.id }}">Changer le titulaire — {{ cls.name }}</h2>
++                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
++                                                </div>
++                                                <div class="modal-body">
++                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
++                                                    <label class="form-label" for="titulaire-name-{{ cls.id }}">Nom et prénoms du nouveau titulaire</label>
++                                                    <input type="text" class="form-control" id="titulaire-name-{{ cls.id }}" name="titulaire_name" value="{{ cls.titulaire_name }}" maxlength="150" required>
++                                                    <div class="form-text">Ce nom sera affiché dans les listes et documents de cette classe.</div>
++                                                </div>
++                                                <div class="modal-footer">
++                                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
++                                                    <button type="submit" class="btn btn-primary">Enregistrer</button>
++                                                </div>
++                                            </form>
++                                        </div>
++                                    </div>
++                                </div>
++                                {% endif %}
+                             </td>
+                         </tr>
+                         {% else %}
+diff --git a/tests/test_class_titulaire_change.py b/tests/test_class_titulaire_change.py
+new file mode 100644
+index 0000000..21b9311
+--- /dev/null
++++ b/tests/test_class_titulaire_change.py
+@@ -0,0 +1,78 @@
++from conftest import extract_csrf_token
++from yelen_notes.extensions import db
++from yelen_notes.models import AcademicClass, AuditLog
++
++
++def _login(client, username, password):
++    page = client.get("/connexion", follow_redirects=True)
++    return client.post(
++        "/connexion",
++        data={
++            "csrf_token": extract_csrf_token(page.data),
++            "username": username,
++            "password": password,
++        },
++        follow_redirects=True,
++    )
++
++
++def test_director_can_change_class_titulaire_from_classes_screen(app, client, configured_school):
++    assert _login(client, "directeur", "Directeur2026!").status_code == 200
++    class_id = configured_school["cm2_id"]
++    page = client.get(f"/classes?year_id={configured_school['year_id']}")
++    assert page.status_code == 200
++    assert "Changer le titulaire" in page.get_data(as_text=True)
++
++    updated = client.post(
++        f"/classes/{class_id}/titulaire",
++        data={
++            "csrf_token": extract_csrf_token(page.data),
++            "titulaire_name": "M. OUÉDRAOGO Issa",
++        },
++        follow_redirects=True,
++    )
++    assert updated.status_code == 200
++    assert "Titulaire de « CM2 A » mis à jour." in updated.get_data(as_text=True)
++    with app.app_context():
++        academic_class = db.session.get(AcademicClass, class_id)
++        assert academic_class.titulaire_name == "M. OUÉDRAOGO Issa"
++        audit = AuditLog.query.filter_by(
++            action="CLASS_TITULAR_UPDATE", target_type="AcademicClass", target_id=class_id
++        ).first()
++        assert audit is not None
++
++
++def test_teacher_cannot_change_titulaire_and_blank_name_is_rejected(app, configured_school):
++    teacher_client = app.test_client()
++    login_page = teacher_client.get("/connexion", follow_redirects=True)
++    teacher_client.post(
++        "/connexion",
++        data={
++            "csrf_token": extract_csrf_token(login_page.data),
++            "username": "titulaire_cm2",
++            "password": "Titulaire2026!",
++        },
++        follow_redirects=True,
++    )
++    teacher_page = teacher_client.get(f"/classes?year_id={configured_school['year_id']}")
++    denied = teacher_client.post(
++        f"/classes/{configured_school['cm2_id']}/titulaire",
++        data={
++            "csrf_token": extract_csrf_token(teacher_page.data),
++            "titulaire_name": "Autre titulaire",
++        },
++    )
++    assert denied.status_code == 403
++
++    director_client = app.test_client()
++    _login(director_client, "directeur", "Directeur2026!")
++    page = director_client.get(f"/classes?year_id={configured_school['year_id']}")
++    rejected = director_client.post(
++        f"/classes/{configured_school['cm2_id']}/titulaire",
++        data={"csrf_token": extract_csrf_token(page.data), "titulaire_name": "   "},
++        follow_redirects=True,
++    )
++    assert rejected.status_code == 200
++    with app.app_context():
++        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
++        assert academic_class.titulaire_name == "Mme SAWADOGO Rasmata"
+diff --git a/yelen_notes/blueprints/academics.py b/yelen_notes/blueprints/academics.py
+index 5a07fa3..bc834de 100644
+--- a/yelen_notes/blueprints/academics.py
++++ b/yelen_notes/blueprints/academics.py
+@@ -70,6 +70,7 @@ def classes_list():
+     if selected_year and not user_can_access_establishment(current_user, selected_year.establishment_id):
+         abort(403)
+     can_edit = has_permission(current_user, "classes.create")
++    can_update_classes = has_permission(current_user, "classes.update")
+ 
+     if request.method == "POST":
+         if not can_edit or selected_year is None:
+@@ -170,9 +171,40 @@ def classes_list():
+         classes=classes,
+         all_existing_classes=all_existing_classes,
+         can_edit=can_edit,
++        can_update_classes=can_update_classes,
+     )
+ 
+ 
++@academics_bp.route("/classes/<int:class_id>/titulaire", methods=["POST"])
++@permission_required("classes.update", module="classes")
++def change_class_titulaire(class_id: int):
++    """Met à jour le nom du titulaire affiché sur les documents de la classe."""
++    ac = db.get_or_404(AcademicClass, class_id)
++    if not user_can_access_establishment(current_user, ac.establishment_id or ac.school_year.establishment_id):
++        abort(403)
++    if ac.school_year.is_closed:
++        flash("L'année scolaire est clôturée : le titulaire historisé ne peut plus être modifié.", "danger")
++        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
++
++    titulaire_name = (request.form.get("titulaire_name") or "").strip()
++    if not titulaire_name:
++        flash("Le nom du titulaire est obligatoire.", "danger")
++        return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
++
++    previous_name = ac.titulaire_name
++    ac.titulaire_name = titulaire_name[:150]
++    record_audit_log(
++        "CLASS_TITULAR_UPDATE",
++        f"Changement du titulaire de la classe '{ac.name}' : '{previous_name}' -> '{ac.titulaire_name}'",
++        module="classes",
++        target_type="AcademicClass",
++        target_id=ac.id,
++        commit=True,
++    )
++    flash(f"Titulaire de « {ac.name} » mis à jour.", "success")
++    return redirect(url_for("academics.classes_list", year_id=ac.school_year_id))
++
++
+ @academics_bp.route("/classes/<int:class_id>/modifier", methods=["POST"])
+ @permission_required("classes.update", module="classes")
+ def update_class(class_id: int):

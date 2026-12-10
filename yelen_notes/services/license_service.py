@@ -34,7 +34,12 @@ import uuid
 import zipfile
 from typing import Any
 
-from yelen_notes.models import LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE, LICENSE_TYPES
+from yelen_notes.models import (
+    LICENSE_EXPIRY_WARNING_DAYS,
+    LICENSE_MONOPOSTE,
+    LICENSE_MULTIPOSTE,
+    LICENSE_TYPES,
+)
 from yelen_notes.paths import RuntimePaths
 
 # Clé publique RSA-2048 éditeur par défaut (2048 bits, e = 65537)
@@ -90,6 +95,31 @@ class LicenseEvaluation:
     os_label: str
     license_payload: dict[str, Any] | None = None
     license_file_path: str | None = None
+
+    @property
+    def expires_on(self) -> date | None:
+        """Date d'expiration authentifiée, ou None pour une licence perpétuelle/absente."""
+        if self.is_deployment_edition or not self.license_payload:
+            return None
+        raw = self.license_payload.get("expires_at")
+        if not raw:
+            return None
+        try:
+            return date.fromisoformat(str(raw))
+        except ValueError:
+            return None
+
+    @property
+    def days_remaining(self) -> int | None:
+        """Jours calendaires avant l'échéance; négatif si la licence est déjà expirée."""
+        expiry = self.expires_on
+        return (expiry - date.today()).days if expiry else None
+
+    @property
+    def expiry_warning_due(self) -> bool:
+        """Le bandeau d'avertissement est affiché pendant les 15 jours avant l'échéance."""
+        remaining = self.days_remaining
+        return remaining is not None and 0 <= remaining <= LICENSE_EXPIRY_WARNING_DAYS
 
     @property
     def license_type(self) -> str | None:

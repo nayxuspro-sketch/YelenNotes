@@ -24,6 +24,8 @@ from yelen_notes.models import (
     ROLE_CONSULTATION,
     ROLE_DIRECTEUR,
     ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
     ROLE_PARENT,
     ROLE_SECRETAIRE,
     ROLE_SUPER_ADMIN,
@@ -52,6 +54,7 @@ class RBACSecurityError(ValueError):
 MODULES_ORDER: list[tuple[str, str]] = [
     ("dashboard", "Tableau de bord"),
     ("students", "Élèves"),
+    ("student_cards", "Cartes scolaires"),
     ("enrollments", "Inscriptions"),
     ("classes", "Classes"),
     ("teachers", "Enseignants"),
@@ -76,13 +79,16 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("dashboard.view", "dashboard", "Tableau de bord", PERM_VIEW, "Consulter le tableau de bord et ses indicateurs"),
     # Élèves
     ("students.view", "students", "Dossiers élèves", PERM_VIEW, "Consulter les fiches et listes d'élèves autorisées"),
-    ("students.create", "students", "Dossiers élèves", PERM_CREATE, "Créer un nouveau dossier élève"),
+    ("students.create", "students", "Dossiers élèves", PERM_CREATE, "Enregistrer un dossier permanent d'élève et générer son matricule, sans affectation à une classe"),
     ("students.update", "students", "Identités & infos élèves", PERM_UPDATE, "Modifier l'identité et les informations scolaires des élèves"),
     ("students.delete", "students", "Statut élève", PERM_DELETE, "Désactiver ou réactiver un élève dans une classe"),
     ("students.export", "students", "Listes élèves", PERM_EXPORT, "Exporter la liste des élèves au format Excel"),
+    ("student_cards.view", "student_cards", "Cartes scolaires", PERM_VIEW, "Consulter les photos et préparer les cartes scolaires"),
+    ("student_cards.update", "student_cards", "Photos élèves", PERM_UPDATE, "Importer, remplacer ou supprimer les photos des élèves"),
+    ("student_cards.print", "student_cards", "Cartes scolaires", PERM_PRINT, "Générer et imprimer les cartes scolaires PDF"),
     # Inscriptions
     ("enrollments.view", "enrollments", "Inscriptions", PERM_VIEW, "Consulter les inscriptions scolaires"),
-    ("enrollments.create", "enrollments", "Inscriptions", PERM_CREATE, "Inscrire des élèves individuellement ou par import Excel"),
+    ("enrollments.create", "enrollments", "Inscriptions", PERM_CREATE, "Affecter un dossier élève déjà enregistré à une classe à partir de son matricule"),
     ("enrollments.update", "enrollments", "Inscriptions", PERM_UPDATE, "Modifier les données d'inscription et renuméroter"),
     ("enrollments.validate", "enrollments", "Passage d'année", PERM_VALIDATE, "Valider le passage d'année et les redoublements"),
     # Classes
@@ -90,6 +96,11 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("classes.create", "classes", "Classes", PERM_CREATE, "Créer une nouvelle classe"),
     ("classes.update", "classes", "Classes", PERM_UPDATE, "Modifier les paramètres et le titulariat d'une classe"),
     ("classes.delete", "classes", "Classes", PERM_DELETE, "Désactiver ou supprimer une classe non utilisée"),
+    # Emplois du temps (module réservé à la licence Multiposte Réseau)
+    ("timetables.view", "timetables", "Emplois du temps", PERM_VIEW, "Consulter les emplois du temps des classes de son périmètre"),
+    ("timetables.create", "timetables", "Emplois du temps", PERM_CREATE, "Ajouter un cours ou une activité à un emploi du temps"),
+    ("timetables.update", "timetables", "Emplois du temps", PERM_UPDATE, "Modifier un cours ou une activité planifiée"),
+    ("timetables.delete", "timetables", "Emplois du temps", PERM_DELETE, "Supprimer un cours ou une activité planifiée"),
     # Enseignants
     ("teachers.view", "teachers", "Enseignants", PERM_VIEW, "Consulter la liste des enseignants et leurs classes"),
     ("teachers.create", "teachers", "Enseignants", PERM_CREATE, "Créer un profil enseignant"),
@@ -111,12 +122,14 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("evaluations.view", "evaluations", "Années & Périodes", PERM_VIEW, "Consulter les années scolaires et périodes d'évaluation"),
     ("evaluations.create", "evaluations", "Années & Périodes", PERM_CREATE, "Créer une année scolaire ou une période d'évaluation"),
     ("evaluations.update", "evaluations", "Années & Périodes", PERM_UPDATE, "Modifier les paramètres d'une année ou d'une période"),
+    ("periods.create", "evaluations", "Périodes créées", PERM_CREATE, "Créer des périodes d'évaluation sans créer d'année scolaire"),
     ("periods.update", "evaluations", "Périodes créées", PERM_UPDATE, "Modifier les périodes d'évaluation créées (intitulé, code, ordre, poids, dates)"),
     ("periods.close", "evaluations", "Clôture périodes", PERM_VALIDATE, "Clôturer les périodes d'évaluation créées"),
     ("evaluations.validate", "evaluations", "Clôture & ouverture", PERM_VALIDATE, "Ouvrir ou clôturer une période ou une année scolaire"),
     ("evaluations.manage", "evaluations", "Réouverture admin", PERM_MANAGE, "Rouvrir exceptionnellement une année scolaire clôturée"),
     # Bulletins & Relevés
     ("bulletins.view", "bulletins", "Bulletins & Relevés", PERM_VIEW, "Consulter les relevés, classements, tableaux synoptiques et bulletins"),
+    ("synoptic.view", "bulletins", "Tableau synoptique", PERM_VIEW, "Consulter le tableau synoptique des résultats de ses classes affectées"),
     ("bulletins.create", "bulletins", "Bulletins & Relevés", PERM_CREATE, "Générer les bulletins périodiques et annuels"),
     ("bulletins.print", "bulletins", "Bulletins & Relevés", PERM_PRINT, "Imprimer et télécharger les PDF officiels"),
     ("bulletins.export", "bulletins", "Bulletins & Relevés", PERM_EXPORT, "Exporter les relevés, classements et tableaux synoptiques en Excel"),
@@ -190,8 +203,10 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "dashboard.view",
             "students.view", "students.create", "students.update", "students.delete", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update", "enrollments.validate",
             "classes.view", "classes.create", "classes.update", "classes.delete",
+            "timetables.view", "timetables.create", "timetables.update", "timetables.delete",
             "teachers.view", "teachers.manage",
             "subjects.view", "subjects.create", "subjects.update", "subjects.delete", "subjects.manage",
             "grades.view", "grades.create", "grades.update", "grades.validate", "grades.delete",
@@ -210,6 +225,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             "dashboard.view",
             "students.view", "students.create", "students.update", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update",
             "classes.view",
             "evaluations.view",
@@ -222,19 +238,42 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         ROLE_ENSEIGNANT,
         "Enseignant",
         False,
-        "Accès aux classes affectées, gestion des identités élèves, matières/barèmes et périodes de sa classe, saisie des notes en période ouverte et consultation des résultats.",
+        "Accès aux classes affectées, gestion des dossiers et statuts des élèves de ses classes, création de classes et de périodes d'évaluation, gestion des périodes de ses classes, saisie des notes en période ouverte et consultation des résultats.",
         [
             "dashboard.view",
-            "students.view", "students.update", "students.export",
+            "students.view", "students.create", "students.update", "students.delete", "students.export",
+            "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.update",
-            "classes.view",
+            "classes.view", "classes.create", "timetables.view",
             "subjects.view", "subjects.create", "subjects.update",
             "grades.view", "grades.create", "grades.update", "grades.delete",
-            "evaluations.view", "periods.update", "periods.close",
+            "evaluations.view", "periods.create", "periods.update", "periods.close",
             "bulletins.view", "bulletins.create", "bulletins.print", "bulletins.export",
             "proposition.view", "proposition.create", "proposition.print", "proposition.export",
             "absences.view", "absences.create", "absences.update",
             "settings.view",
+        ],
+    ),
+    (
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        "Enseignant Secondaire Multipostes Réseau",
+        False,
+        "Saisie des notes et suivi des absences pour les classes secondaires affectées, sans accès aux autres menus pédagogiques, administratifs ou aux résultats imprimables.",
+        [
+            "grades.view", "grades.create", "grades.update", "grades.delete",
+            "absences.view", "absences.create", "absences.update",
+            "timetables.view",
+        ],
+    ),
+    (
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+        "Enseignant Primaire Multipostes Réseau",
+        False,
+        "Saisie des notes, suivi des absences et consultation du tableau synoptique pour les classes primaires affectées, sans accès aux autres menus pédagogiques, administratifs ou aux résultats imprimables.",
+        [
+            "grades.view", "grades.create", "grades.update", "grades.delete",
+            "absences.view", "absences.create", "absences.update",
+            "synoptic.view", "timetables.view",
         ],
     ),
     (
@@ -303,6 +342,19 @@ def invalidate_rbac_cache() -> None:
     _USER_PERMS_CACHE.clear()
     if has_request_context() and hasattr(g, "_rbac_req_cache"):
         g._rbac_req_cache.clear()
+
+
+def _invalidate_user_auth_version(user: User) -> None:
+    """Force une nouvelle authentification après un changement de privilèges effectif."""
+    user.auth_version = max(1, user.auth_version or 0) + 1
+
+
+def _invalidate_role_members_auth_versions(role_id: int) -> None:
+    """Révoque les sessions des membres d'un rôle dont les privilèges changent."""
+    for user in User.query.join(UserRole, UserRole.user_id == User.id).filter(
+        UserRole.role_id == role_id
+    ):
+        _invalidate_user_auth_version(user)
 
 
 def normalize_legacy_role_to_rbac_code(raw_code: str | None) -> str:
@@ -513,6 +565,29 @@ def is_super_admin(user: User | None) -> bool:
     return False
 
 
+def is_secondary_network_teacher(user: User | None) -> bool:
+    """Vrai pour un compte auquel le rôle secondaire multipostes réseau est attribué."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return ROLE_ENSEIGNANT_SECONDAIRE_RESEAU in {
+        role.code for role in ensure_user_role_synced(user)
+    }
+
+
+def is_primary_network_teacher(user: User | None) -> bool:
+    """Vrai pour un compte auquel le rôle primaire multipostes réseau est attribué."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    return ROLE_ENSEIGNANT_PRIMAIRE_RESEAU in {
+        role.code for role in ensure_user_role_synced(user)
+    }
+
+
+def is_multipostes_network_teacher(user: User | None) -> bool:
+    """Vrai pour l'un des deux profils enseignants multipostes à menus restreints."""
+    return is_secondary_network_teacher(user) or is_primary_network_teacher(user)
+
+
 def is_strictly_scoped_teacher(user: User) -> bool:
     """Vrai si l'utilisateur agit uniquement sous le périmètre restreint aux classes affectées (Enseignant)."""
     if is_super_admin(user):
@@ -521,7 +596,10 @@ def is_strictly_scoped_teacher(user: User) -> bool:
     broad_roles = {ROLE_ADMIN_ETAB, ROLE_DIRECTEUR, ROLE_SECRETAIRE, ROLE_SURVEILLANT, ROLE_CONSULTATION}
     if active_codes & broad_roles:
         return False
-    return ROLE_ENSEIGNANT in active_codes
+    return bool(
+        active_codes
+        & {ROLE_ENSEIGNANT, ROLE_ENSEIGNANT_SECONDAIRE_RESEAU, ROLE_ENSEIGNANT_PRIMAIRE_RESEAU}
+    )
 
 
 def is_strictly_scoped_parent(user: User) -> bool:
@@ -648,10 +726,13 @@ def update_role(
     if role.code == ROLE_SUPER_ADMIN and not is_active:
         raise RBACSecurityError("Le rôle Super administrateur ne peut pas être désactivé.")
 
+    access_changed = role.is_active != is_active
     role.name = clean_name[:120]
     role.description = (description or "").strip() or None
     role.is_active = is_active
     role.updated_at = utcnow_naive()
+    if access_changed:
+        _invalidate_role_members_auth_versions(role.id)
     invalidate_rbac_cache()
     return role
 
@@ -684,8 +765,10 @@ def delete_role(role: Role, reassign_to_role_id: int | None = None) -> int:
                     )
                 )
             user_obj = db.session.get(User, ur.user_id)
-            if user_obj and user_obj.primary_role_code == role.code:
-                user_obj.role = target_role.code
+            if user_obj:
+                _invalidate_user_auth_version(user_obj)
+                if user_obj.primary_role_code == role.code:
+                    user_obj.role = target_role.code
             db.session.delete(ur)
             reassigned_count += 1
         db.session.flush()
@@ -724,6 +807,14 @@ def update_role_permissions(role: Role, permission_ids: list[int], actor: User) 
             raise RBACSecurityError(
                 "Séparation des responsabilités : vous ne pouvez pas attribuer à un rôle des permissions que vous ne détenez pas."
             )
+
+    current_permission_ids = {
+        link.permission_id for link in RolePermission.query.filter_by(role_id=role.id).all()
+    }
+    selected_permission_ids = {permission.id for permission in valid_perms}
+    access_changed = current_permission_ids != selected_permission_ids
+    if access_changed:
+        _invalidate_role_members_auth_versions(role.id)
 
     RolePermission.query.filter_by(role_id=role.id).delete()
     for p in valid_perms:
@@ -770,6 +861,7 @@ def create_custom_permission(
     sa_role = Role.query.filter_by(code=ROLE_SUPER_ADMIN).first()
     if sa_role is not None:
         db.session.add(RolePermission(role_id=sa_role.id, permission_id=perm.id))
+        _invalidate_role_members_auth_versions(sa_role.id)
     db.session.flush()
     invalidate_rbac_cache()
     return perm
@@ -806,6 +898,14 @@ def assign_roles_to_user(
 
     new_codes = {r.code for r in roles}
     old_codes = {r.code for r in ensure_user_role_synced(target_user)}
+    restricted_network_roles = {
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+    }
+    if new_codes & restricted_network_roles and len(new_codes) > 1:
+        raise RBACSecurityError(
+            "Le rôle Enseignant Multipostes Réseau doit être attribué seul afin de préserver ses restrictions d'accès."
+        )
 
     # Interdiction absolue d'auto-attribution de nouveaux rôles / privilèges (§12)
     if actor.id == target_user.id and new_codes != old_codes:
@@ -838,6 +938,9 @@ def assign_roles_to_user(
                 "Opération refusée : le système doit conserver au moins un Super administrateur actif."
             )
 
+    if old_codes != new_codes:
+        _invalidate_user_auth_version(target_user)
+
     UserRole.query.filter_by(user_id=target_user.id).delete()
     for r in roles:
         db.session.add(UserRole(user_id=target_user.id, role_id=r.id, assigned_by_id=actor.id))
@@ -848,6 +951,8 @@ def assign_roles_to_user(
         ROLE_SUPER_ADMIN,
         ROLE_ADMIN_ETAB,
         ROLE_DIRECTEUR,
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
         ROLE_ENSEIGNANT,
         ROLE_SECRETAIRE,
         ROLE_COMPTABLE,
@@ -918,6 +1023,7 @@ def set_user_permission_override(
         ov.updated_at = utcnow_naive()
 
     db.session.flush()
+    _invalidate_user_auth_version(target_user)
     invalidate_rbac_cache()
     return ov
 
@@ -932,6 +1038,7 @@ def remove_user_permission_override(override_id: int, actor: User) -> UserPermis
         )
     if not is_super_admin(actor) and not user_can_access_establishment(actor, ov.user.establishment_id):
         raise RBACSecurityError("Isolation multi-établissements : opération non autorisée.")
+    _invalidate_user_auth_version(ov.user)
     db.session.delete(ov)
     db.session.flush()
     invalidate_rbac_cache()

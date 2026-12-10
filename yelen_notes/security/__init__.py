@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from functools import wraps
 from typing import Any, Callable
 
@@ -11,6 +12,7 @@ from flask_login import current_user, logout_user
 from sqlalchemy import or_
 
 from yelen_notes.extensions import db
+from yelen_notes.security.password_policy import password_policy_error
 from yelen_notes.models import (
     ROLE_ADMIN,
     ROLE_SUPER_ADMIN,
@@ -22,6 +24,7 @@ from yelen_notes.models import (
     EvaluationPeriod,
     Role,
     SchoolYear,
+    Subject,
     TeacherClassAssignment,
     User,
     UserRole,
@@ -42,6 +45,9 @@ from yelen_notes.security.rbac_service import (
     has_any_permission,
     has_permission,
     invalidate_rbac_cache,
+    is_multipostes_network_teacher,
+    is_primary_network_teacher,
+    is_secondary_network_teacher,
     is_strictly_scoped_parent,
     is_strictly_scoped_teacher,
     is_super_admin,
@@ -54,10 +60,25 @@ from yelen_notes.security.rbac_service import (
 
 
 def get_client_ip() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64]
+    """Adresse établie par WSGI/ProxyFix, jamais par un en-tête client brut.
+
+    ProxyFix n'est activé que si un nombre de proxies approuvés est configuré;
+    sinon `X-Forwarded-For` reste une entrée non fiable et est ignorée.
+    """
     return (request.remote_addr or "local")[:64]
+
+
+def clear_login_attempts_for_username(username: str) -> None:
+    """Efface les compteurs temporaires d'un compte après récupération vérifiée."""
+    state = current_app.extensions.get("ovicloud_login_rate_state")
+    if not state:
+        return
+    events, lock = state["events"], state["lock"]
+    suffix = f":{(username or '').strip().lower()}"
+    with lock:
+        for key in list(events):
+            if key.startswith("account:") and key.endswith(suffix):
+                events.pop(key, None)
 
 
 def _infer_audit_module(action: str) -> str:
@@ -275,6 +296,86 @@ def get_accessible_years_query(user: User):
     return q.order_by(SchoolYear.label.desc())
 
 
+def _is_post_primary_secondary_class(academic_class: AcademicClass) -> bool:
+    cycle_name = (academic_class.cycle_name or (academic_class.educational_cycle.name if academic_class.educational_cycle else "")).casefold()
+    normalized = " ".join(cycle_name.replace("_", " ").replace("-", " ").split())
+    return "post" in normalized.split() and "secondaire" in normalized.split()
+
+
+def _is_primary_class(academic_class: AcademicClass) -> bool:
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    normalized = unicodedata.normalize("NFKD", cycle_name).encode("ascii", "ignore").decode().casefold()
+    words = " ".join(normalized.replace("_", " ").replace("-", " ").split())
+    return ("primaire" in words or "primary" in words) and "post" not in words.split()
+
+
+def is_subject_limited_teacher_for_class(user: User, academic_class: AcademicClass | None) -> bool:
+    """Vrai pour un enseignant restreint affecté à une classe post-primaire/secondaire."""
+    return bool(
+        academic_class
+        and is_strictly_scoped_teacher(user)
+        and _is_post_primary_secondary_class(academic_class)
+    )
+
+
+def _teacher_has_subject_limited_assignment(user: User, school_year_id: int | None = None) -> bool:
+    query = AcademicClass.query.join(
+        TeacherClassAssignment, TeacherClassAssignment.class_id == AcademicClass.id
+    ).filter(TeacherClassAssignment.user_id == user.id)
+    if school_year_id is not None:
+        query = query.filter(AcademicClass.school_year_id == school_year_id)
+    return any(_is_post_primary_secondary_class(cls) for cls in query.all())
+
+
+def user_can_view_subject(user: User, subject: Subject | None) -> bool:
+    """Autorise un enseignant du post-primaire/secondaire uniquement sur ses matières affectées."""
+    if subject is None or not user or not user.is_authenticated or not user.is_active or user.is_suspended():
+        return False
+    academic_class = subject.academic_class
+    if is_subject_limited_teacher_for_class(user, academic_class):
+        assignment = TeacherClassAssignment.query.filter_by(
+            user_id=user.id, class_id=academic_class.id
+        ).first()
+        return bool(assignment and subject.teacher_id == user.id)
+    return user_can_view_class(user, academic_class.id)
+
+
+def get_accessible_grade_classes_query(user: User, school_year_id: int | None = None):
+    """Classes autorisées à la saisie de notes, y compris les classes à accès par matière."""
+    query = AcademicClass.query
+    if not user or not user.is_authenticated or not user.is_active or user.is_suspended():
+        return query.filter(db.false())
+    if is_strictly_scoped_parent(user) or not has_any_permission(user, "grades.view", "grades.create", "grades.update"):
+        return query.filter(db.false())
+    query = _apply_establishment_filter(query, AcademicClass.establishment_id, user)
+    if school_year_id is not None:
+        query = query.filter(AcademicClass.school_year_id == school_year_id)
+    if not is_strictly_scoped_teacher(user):
+        return query.order_by(AcademicClass.display_order, AcademicClass.name)
+
+    assigned_classes = query.join(
+        TeacherClassAssignment, TeacherClassAssignment.class_id == AcademicClass.id
+    ).filter(TeacherClassAssignment.user_id == user.id).all()
+    accessible_ids = []
+    secondary_network_role = is_secondary_network_teacher(user)
+    primary_network_role = is_primary_network_teacher(user)
+    for academic_class in assigned_classes:
+        is_secondary_class = _is_post_primary_secondary_class(academic_class)
+        if (secondary_network_role and not is_secondary_class) or (
+            primary_network_role and not _is_primary_class(academic_class)
+        ):
+            continue
+        if not is_secondary_class or Subject.query.filter_by(
+            class_id=academic_class.id, teacher_id=user.id, is_active=True
+        ).first():
+            accessible_ids.append(academic_class.id)
+    return query.filter(AcademicClass.id.in_(accessible_ids)).order_by(
+        AcademicClass.display_order, AcademicClass.name
+    )
+
+
 def get_accessible_classes_query(user: User, school_year_id: int | None = None):
     """Retourne la requête des classes autorisées selon les permissions RBAC, l'établissement et les affectations."""
     query = AcademicClass.query
@@ -289,9 +390,11 @@ def get_accessible_classes_query(user: User, school_year_id: int | None = None):
     if not has_any_permission(
         user,
         "classes.view",
+        "timetables.view",
         "students.view",
         "grades.view",
         "bulletins.view",
+        "synoptic.view",
         "proposition.view",
         "absences.view",
     ):
@@ -302,8 +405,22 @@ def get_accessible_classes_query(user: User, school_year_id: int | None = None):
         query = query.filter(AcademicClass.school_year_id == school_year_id)
 
     if is_strictly_scoped_teacher(user):
-        assigned_ids = db.select(TeacherClassAssignment.class_id).filter_by(user_id=user.id)
-        return query.filter(AcademicClass.id.in_(assigned_ids)).order_by(
+        assigned_classes = query.join(
+            TeacherClassAssignment, TeacherClassAssignment.class_id == AcademicClass.id
+        ).filter(TeacherClassAssignment.user_id == user.id).all()
+        secondary_network_role = is_secondary_network_teacher(user)
+        primary_network_role = is_primary_network_teacher(user)
+        visible_ids = []
+        for academic_class in assigned_classes:
+            if secondary_network_role:
+                is_visible_cycle = _is_post_primary_secondary_class(academic_class)
+            elif primary_network_role:
+                is_visible_cycle = _is_primary_class(academic_class)
+            else:
+                is_visible_cycle = not _is_post_primary_secondary_class(academic_class)
+            if is_visible_cycle:
+                visible_ids.append(academic_class.id)
+        return query.filter(AcademicClass.id.in_(visible_ids)).order_by(
             AcademicClass.display_order, AcademicClass.name
         )
 
@@ -326,6 +443,7 @@ def user_can_view_class(user: User, class_id: int) -> bool:
         "students.view",
         "grades.view",
         "bulletins.view",
+        "synoptic.view",
         "proposition.view",
         "absences.view",
     ):
@@ -334,8 +452,39 @@ def user_can_view_class(user: User, class_id: int) -> bool:
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=class_id
         ).first()
-        return assignment is not None
+        if assignment is None:
+            return False
+        is_secondary_class = _is_post_primary_secondary_class(ac)
+        if is_secondary_network_teacher(user):
+            return is_secondary_class
+        if is_primary_network_teacher(user):
+            return _is_primary_class(ac)
+        return not is_secondary_class
     return True
+
+
+def user_can_view_grade_class(user: User, class_id: int) -> bool:
+    """Vérifie l'accès de grille de notes, qui peut être restreint aux matières attribuées."""
+    if not user or not user.is_authenticated or not user.is_active or user.is_suspended():
+        return False
+    academic_class = db.session.get(AcademicClass, class_id)
+    if academic_class is None or not user_can_access_establishment(
+        user, academic_class.establishment_id or academic_class.school_year.establishment_id
+    ):
+        return False
+    if not has_any_permission(user, "grades.view", "grades.create", "grades.update"):
+        return False
+    if is_subject_limited_teacher_for_class(user, academic_class):
+        assignment = TeacherClassAssignment.query.filter_by(
+            user_id=user.id, class_id=class_id
+        ).first()
+        return bool(
+            assignment
+            and Subject.query.filter_by(
+                class_id=class_id, teacher_id=user.id, is_active=True
+            ).first()
+        )
+    return user_can_view_class(user, class_id)
 
 
 def user_can_view_enrollment(user: User, enrollment: ClassEnrollment | None) -> bool:
@@ -349,6 +498,8 @@ def user_can_view_enrollment(user: User, enrollment: ClassEnrollment | None) -> 
         if not has_any_permission(user, "students.view", "bulletins.view"):
             return False
         return enrollment.student_id in get_parent_linked_student_ids(user)
+    if is_subject_limited_teacher_for_class(user, ac):
+        return False
     if not has_any_permission(user, "students.view", "grades.view", "bulletins.view", "absences.view"):
         return False
     return user_can_view_class(user, ac.id)
@@ -367,12 +518,31 @@ def user_can_create_class_students(user: User, academic_class: AcademicClass | N
     if not has_any_permission(user, "students.create", "enrollments.create"):
         return False
     if is_strictly_scoped_teacher(user):
-        if not academic_class.is_active:
+        if _is_post_primary_secondary_class(academic_class) or not academic_class.is_active:
             return False
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
-        return bool(assignment and assignment.can_edit_grades)
+        return assignment is not None
+    return True
+
+
+def user_can_create_enrollment(user: User, academic_class: AcademicClass | None) -> bool:
+    """Vérifie le droit explicite d'affecter un dossier élève à une classe pour l'année."""
+    if academic_class is None or not user or not user.is_authenticated or not user.is_active or user.is_suspended():
+        return False
+    if academic_class.school_year.is_closed:
+        return False
+    if not user_can_access_establishment(
+        user, academic_class.establishment_id or academic_class.school_year.establishment_id
+    ):
+        return False
+    if not has_permission(user, "enrollments.create"):
+        return False
+    if is_strictly_scoped_teacher(user):
+        return not _is_post_primary_secondary_class(academic_class) and academic_class.is_active and TeacherClassAssignment.query.filter_by(
+            user_id=user.id, class_id=academic_class.id
+        ).first() is not None
     return True
 
 
@@ -389,12 +559,12 @@ def user_can_edit_class_students(user: User, academic_class: AcademicClass | Non
     if not has_any_permission(user, "students.update", "enrollments.update"):
         return False
     if is_strictly_scoped_teacher(user):
-        if not academic_class.is_active:
+        if _is_post_primary_secondary_class(academic_class) or not academic_class.is_active:
             return False
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
-        return bool(assignment and assignment.can_edit_grades)
+        return assignment is not None
     return True
 
 
@@ -411,7 +581,7 @@ def user_can_manage_class_subjects(user: User, academic_class: AcademicClass | N
     if not has_any_permission(user, "subjects.create", "subjects.update", "subjects.manage"):
         return False
     if is_strictly_scoped_teacher(user):
-        if not academic_class.is_active:
+        if _is_post_primary_secondary_class(academic_class) or not academic_class.is_active:
             return False
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
@@ -429,6 +599,8 @@ def user_can_modify_year_periods(user: User, school_year: SchoolYear | None) -> 
     if not user_can_access_establishment(user, school_year.establishment_id):
         return False
     if not has_any_permission(user, "evaluations.update", "periods.update"):
+        return False
+    if is_strictly_scoped_teacher(user) and _teacher_has_subject_limited_assignment(user, school_year.id):
         return False
     if is_strictly_scoped_teacher(user):
         titulaire_assignment = (
@@ -456,6 +628,8 @@ def user_can_close_year_periods(user: User, school_year: SchoolYear | None) -> b
     if not user_can_access_establishment(user, school_year.establishment_id):
         return False
     if not has_any_permission(user, "evaluations.validate", "periods.close"):
+        return False
+    if is_strictly_scoped_teacher(user) and _teacher_has_subject_limited_assignment(user, school_year.id):
         return False
     if is_strictly_scoped_teacher(user):
         titulaire_assignment = (
@@ -501,7 +675,16 @@ def user_can_edit_grades(
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=user.id, class_id=academic_class.id
         ).first()
+        is_secondary_class = _is_post_primary_secondary_class(academic_class)
+        if (is_secondary_network_teacher(user) and not is_secondary_class) or (
+            is_primary_network_teacher(user) and not _is_primary_class(academic_class)
+        ):
+            return False, "Cette classe ne correspond pas au périmètre du rôle attribué."
         if assignment and assignment.can_edit_grades:
+            if is_secondary_class and not Subject.query.filter_by(
+                class_id=academic_class.id, teacher_id=user.id, is_active=True
+            ).first():
+                return False, "Aucune matière enseignée ne vous est affectée dans cette classe."
             return True, ""
         return False, "Vous n'êtes pas autorisé à saisir les notes de cette classe."
     return True, ""
@@ -546,6 +729,18 @@ def enforce_session_security() -> Any:
         flash(f"Votre accès est temporairement suspendu jusqu'au {until_str}.", "warning")
         return redirect(url_for("auth.login"))
 
+    # Les cookies de session Flask sont signés, pas stockés côté serveur. Cette
+    # empreinte d'état invalide les anciennes sessions après une mise à jour du
+    # compte (mot de passe, rôle, activation), sans y placer le hash du mot de passe.
+    user_state = f"{current_user.id}:{current_user.auth_version}"
+    if session.get("user_state") != user_state:
+        logout_user()
+        session.clear()
+        if is_ajax_or_json_request():
+            return jsonify({"ok": False, "error": "Session renouvelée; veuillez vous reconnecter."}), 401
+        flash("Votre compte a été modifié. Veuillez vous reconnecter.", "warning")
+        return redirect(url_for("auth.login"))
+
     settings = EstablishmentSettings.get_singleton()
     timeout_minutes = max(5, settings.session_timeout_minutes or 30)
     now_ts = int(utcnow_naive().timestamp())
@@ -576,8 +771,9 @@ def reset_or_create_admin_account(username: str, new_password: str, full_name: s
     clean_username = username.strip().lower()
     if len(clean_username) < 3:
         raise ValueError("L'identifiant administrateur doit contenir au moins 3 caractères.")
-    if len(new_password) < 8:
-        raise ValueError("Le mot de passe administrateur doit contenir au moins 8 caractères.")
+    password_error = password_policy_error(new_password)
+    if password_error:
+        raise ValueError(password_error)
 
     user = User.query.filter_by(username=clean_username).first()
     created = False
@@ -606,6 +802,7 @@ def reset_or_create_admin_account(username: str, new_password: str, full_name: s
         db.session.add(UserRole(user_id=user.id, role_id=sa_role.id))
 
     user.set_password(new_password)
+    clear_login_attempts_for_username(clean_username)
     db.session.flush()
     invalidate_rbac_cache()
     record_audit_log(
@@ -627,10 +824,12 @@ __all__ = [
     "create_custom_permission",
     "create_role",
     "delete_role",
+    "clear_login_attempts_for_username",
     "enforce_session_security",
     "ensure_rbac_initialized",
     "ensure_user_role_synced",
     "get_accessible_classes_query",
+    "get_accessible_grade_classes_query",
     "get_accessible_years_query",
     "get_client_ip",
     "get_current_establishment_id",
@@ -641,6 +840,9 @@ __all__ = [
     "has_permission",
     "invalidate_rbac_cache",
     "is_ajax_or_json_request",
+    "is_multipostes_network_teacher",
+    "is_primary_network_teacher",
+    "is_secondary_network_teacher",
     "is_strictly_scoped_parent",
     "is_strictly_scoped_teacher",
     "is_super_admin",
@@ -655,10 +857,14 @@ __all__ = [
     "user_can_access_establishment",
     "user_can_close_year_periods",
     "user_can_create_class_students",
+    "user_can_create_enrollment",
     "user_can_edit_class_students",
     "user_can_edit_grades",
     "user_can_manage_class_subjects",
     "user_can_modify_year_periods",
     "user_can_view_class",
     "user_can_view_enrollment",
+    "user_can_view_grade_class",
+    "user_can_view_subject",
+    "is_subject_limited_teacher_for_class",
 ]

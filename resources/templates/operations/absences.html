@@ -23,6 +23,43 @@
     {% endif %}
 </div>
 
+{% if selected_class %}
+<div class="card mb-4">
+    <div class="card-body py-3">
+        <form method="get" action="{{ url_for('operations.absences_register_pdf') }}" target="_blank" class="row g-2 align-items-end">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <div class="col-12 col-md-auto">
+                <div class="fw-semibold small mb-1">Imprimer le registre vie scolaire</div>
+                <div class="text-muted small">Classe {{ selected_class.name }} — sélectionnez la période à imprimer.</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-date-start">Date début</label>
+                <input id="register-date-start" type="date" name="date_start" class="form-control form-control-sm" value="{{ default_date_start }}" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-date-end">Date fin</label>
+                <input id="register-date-end" type="date" name="date_end" class="form-control form-control-sm" value="{{ default_date_end }}" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-title">Titre du signataire</label>
+                <input id="register-signatory-title" type="text" name="signatory_title" class="form-control form-control-sm" maxlength="100" placeholder="Ex. Directeur" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-last-name">Nom du signataire</label>
+                <input id="register-signatory-last-name" type="text" name="signatory_last_name" class="form-control form-control-sm" maxlength="100" required>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="register-signatory-first-names">Prénoms du signataire</label>
+                <input id="register-signatory-first-names" type="text" name="signatory_first_names" class="form-control form-control-sm" maxlength="120" required>
+            </div>
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-sm btn-primary">{{ icon('printer', 15) }} Imprimer le registre (PDF)</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
 <div class="row g-4">
     {% if can_create and selected_class %}
     <div class="col-xl-4">
@@ -44,6 +81,24 @@
                             {% endfor %}
                         </select>
                     </div>
+                    {% if secondary_class %}
+                    <div class="mb-3">
+                        <label class="form-label" for="absence-subject">Matière concernée <span class="text-danger">*</span></label>
+                        <select name="subject_id" id="absence-subject" class="form-select form-select-sm" required onchange="updateAbsenceSubjectTeacher()">
+                            <option value="">Sélectionner une matière</option>
+                            {% for subject in subjects %}
+                            <option value="{{ subject.id }}" data-teacher-name="{{ subject.teacher.full_name if subject.teacher else 'Enseignant non affecté' }}">
+                                {{ subject.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="small text-muted mt-1">Enseignant de la matière : <strong id="absence-subject-teacher">Sélectionnez une matière</strong></div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-light border py-2 mb-3 small">
+                        Titulaire de la classe : <strong>{{ selected_class.titulaire_name }}</strong>
+                    </div>
+                    {% endif %}
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label class="form-label">Date <span class="text-danger">*</span></label>
@@ -51,12 +106,23 @@
                         </div>
                         <div class="col-6">
                             <label class="form-label">Type <span class="text-danger">*</span></label>
-                            <select name="event_type" class="form-select form-select-sm">
+                            <select name="event_type" id="absence-event-type" class="form-select form-select-sm" onchange="syncAbsenceSubjectRequirement()">
                                 <option value="ABSENCE">Absence</option>
                                 <option value="RETARD">Retard</option>
                                 <option value="DISCIPLINE">Observation discipline</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label">Heure de début</label>
+                            <input type="time" name="start_time" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label">Heure de fin</label>
+                            <input type="time" name="end_time" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-12 form-text">Renseignez les deux heures pour préciser la durée de l’absence.</div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Motif / Observation</label>
@@ -95,6 +161,8 @@
                         <tr>
                             <th class="yn-sortable">Date</th>
                             <th class="yn-sortable">Élève</th>
+                            <th class="yn-sortable">Matière / Responsable</th>
+                            <th class="yn-sortable">Horaire</th>
                             <th class="yn-sortable">Type</th>
                             <th class="yn-sortable">Statut</th>
                             <th>Motif</th>
@@ -106,6 +174,17 @@
                         <tr>
                             <td class="small text-nowrap yn-tabular">{{ rec.event_date | date_fr }}</td>
                             <td class="fw-semibold small">{{ rec.enrollment.student.full_name }}</td>
+                            <td class="small">
+                                {% if rec.subject %}
+                                <div class="fw-semibold">{{ rec.subject.name }}</div>
+                                <div class="text-muted">{{ rec.subject.teacher.full_name if rec.subject.teacher else 'Enseignant non affecté' }}</div>
+                                {% else %}
+                                <div class="fw-semibold">{{ selected_class.titulaire_name if not secondary_class else '—' }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="small text-nowrap">
+                                {% if rec.start_time and rec.end_time %}{{ rec.start_time.strftime('%H:%M') }} – {{ rec.end_time.strftime('%H:%M') }}{% else %}—{% endif %}
+                            </td>
                             <td>
                                 <span class="badge text-bg-secondary">{{ rec.event_type }}</span>
                             </td>
@@ -147,7 +226,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="6">
+                            <td colspan="{{ 8 if can_update or can_delete else 7 }}">
                                 {{ empty_state('check-circle', 'Aucun événement enregistré', 'Aucune absence ni retard n’est signalé pour cette classe.') }}
                             </td>
                         </tr>
@@ -158,4 +237,23 @@
         </div>
     </div>
 </div>
+{% if secondary_class and can_create and selected_class %}
+<script>
+    function updateAbsenceSubjectTeacher() {
+        const select = document.getElementById('absence-subject');
+        const output = document.getElementById('absence-subject-teacher');
+        if (!select || !output) return;
+        const option = select.options[select.selectedIndex];
+        output.textContent = option && option.value
+            ? (option.dataset.teacherName || 'Enseignant non affecté')
+            : 'Sélectionnez une matière';
+    }
+    function syncAbsenceSubjectRequirement() {
+        const subject = document.getElementById('absence-subject');
+        const eventType = document.getElementById('absence-event-type');
+        if (subject && eventType) subject.required = eventType.value === 'ABSENCE';
+    }
+    syncAbsenceSubjectRequirement();
+</script>
+{% endif %}
 {% endblock %}

@@ -8,7 +8,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
+from flask_login import current_user
 from flask_migrate import upgrade as alembic_upgrade
 from flask_wtf.csrf import CSRFError
 from sqlalchemy import inspect
@@ -28,7 +29,7 @@ from yelen_notes.models import (
     SchoolYear,
     User,
 )
-from yelen_notes.paths import RuntimePaths, build_runtime_paths
+from yelen_notes.paths import RuntimePaths, build_runtime_paths, get_migrations_dir
 from yelen_notes.security import (
     enforce_session_security,
     ensure_rbac_initialized,
@@ -39,12 +40,42 @@ from yelen_notes.security import (
     has_any_permission,
     has_permission,
     is_ajax_or_json_request,
+    is_multipostes_network_teacher,
+    is_primary_network_teacher,
+    is_secondary_network_teacher,
     is_strictly_scoped_parent,
     is_super_admin,
 )
 from yelen_notes.services.backup_service import create_safe_backup, maybe_trigger_automatic_backup
 from yelen_notes.services.calculation_service import format_compact_decimal_fr, format_decimal_fr
+from yelen_notes.services.license_feature_service import (
+    feature_for_endpoint,
+    is_feature_enabled,
+)
 from yelen_notes.services.license_service import evaluate_runtime_license, is_deployment_edition
+
+
+class _SecureSessionCookieMiddleware:
+    """Ajoute Secure au cookie de session uniquement après négociation HTTPS fiable."""
+
+    def __init__(self, app, cookie_name: str):
+        self.app = app
+        self.cookie_name = f"{cookie_name}="
+
+    def __call__(self, environ, start_response):
+        def secure_cookies(status, headers, exc_info=None):
+            if environ.get("wsgi.url_scheme", "http").lower() == "https":
+                updated = []
+                for name, value in headers:
+                    if name.lower() == "set-cookie" and value.startswith(self.cookie_name):
+                        attributes = {item.strip().lower() for item in value.split(";")[1:]}
+                        if "secure" not in attributes:
+                            value = f"{value}; Secure"
+                    updated.append((name, value))
+                headers = updated
+            return start_response(status, headers, exc_info)
+
+        return self.app(environ, secure_cookies)
 
 
 def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
@@ -65,29 +96,36 @@ def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
 
 
 def initialize_database(app: Flask, run_migrations: bool = True) -> None:
-    """Initialise ou met à jour le schéma SQLite avec sauvegarde préalable si migration."""
+    """Initialise ou met à jour le schéma du moteur actif avec sauvegarde préalable."""
     paths: RuntimePaths = app.config["RUNTIME_PATHS"]
-    migrations_dir = paths.program_root / "migrations"
+    migrations_dir = get_migrations_dir(paths.program_root)
 
     with app.app_context():
-        db_existed = paths.db_path.is_file() and paths.db_path.stat().st_size > 0
-        if run_migrations and migrations_dir.is_dir() and (migrations_dir / "env.py").is_file():
+        db_existed = inspect(db.engine).has_table("alembic_version")
+        has_migrations = migrations_dir.is_dir() and (migrations_dir / "env.py").is_file()
+        if run_migrations and has_migrations:
             if db_existed:
-                insp = inspect(db.engine)
-                has_alembic = insp.has_table("alembic_version")
-                if has_alembic:
-                    try:
-                        create_safe_backup(
-                            paths,
-                            app_version=app.config["APP_VERSION"],
-                            trigger_type="PRE_MIGRATION",
-                            created_by="système",
-                            notes="Sauvegarde automatique avant vérification/migration du schéma",
-                            record_in_db=False,
-                        )
-                    except Exception as exc:
-                        app.logger.warning("Sauvegarde pré-migration ignorée : %s", exc)
+                try:
+                    create_safe_backup(
+                        paths,
+                        app_version=app.config["APP_VERSION"],
+                        trigger_type="PRE_MIGRATION",
+                        created_by="système",
+                        notes="Sauvegarde automatique avant vérification/migration du schéma",
+                        record_in_db=False,
+                    )
+                except Exception as exc:
+                    app.logger.warning("Échec sauvegarde pré-migration : %s", exc)
+                    if db.engine.dialect.name == "postgresql":
+                        raise RuntimeError(
+                            "Migration PostgreSQL refusée : impossible de créer la sauvegarde pré-migration vérifiée."
+                        ) from exc
             alembic_upgrade(directory=str(migrations_dir))
+        elif run_migrations and db_existed:
+            raise RuntimeError(
+                "Scripts de migration absents ou introuvables pour cette installation; "
+                f"impossible de vérifier le schéma existant (chemin recherché : {migrations_dir})."
+            )
         else:
             db.create_all()
 
@@ -116,7 +154,19 @@ def create_app(
         static_url_path="/static",
     )
     app.config.update(cfg)
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)  # type: ignore[method-assign]
+    trusted_proxy_hops = max(0, min(3, int(app.config.get("TRUSTED_PROXY_HOPS", 0) or 0)))
+    if trusted_proxy_hops:
+        # N'activer que lorsque le proxy est explicitement configuré et remplace
+        # les en-têtes Forwarded; sinon un client LAN pourrait usurper son IP/le schéma.
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app,
+            x_for=trusted_proxy_hops,
+            x_proto=trusted_proxy_hops,
+            x_host=trusted_proxy_hops,
+        )
+    app.wsgi_app = _SecureSessionCookieMiddleware(
+        app.wsgi_app, app.config.get("SESSION_COOKIE_NAME", "session")
+    )  # type: ignore[method-assign]
 
     _configure_logging(app, paths)
     if paths.is_unc_path:
@@ -142,19 +192,19 @@ def create_app(
 
     @app.route("/etat-sante")
     def health_check():
-        return jsonify(
-            {
-                "ok": True,
-                "app": app.config["APP_NAME"],
-                "version": app.config["APP_VERSION"],
-                "mode": app.config["SERVER_MODE"],
-                "demo": bool(app.config["IS_DEMO_MODE"]),
-            }
-        )
+        # Point de sonde consommé localement par run.py : ne pas exposer la version,
+        # le mode/licence ou l'état de démonstration aux clients du LAN.
+        return jsonify({"ok": True})
 
     @app.before_request
     def _before_every_request():
         ep = request.endpoint or ""
+        if ep == "admin.apply_offline_update_route":
+            # Flask 3.1 request-scoped cap: big ONEDIR assets are accepted only on this route.
+            request.max_content_length = app.config["MAX_OFFLINE_UPDATE_REQUEST_LENGTH"]
+        elif ep == "admin.restore_backup":
+            # Logical PostgreSQL archives can be larger than ordinary form uploads.
+            request.max_content_length = app.config["MAX_BACKUP_RESTORE_REQUEST_LENGTH"]
         if not ep.startswith("static") and ep not in (
             "health_check",
             "licensing.activation_screen",
@@ -168,6 +218,7 @@ def create_app(
                 force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False)),
                 fingerprint_override=app.config.get("TEST_MACHINE_FINGERPRINT_OVERRIDE"),
             )
+            g.runtime_license_evaluation = lic_eval
             if not lic_eval.allowed:
                 if is_ajax_or_json_request():
                     return (
@@ -185,6 +236,25 @@ def create_app(
         sec_resp = enforce_session_security()
         if sec_resp is not None:
             return sec_resp
+        feature_code = feature_for_endpoint(ep)
+        card_module_parent_disabled = (
+            ep.startswith("student_cards.")
+            and getattr(current_user, "is_authenticated", False)
+            and not is_feature_enabled("student_cards")
+        )
+        finance_feature_deferred = (
+            ep.startswith("operations.")
+            and bool(feature_code)
+            and feature_code.startswith("accounting.")
+        )
+        if (
+            feature_code
+            and getattr(current_user, "is_authenticated", False)
+            and not card_module_parent_disabled
+            and not finance_feature_deferred
+            and not is_feature_enabled(feature_code)
+        ):
+            abort(403, description="Cette fonctionnalité n’est pas comprise dans la licence active.")
         # Sauvegarde automatique périodique non bloquante sur requêtes GET authentifiées
         if request.method == "GET" and not ep.startswith("static"):
             try:
@@ -197,15 +267,19 @@ def create_app(
     def _security_headers_and_cookies(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
-        # Compatibilité transparente : SameSite=Lax sur HTTP local, SameSite=None; Secure derrière proxy HTTPS
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        # Démarrage en observation : inventaire des ressources avant de bloquer
+        # les scripts/styles intégrés encore utilisés par certaines vues.
+        response.headers.setdefault(
+            "Content-Security-Policy-Report-Only",
+            "default-src 'self'; img-src 'self' data: blob:; font-src 'self' data:; "
+            "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+        )
         if request.is_secure:
-            cookies = response.headers.getlist("Set-Cookie")
-            if cookies:
-                del response.headers["Set-Cookie"]
-                for ck in cookies:
-                    if "SameSite=Lax" in ck and "Secure" not in ck:
-                        ck = ck.replace("SameSite=Lax", "SameSite=None; Secure")
-                    response.headers.add("Set-Cookie", ck)
+            response.headers.setdefault("Strict-Transport-Security", "max-age=15552000")
         return response
 
     # Filtres Jinja2 français
@@ -283,10 +357,19 @@ def create_app(
             "nav_selected_year": nav_selected_year,
             "can_perm": _can_perm,
             "has_any_perm": _has_any_perm,
+            "feature_enabled": is_feature_enabled,
             "is_parent_only": (is_strictly_scoped_parent(_cu) if getattr(_cu, "is_authenticated", False) else False),
+            "is_multipostes_network_teacher": is_multipostes_network_teacher(_cu),
+            "is_primary_network_teacher": is_primary_network_teacher(_cu),
+            "is_secondary_network_teacher": is_secondary_network_teacher(_cu),
             "is_super_admin_user": (is_super_admin(_cu) if getattr(_cu, "is_authenticated", False) else False),
             "is_deployment_edition": is_deployment_edition(
                 paths, force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False))
+            ),
+            "runtime_license": getattr(g, "runtime_license_evaluation", None),
+            "has_network_license": bool(
+                getattr(getattr(g, "runtime_license_evaluation", None), "allowed", False)
+                and getattr(getattr(g, "runtime_license_evaluation", None), "license_type", None) == "MULTIPOSTE"
             ),
             "ROLE_ADMIN": ROLE_ADMIN,
             "ROLE_DIRECTEUR": ROLE_DIRECTEUR,
@@ -353,7 +436,11 @@ def create_app(
                 "errors/error.html",
                 code=413,
                 title="Fichier trop volumineux",
-                message="Le fichier envoyé dépasse la taille maximale autorisée (16 Mo).",
+                message=(
+                    "Le paquet signé dépasse la limite autorisée (257 Mio)."
+                    if request.endpoint == "admin.apply_offline_update_route"
+                    else "Le fichier envoyé dépasse la taille maximale autorisée (16 Mo)."
+                ),
             ),
             413,
         )

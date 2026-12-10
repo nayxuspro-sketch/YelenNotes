@@ -1,0 +1,247 @@
+from datetime import date
+
+from tests.conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import AcademicClass, EvaluationPeriod, Grade, Subject, User
+from yelen_notes.services.calculation_service import (
+    compute_period_class_results,
+    format_compact_decimal_fr,
+)
+from yelen_notes.services.grade_service import upsert_single_grade
+from yelen_notes.services.student_service import create_and_enroll_student
+
+
+def _login(client, username, password):
+    page = client.get("/connexion")
+    return client.post(
+        "/connexion",
+        data={
+            "username": username,
+            "password": password,
+            "csrf_token": extract_csrf_token(page.data),
+        },
+        follow_redirects=True,
+    )
+
+
+def test_grade_navigation_shortcuts_without_context_return_to_grade_selection(app, client, configured_school):
+    _login(client, "admin", "AdminPass2026!")
+
+    for path in (
+        "/notes/bilan-trimestriel",
+        "/notes/releve/imprimer",
+        "/notes/releve-vierge/imprimer",
+    ):
+        response = client.get(path, follow_redirects=False)
+        assert response.status_code == 302
+        assert response.headers["Location"].startswith("/notes")
+
+
+def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        subject = db.session.get(Subject, configured_school["s_lec_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        subject.teacher_id = teacher.id
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment,
+            period=period,
+            subject=subject,
+            raw_input="8.5",
+            actor=teacher,
+        )
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Imprimer le relev\xc3\xa9 de Lecture" in entry.data
+
+    sheet = client.get(
+        "/notes/releve/imprimer"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    html = sheet.data.decode("utf-8")
+    assert sheet.status_code == 200
+    assert "DIALLO Fatou" in html
+    assert "8,5" in html
+    assert "Titulaire CM2" in html
+    assert "Imprimer la fiche" in html
+
+
+def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Primaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        lecture = db.session.get(Subject, configured_school["s_lec_id"])
+        calcul = db.session.get(Subject, configured_school["s_calc_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=lecture, raw_input="8.5", actor=teacher
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=calcul, raw_input="17", actor=teacher
+        )
+        results = compute_period_class_results(academic_class, period)
+        row = results.all_rows_by_enrollment[enrollment.id]
+        expected_total = format_compact_decimal_fr(row.total_weighted_points)
+        enrollment_id = enrollment.id
+        lecture_id = lecture.id
+        lecture_grade = Grade.query.filter_by(
+            enrollment_id=enrollment.id, subject_id=lecture.id, period_id=period.id
+        ).one()
+        lecture_version = lecture_grade.version
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Imprimer le relev\xc3\xa9 complet" in entry.data
+    assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
+    entry_html = entry.data.decode("utf-8")
+    assert '<th class="text-center" style="min-width: 92px;">Total</th>' in entry_html
+    assert expected_total in entry_html
+
+    blank_sheet = client.get(
+        "/notes/releve-vierge/imprimer?all=1"
+        f"&class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    blank_html = blank_sheet.data.decode("utf-8")
+    assert blank_sheet.status_code == 200
+    assert "Lecture" in blank_html and "Calcul" in blank_html and "Sport" in blank_html
+    assert "Mme SAWADOGO Rasmata" in blank_html
+    assert "8,5" not in blank_html and ">17<" not in blank_html
+    assert '<th class="col-total">TOTAL</th>' in blank_html
+    assert blank_html.index('class="col-total">TOTAL') < blank_html.index('class="col-average">MOYENNE')
+    assert "size:A4 landscape" in blank_html
+    print_css = client.get("/static/css/app.css").data.decode("utf-8")
+    assert 'counter(page) "/" counter(pages)' in print_css
+
+    sheet = client.get(
+        "/notes/releve/imprimer?all=1"
+        f"&class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    html = sheet.data.decode("utf-8")
+    assert sheet.status_code == 200
+    assert "Lecture" in html and "Calcul" in html and "Sport" in html
+    assert "8,5" in html and "17" in html
+    assert '<th class="score total-points">TOTAL</th>' in html
+    assert ".grade-sheet-all .grade-sheet-table th.total-points{background:#173b52;color:#fff}" in html
+    assert expected_total in html
+    assert "Mme SAWADOGO Rasmata" in html
+    assert html.index("Visa de l’enseignant(e)") < html.index("signature-line") < html.index("Mme SAWADOGO Rasmata")
+    assert ".signature-line{height:24mm}" in html
+    assert "size:A4 landscape" in html
+
+    saved = client.post(
+        "/notes/api/cellule",
+        json={
+            "enrollment_id": enrollment_id,
+            "period_id": configured_school["t1_id"],
+            "subject_id": lecture_id,
+            "value": "9",
+            "version": lecture_version,
+        },
+        headers={"X-CSRFToken": extract_csrf_token(entry.data)},
+    )
+    assert saved.status_code == 200
+    saved_data = saved.get_json()
+    assert "display_total_points" in saved_data["student_summary"]
+    with app.app_context():
+        updated_results = compute_period_class_results(
+            db.session.get(AcademicClass, configured_school["cm2_id"]),
+            db.session.get(EvaluationPeriod, configured_school["t1_id"]),
+        )
+        updated_row = updated_results.all_rows_by_enrollment[enrollment_id]
+        updated_total = format_compact_decimal_fr(updated_row.total_weighted_points)
+    assert saved_data["student_summary"]["display_total_points"] == updated_total
+
+
+def test_grade_sheet_rejects_subject_from_another_class(app, client, configured_school):
+    with app.app_context():
+        subject = db.session.get(Subject, configured_school["s_lec_id"])
+        subject_id = subject.id
+
+    _login(client, "admin", "AdminPass2026!")
+    response = client.get(
+        "/notes/releve/imprimer"
+        f"?class_id={configured_school['ce1_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={subject_id}"
+    )
+    assert response.status_code == 403
+
+
+def test_secondary_blank_sheet_is_empty_and_signed_by_subject_teacher(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Post-primaire et secondaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        subject = db.session.get(Subject, configured_school["s_lec_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        subject.teacher_id = teacher.id
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=subject, raw_input="8.5", actor=teacher
+        )
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
+
+    sheet = client.get(
+        "/notes/releve-vierge/imprimer"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    html = sheet.data.decode("utf-8")
+    assert sheet.status_code == 200
+    assert "DIALLO Fatou" in html
+    assert "Titulaire CM2" in html
+    assert "D1" in html and "D2" in html and "D3" in html
+    assert "NOTE<br>CLASSE" in html and "COMPOS." in html and "NOTE<br>POND." in html
+    assert "8,5" not in html
+    assert "Imprimer la fiche vierge" in html
+
+
+def test_blank_grade_sheet_is_forbidden_outside_post_primary_secondary(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Primaire"
+
+    _login(client, "admin", "AdminPass2026!")
+    response = client.get(
+        "/notes/releve-vierge/imprimer"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+        f"&subject_id={configured_school['s_lec_id']}"
+    )
+    assert response.status_code == 403

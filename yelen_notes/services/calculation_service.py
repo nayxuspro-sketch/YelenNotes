@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP
 from typing import Iterable
 
+from yelen_notes.services.finance_service import financially_blocked_enrollment_ids
 from yelen_notes.models import (
     ABSENCE_NEUTRALIZE,
     ABSENCE_UNRANKED,
@@ -28,6 +29,7 @@ from yelen_notes.models import (
     CalculationPolicy,
     ClassEnrollment,
     EvaluationPeriod,
+    EducationalCycle,
     Grade,
     GradingScaleItem,
     StudentPeriodObservation,
@@ -210,16 +212,40 @@ def lookup_appreciation(
 
 
 def resolve_policy_for_class(academic_class: AcademicClass) -> CalculationPolicy | None:
-    """Cherche d'abord une politique propre à la classe, puis la politique générale de l'année."""
+    """Priorité : classe, cycle de la classe, puis règle générale de l'année."""
     class_policy = CalculationPolicy.query.filter_by(
         school_year_id=academic_class.school_year_id,
         class_id=academic_class.id,
+        cycle_id=None,
     ).first()
     if class_policy is not None:
         return class_policy
+
+    cycle_id = academic_class.cycle_id
+    if cycle_id is None and academic_class.cycle_name:
+        establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+        cycle = next(
+            (
+                item
+                for item in EducationalCycle.query.filter_by(establishment_id=establishment_id).all()
+                if item.name.strip().casefold() == academic_class.cycle_name.strip().casefold()
+            ),
+            None,
+        )
+        cycle_id = cycle.id if cycle else None
+    if cycle_id is not None:
+        cycle_policy = CalculationPolicy.query.filter_by(
+            school_year_id=academic_class.school_year_id,
+            class_id=None,
+            cycle_id=cycle_id,
+        ).first()
+        if cycle_policy is not None:
+            return cycle_policy
+
     return CalculationPolicy.query.filter_by(
         school_year_id=academic_class.school_year_id,
         class_id=None,
+        cycle_id=None,
     ).first()
 
 
@@ -400,6 +426,8 @@ def compute_period_class_results(
         .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
         .all()
     )
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in enrollments])
+    enrollments = [enrollment for enrollment in enrollments if enrollment.id not in blocked_ids]
     enrollment_ids = [e.id for e in enrollments]
     subject_ids = [s.id for s in subjects]
 
@@ -846,6 +874,8 @@ def compute_annual_class_results(
         .order_by(ClassEnrollment.roll_number, ClassEnrollment.id)
         .all()
     )
+    blocked_ids = financially_blocked_enrollment_ids([enrollment.id for enrollment in enrollments])
+    enrollments = [enrollment for enrollment in enrollments if enrollment.id not in blocked_ids]
     enrollment_ids = [e.id for e in enrollments]
     annual_obs_map: dict[int, StudentPeriodObservation] = {}
     if enrollment_ids:

@@ -1,77 +1,210 @@
-# Guide d'Installation et de Déploiement (Monoposte & Multiposte) — Yelen Notes
+<p align="center"><img src="../resources/static/images/ovicloud-logo.png" alt="Logo OviCloud" width="160"></p>
 
-**Systèmes cibles :** Windows 10 et Windows 11 (64 bits)  
-**Prérequis réseau :** Aucun accès Internet requis. Fonctionne sur un seul PC (monoposte) ou sur réseau local Wi-Fi / câble Ethernet (multiposte).
+# Guide d'installation et de déploiement — OviCloud Notes v1.5.0
 
----
+**Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
-## 1. Structure du dossier portable Windows (`YELEN-NOTES`)
+**Application locale hors ligne** : Internet n'est pas requis pour l'usage quotidien. Le LAN relie les postes au serveur; ce n'est pas un accès Internet. SQLite reste le choix par défaut; PostgreSQL est une option pour un serveur déjà équipé et géré par l'école.
 
-Yelen Notes est distribué sous forme d'un dossier portable autonome compilé avec **PyInstaller (`ONEDIR`)**. Aucun interpréteur Python, aucun Docker et aucun serveur externe n'ont besoin d'être installés sur l'ordinateur de l'école.
+> **Captures et schémas :** les captures PNG montrent des données fictives issues du mode démonstration. Le visuel PostgreSQL est une illustration documentaire de la carte de configuration, pas une capture d'une installation connectée.
 
-```text
-YELEN-NOTES\                        <-- Dossier programme (copiable sur tout PC Windows 64 bits)
-├── YelenNotes.exe                  <-- Exécutable principal
-├── Lancer_Monoposte.bat            <-- Raccourci démarrage sur 1 seul ordinateur
-├── Lancer_Multiposte_Reseau.bat    <-- Raccourci démarrage serveur réseau local
-├── Lancer_Demonstration.bat        <-- Démarrage sur la base fictive séparée (ecole_demo.db)
-├── Autoriser_PareFeu_Reseau_Prive.bat
-├── _internal\                      <-- Environnement Python 3.12 et bibliothèques embarquées
-├── resources\                      <-- Templates HTML, Bootstrap 5 local, CSS, JS, polices TTF
-├── migrations\                     <-- Scripts de migration de schéma Alembic
-├── config\
-│   └── yelen_notes.example.ini
-├── README.txt
-└── VERSION.txt
+> **Compatibilité historique :** le nom commercial est OviCloud Notes. Pour ne pas casser les installations et scripts existants, les exécutables, chemins, base de données, répertoires et identifiants techniques historiques (notamment `YelenNotes.exe`, `YELEN-NOTES`, `YelenNotes`, `ecole.db`, `config/yelen_notes.ini`) sont conservés.
+
+## 1. Choisir le déploiement
+
+- **Monoposte** : un ordinateur exécute l'application et l'utilise dans son navigateur.
+- **Multiposte LAN** : un poste serveur exécute l'application et héberge la base; les autres ordinateurs se connectent au serveur depuis leur navigateur, sur le même réseau local.
+- **Démonstration** : base fictive isolée réservée à la formation et aux essais; ne jamais y saisir les dossiers réels de l'école.
+- **Moteur de données** : SQLite par défaut pour une exploitation locale avec peu d'écritures concurrentes; PostgreSQL conseillé lorsque plusieurs utilisateurs enregistrent souvent au même moment. Le nombre d'élèves seul ne détermine pas le choix.
+
+En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentation protégée et une adresse IP stable. Ne lancez pas plusieurs instances de production sur la même base.
+
+## 2. Installation Windows à partir du paquet portable
+
+La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
+
+1. Obtenez le paquet OviCloud Notes v1.5.0 depuis la source de distribution officielle de votre établissement.
+2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
+3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
+4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
+5. Ouvrez dans le navigateur l'adresse locale communiquée par l'application, généralement `http://127.0.0.1:5000`.
+
+Le paquet portable généré place les lanceurs Windows à la racine du dossier (`Lancer_Monoposte.bat`, `Lancer_Multiposte_Reseau.bat` et `Lancer_Demonstration.bat`), ainsi que les scripts auxiliaires. Dans le dépôt source, ils se trouvent sous `packaging\`. Consultez le `README.txt` livré avec la version téléchargée.
+
+### Emplacements des données
+
+Le dossier du programme et les données métier sont séparés. Sous Windows, le répertoire de données par défaut est `C:\ProgramData\YelenNotes\` si cet emplacement est accessible en écriture; sinon l'application utilise `%LOCALAPPDATA%\YelenNotes\`. En mode SQLite, la base locale est `database\ecole.db`; en mode PostgreSQL, les données résident dans le cluster géré par le service PostgreSQL et les paramètres de connexion chiffrés sont conservés dans le dossier de données YelenNotes. Les archives, documents, logos et journaux restent dans les dossiers applicatifs. Confirmez le moteur actif et les chemins effectifs avant d'organiser les sauvegardes.
+
+**Ne supprimez, ne déplacez et ne synchronisez pas une base active pendant que le service tourne.** Le fichier SQLite doit rester sur le disque local du serveur; n'ouvrez jamais le cluster PostgreSQL à partir d'un partage de fichiers. Pour la sauvegarde et la restauration, utilisez les fonctions intégrées et la procédure dédiée.
+
+## 3. Déployer en mode monoposte
+
+1. Installez le dossier portable sur le disque local, dans un emplacement où le compte exploitant a les droits nécessaires.
+2. Lancez **Lancer_Monoposte.bat** (ou l'entrée prévue dans le paquet). Si le lanceur n'est pas fourni, consultez le `README.txt` livré avec cette distribution.
+3. Vérifiez l'adresse locale (habituellement `127.0.0.1:5000`) et connectez-vous en tant qu'administrateur d'établissement.
+4. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
+5. Fermez l'application proprement à la fin de la session; ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
+
+![Capture du tableau de bord en mode démonstration — données fictives](images/02-tableau-de-bord.png)
+
+*Repère visuel de l'interface après connexion; les données visibles sont fictives.*
+
+## 4. Déployer en multiposte sur le réseau local
+
+### 4.1 Poste serveur
+
+1. Extrayez la distribution complète sur le poste serveur. Il héberge la seule instance de production; avec SQLite, la base est un fichier local, et avec PostgreSQL le serveur YelenNotes se connecte au service PostgreSQL configuré.
+2. Reliez le serveur au routeur/switch de l'école, de préférence en Ethernet. Configurez le réseau Windows comme réseau privé et, si possible, réservez une adresse IP stable, par exemple `192.168.1.10`.
+3. Lancez **Lancer_Multiposte_Reseau.bat** (ou l'entrée équivalente fournie). Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`.
+4. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet.
+5. Laissez le poste serveur allumé et connecté au LAN durant les heures d'utilisation. L'application doit rester active pour que les clients s'y connectent.
+
+### 4.2 Postes clients
+
+Sur chaque ordinateur client, connectez-vous au même réseau local puis ouvrez un navigateur à l'adresse du serveur, par exemple `http://192.168.1.10:5000`. Aucun programme ni base locale ne doit être installé sur les clients. Attribuez à chaque membre du personnel un compte individuel avec les permissions et classes adaptées.
+
+### 4.3 Règles indispensables de stockage et d'accès
+
+- En mode SQLite, le fichier `ecole.db` doit rester sur le disque local du poste qui exécute le serveur.
+- **Ne placez jamais un fichier SQLite actif sur un partage Windows/SMB, NAS, clé USB, OneDrive ou autre dossier synchronisé.** En mode PostgreSQL, n'exposez pas les fichiers du cluster : seul le service PostgreSQL doit les gérer.
+- Les navigateurs clients se connectent au serveur web YelenNotes; ils ne se connectent jamais directement au fichier SQLite ni au port PostgreSQL.
+- Ne redirigez pas le port 5000 sur le routeur vers Internet. L'application est destinée au réseau privé local.
+- Le pare-feu ne doit autoriser que les connexions nécessaires depuis le LAN privé; sécurisez également le Wi-Fi par un mot de passe robuste.
+- Maintenez les comptes individuels, mots de passe confidentiels et sauvegardes hors du poste serveur sous contrôle.
+
+#### Schéma d'accès aux données
+
+```mermaid
+flowchart LR
+    U[Postes clients : navigateur] -->|HTTP local ou HTTPS via proxy| W[Serveur YelenNotes : Waitress + Flask]
+    W --> S[SQLAlchemy + pilote actif]
+    S -->|choix par défaut| Q[SQLite : fichier local au serveur]
+    S -->|option réseau TLS| P[Service PostgreSQL : serveur ou hôte local]
+    U -. aucun accès direct .-> Q
+    U -. aucun accès direct au port DB .-> P
 ```
 
-Les **données scolaires** sont stockées dans un dossier **totalement indépendant** du programme :
-```text
-C:\ProgramData\YelenNotes\          (ou %LOCALAPPDATA%\YelenNotes\ sans droits admin)
-├── database\ecole.db               <-- Base SQLite locale (mode WAL activé)
-├── backups\                        <-- Archives de sauvegarde vérifiées (.zip)
-├── documents\bulletins\            <-- Bulletins PDF générés
-├── documents\releves\              <-- Relevés et classements PDF générés
-├── logos\                          <-- Logo de l'établissement
-└── logs\application.log            <-- Journal technique
+### 4.4 Chiffrement HTTPS du réseau local (configuration avancée)
+
+Waitress sert l'application en HTTP; le mode multiposte standard ne chiffre donc pas le trafic entre le navigateur et le serveur. Pour protéger les identifiants et les données sur un LAN partagé, placez un reverse proxy TLS administré par l'école devant Waitress, avec un certificat de confiance installé sur les postes clients. Le proxy doit remplacer (et non relayer) les en-têtes `X-Forwarded-For`, `X-Forwarded-Proto` et `X-Forwarded-Host`.
+
+Dans `config\\yelen_notes.ini`, ajoutez sous `[security]` :
+
+```ini
+trusted_proxy_hops = 1
 ```
 
+Ne réglez cette valeur à `1` que si **un seul proxy approuvé** se trouve devant l'application. La valeur `0` par défaut ignore les en-têtes transférés non fiables. Restreignez par pare-feu le port Waitress aux connexions provenant du proxy; sinon un client LAN pourrait joindre Waitress directement en falsifiant ces en-têtes. N'exposez ni le proxy ni Waitress sur Internet. Avec HTTPS reconnu, l'application ajoute `Secure` au cookie de session, conserve `SameSite=Lax` et envoie HSTS.
+
+Cette configuration ne fournit ni certificat ni reverse proxy : leur installation, renouvellement et sauvegarde relèvent de l'administrateur réseau. Testez-la sur un réseau pilote avant le déploiement général. Le monoposte local peut continuer à utiliser HTTP sur `127.0.0.1`.
+
+### 4.5 Option PostgreSQL — préparation, migration et exploitation
+
+PostgreSQL est facultatif; YelenNotes ne l'installe ni ne démarre le service. Il est destiné aux écoles qui ont un administrateur capable de gérer le moteur et ses sauvegardes. La cible doit être une base dédiée, vide, créée au préalable.
+
+![Schéma documentaire de la carte PostgreSQL; valeurs d'exemple, pas une capture de serveur actif](images/09-configuration-postgresql.svg)
+
+**Préparer le serveur de base :**
+1. Installer une version PostgreSQL compatible avec le système et la politique de l'école, puis démarrer le service. Il n'y a pas de détection fiable basée seulement sur la présence d'un exécutable : le bouton de test YelenNotes valide la connexion réelle.
+2. Créer une base vide et un rôle applicatif avec les droits nécessaires pour créer le schéma/tables puis lire et écrire les données. YelenNotes ne crée pas la base elle-même.
+3. Si PostgreSQL est sur un autre hôte, limiter le pare-feu au serveur YelenNotes et activer TLS. Le pilote YelenNotes impose `sslmode=require` pour les hôtes non locaux. N'ouvrez pas le port 5432 à tout le réseau ou à Internet.
+4. Vérifier que la version déployée de YelenNotes contient le pilote `psycopg`. Pour le lancement depuis les sources, installer `requirements.txt`; pour l'édition portable, reconstruire le paquet à partir de la spécification PyInstaller mise à jour. Une ancienne EXE compilée ne gagne pas le pilote en mettant simplement PostgreSQL sur le PC.
+
+**Migrer depuis SQLite :**
+1. Faire une sauvegarde SQLite vérifiée et conserver une copie hors serveur. Arrêter les saisies pendant la courte fenêtre de migration; ne pas lancer deux instances.
+2. Se connecter comme **Super Admin**, puis ouvrir **Administration & Sécurité → Sauvegardes SQLite → Moteur de base de données**.
+3. Saisir hôte, port, base vide, utilisateur et mot de passe; cliquer **Tester PostgreSQL**. La saisie des identifiants doit venir du serveur lui-même ou passer par HTTPS.
+4. Ressaisir les paramètres dans le formulaire de migration, taper `MIGRER`, puis confirmer. YelenNotes fait une sauvegarde pré-migration, transfère les tables et vérifie les nombres de lignes et les contraintes avant d'enregistrer le moteur.
+5. Le serveur programme un redémarrage. Si l'interface demande un redémarrage manuel, arrêtez et relancez le service YelenNotes; ne supprimez pas la base SQLite d'origine. Confirmez ensuite dans la page Sauvegardes que PostgreSQL est le moteur actif.
+
+```mermaid
+flowchart TD
+    A[Préparer service PostgreSQL et base vide] --> B[Test réel hôte, port, base et compte]
+    B -->|échec| B1[Corriger service, réseau, TLS ou droits]
+    B1 --> B
+    B -->|succès| C[Sauvegarde SQLite vérifiée]
+    C --> D[Copie transactionnelle et contrôles]
+    D --> E{Tout est validé ?}
+    E -->|non| F[Annuler : SQLite reste actif]
+    E -->|oui| G[Enregistrer configuration protégée]
+    G --> H[Redémarrer YelenNotes]
+    H --> I[PostgreSQL actif]
+    I -. SQLite antérieur conservé, mais figé .-> J[Ne contient pas les saisies ultérieures]
+```
+
+**Sauvegardes et restauration avec PostgreSQL :**
+- Les sauvegardes manuelles, automatiques et `PRE_RESTORE` sont désormais adaptées au moteur actif. Les archives PostgreSQL sont des sauvegardes logiques dans le format YelenNotes (ZIP contenant des données JSONL), pas des dumps natifs `pg_dump`.
+- Le ZIP contient des données non chiffrées au repos : protégez le dossier de sauvegarde par ACL et chiffrement du volume. Pour le transport, exportez en `.ovb` chiffré AES-GCM; conservez la phrase secrète séparément. Limite de sauvegarde logique : 512 Mio d'archive décompressée (les données seules PostgreSQL sont plafonnées à 495 Mio pour garder de la marge).
+- Restaurez en important un ZIP ou `.ovb` correspondant au moteur actif. Avant remplacement, YelenNotes crée une archive `PRE_RESTORE`; la restauration PostgreSQL s'exécute dans une transaction et refuse une révision Alembic différente ou un schéma contenant des tables non prises en charge.
+- SQLite et PostgreSQL ne sont pas interchangeables dans l'écran de restauration. La copie SQLite gardée après migration est un instantané antérieur, pas une réplique; il n'existe pas de bouton de retour automatique vers SQLite. Planifiez la stratégie de retour avant toute utilisation réelle de PostgreSQL.
+
+### 4.6. Emplois du temps — licence Réseau Multiposte
+
+Le module **Organisation pédagogique → Emplois du temps** est réservé à une licence Réseau Multiposte active; il est désactivé en monoposte, même si une disponibilité est modifiée dans la matrice de fonctionnalités. Il couvre les classes du primaire et du post-primaire et secondaire. Les administrateurs de l'établissement ou directeurs disposant des droits appropriés créent, modifient et suppriment les créneaux; les enseignants réseau autorisés les consultent pour leurs classes accessibles. Les chevauchements de classe, d'enseignant et de salle sont contrôlés à l'enregistrement. Les emplois du temps hebdomadaires sont rattachés à une année scolaire; une année clôturée passe en lecture seule.
+
+Pour utiliser ce module, activez une licence Réseau Multiposte valide, configurez les classes et matières des cycles concernés, attribuez les droits `timetables.view/create/update/delete` aux rôles gestionnaires souhaités, puis ouvrez la page Emplois du temps depuis le menu Organisation pédagogique. Le module ne remplace pas le calendrier des congés, les événements datés ni la gestion des remplacements ponctuels.
+
+## 5. Installation depuis le code source (Windows)
+
+Le dépôt propose des scripts d'installation et de compilation à la racine. Une connexion Internet est requise pendant l'installation initiale des dépendances et, selon le script, pour récupérer Python; après préparation, l'application fonctionne hors ligne.
+
+- **Installer et lancer** : exécutez `1_Installer_et_Lancer_Directement.bat` depuis la racine du dépôt.
+- **Compiler le paquet Windows** : exécutez `2_Compiler_Dossier_Portable_EXE.bat`; le dossier produit est habituellement `dist\YELEN-NOTES\`.
+- **Préparer un Kit Client École** : exécutez `3_Generer_Kit_Client_Ecole.bat` puis distribuez le paquet client aux postes clients selon les instructions du kit.
+
+Utilisez les scripts versionnés de la release; ne compilez pas le paquet de production directement depuis un arbre de travail non validé. Pour un lancement développeur manuel, consultez le README à la racine et installez les dépendances listées dans `requirements.txt`.
+
+### Avertissement Super administrateur et Kit Client École
+
+Le Kit Client École est destiné aux **postes clients**, pas au remplacement du serveur ou d'une installation complète. Il ne contient pas la clé privée du Super administrateur. **Ne l'utilisez jamais pour remplacer ou réinstaller l'installation Super Admin** : la clé privée manquante ne peut pas être recréée par ce kit et cela peut compromettre l'administration. Conservez et sauvegardez séparément les éléments d'administration complets conformément à la procédure officielle.
+
+## 6. Première configuration de l'établissement
+
+Après le premier démarrage, connectez-vous avec le compte administrateur initial et :
+
+1. Remplacez tout mot de passe temporaire par un secret robuste et unique; créez ensuite un compte individuel par personne.
+2. Renseignez le nom, la localité, la CEB et les coordonnées de l'école.
+3. Créez l'année active, les dates de référence, les périodes et leurs états.
+4. Créez les classes, titulaires, matières, coefficients, barèmes et règles d'appréciation conformément aux décisions pédagogiques de l'école.
+5. Importez les élèves à l'aide du modèle fourni; vérifiez les doublons et chaque inscription.
+6. Effectuez une première sauvegarde vérifiée du moteur actif, puis vérifiez l'export et la procédure de restauration sur un environnement d'essai.
+
+Une base de production neuve doit être paramétrée par l'établissement. N'utilisez pas la base de démonstration comme base réelle.
+
+## 7. Vérification de fonctionnement et diagnostic
+
+- Depuis le serveur, vérifiez que l'interface répond à l'adresse locale.
+- Depuis un client LAN, vérifiez l'accès à l'adresse IP du serveur.
+- Vérifiez l'année active, le nom de l'établissement et la version dans l'application.
+- Contrôlez que l'état de santé et l'intégrité du moteur actif sont corrects dans l'interface. Depuis les sources, `python run.py --check-db --data-dir <dossier>` vérifie SQLite ou PostgreSQL selon la configuration.
+- En cas d'échec réseau, vérifiez d'abord le processus serveur, l'adresse IP actuelle, le profil réseau privé, le pare-feu et l'accès des deux postes au même LAN.
+- Consultez les journaux depuis l'écran **Journaux & Diagnostic**. Ne partagez pas de fichiers de données ou d'informations nominatives lors d'une demande de support.
+
+Ne supprimez pas la base pour résoudre un problème de démarrage. Faites intervenir l'administrateur et suivez la procédure de récupération.
+
+## 8. Sauvegardes, mises à jour, arrêt et reprise
+
+Avant le passage en production, définissez un responsable des sauvegardes et testez une restauration sur un environnement de test. Créez des sauvegardes périodiques du moteur actif avec les outils intégrés, exportez une copie hors serveur et protégez-la contre l'accès non autorisé. Avant chaque mise à jour, effectuez et vérifiez une sauvegarde.
+
+![Capture de référence de la page Sauvegardes en mode démonstration — données fictives](images/07-sauvegardes.png)
+
+*Capture d'une ancienne vue SQLite : elle illustre l'historique et la politique de sauvegarde, mais ne montre pas la nouvelle carte moteur. Pour le formulaire PostgreSQL, voir le schéma documentaire ci-dessus.*
+
+### Protection des données au repos (poste serveur et supports)
+
+La base SQLite ou le cluster PostgreSQL, les journaux et les PDF/XLSX peuvent contenir des renseignements personnels. Ils ne sont pas chiffrés individuellement par l'application. Sur Windows, activez **BitLocker** sur le disque système ou le volume qui héberge `<DOSSIER_DONNÉES>`; conservez la clé de récupération hors du poste et séparément des sauvegardes. Sur les clés USB ou disques externes transportant des archives, utilisez **BitLocker To Go** ou un support chiffré équivalent.
+
+- Faites fonctionner OviCloud Notes sous un compte Windows dédié, non administrateur au quotidien, avec mot de passe robuste et verrouillage automatique du poste.
+- Limitez par les permissions Windows l'accès au dossier de données, aux exports et aux sauvegardes aux administrateurs autorisés. N'accordez pas un accès « Tout le monde ».
+- Protégez les supports amovibles contre la perte et le vol; effacez les supports hors d'usage de façon sécurisée.
+- Vérifiez périodiquement qu'une copie de sauvegarde chiffrée peut être restaurée avec la clé ou le secret conservé séparément. Sans cette clé, les sauvegardes ne seront pas récupérables.
+
+L'activation de BitLocker, la gestion des clés de récupération et les ACL Windows sont des tâches d'administration du poste, pas des fonctions de chiffrement offertes par OviCloud Notes.
+
+Pour les détails d'archivage, de restauration selon le moteur actif, de récupération du compte et de mise à jour, consultez [Procédure de sauvegarde, restauration et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md). Les imports hors ligne comme les mises à jour en ligne exigent désormais un paquet signé Ed25519 et la clé publique de confiance préprovisionnée dans `config/ovicloud_update_pub.pem`; les ZIP historiques non signés sont refusés. La procédure réservée au Super Admin, responsable de la clé de publication, décrit sa génération/protection et la création des assets signés : [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md). Ne générez pas une clé propre à une école et ne tentez pas de remplacer les clés de licence Super Admin.
+
+Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-le proprement comme indiqué par sa console. Un arrêt propre préserve les transactions. À la reprise après panne, vérifiez l'intégrité depuis l'interface et créez une sauvegarde avant toute opération de restauration.
+
 ---
 
-## 2. Déploiement en mode Monoposte (1 seul ordinateur)
-
-1. Copiez le dossier `YELEN-NOTES` sur le disque dur de l'ordinateur (par exemple `C:\Applications\YELEN-NOTES\`).
-2. Créez éventuellement un raccourci sur le Bureau vers `YelenNotes.exe` (ou `Lancer_Monoposte.bat`).
-3. Double-cliquez sur `YelenNotes.exe` :
-   - Le serveur local Waitress démarre sur `http://127.0.0.1:5000`.
-   - Le navigateur par défaut (Edge, Chrome ou Firefox) s'ouvre automatiquement sur l'application.
-4. À la fin du travail : déconnectez-vous dans le navigateur, puis fermez la fenêtre du serveur (ou appuyez sur `Ctrl+C`) pour un arrêt propre.
-
----
-
-## 3. Déploiement en mode Multiposte (Réseau local de l'école sans Internet)
-
-### 3.1. Principe d'architecture obligatoire
-- **Un seul ordinateur** de l'école joue le rôle de **poste serveur** : il héberge `YELEN-NOTES` et le fichier `ecole.db` sur son disque dur local (SSD recommandé).
-- Les autres ordinateurs (direction, secrétariat, enseignants) sont reliés au même routeur Wi-Fi ou switch Ethernet local. **Ils n'installent rien** et se connectent simplement avec leur navigateur web.
-- **Règle absolue :** ne placez jamais `ecole.db` dans un dossier partagé Windows (`\\SERVEUR\...`), sur un NAS ou dans un dossier synchronisé (OneDrive, Dropbox). Tous les accès passent par HTTP via le serveur Waitress.
-
-### 3.2. Configuration du poste serveur (une seule fois)
-1. Connectez le poste serveur au routeur local de l'école (par câble Ethernet de préférence) et vérifiez dans Windows que le réseau est défini en profil **« Réseau privé »** (et non Public).
-2. Recommandation : attribuez une adresse IP locale fixe au poste serveur (ex. `192.168.1.10`) dans les paramètres réseau ou dans le routeur Wi-Fi.
-3. Faites un clic droit sur `Autoriser_PareFeu_Reseau_Prive.bat` → **Exécuter en tant qu'administrateur** afin d'autoriser le port TCP `5000` uniquement sur le réseau privé.
-4. Pour rendre le mode multiposte permanent sans utiliser le fichier `.bat`, copiez `config\yelen_notes.example.ini` sous le nom `config\yelen_notes.ini` et remplacez `mode = monoposte` par `mode = multiposte`.
-
-### 3.3. Utilisation quotidienne en multiposte
-1. Sur le poste serveur, lancez `Lancer_Multiposte_Reseau.bat` (ou `YelenNotes.exe` si `yelen_notes.ini` est configuré en `multiposte`).
-2. Repérez l'adresse affichée dans la console, par exemple : `http://192.168.1.10:5000`.
-3. Sur chaque poste client du réseau local, ouvrez le navigateur et saisissez `http://192.168.1.10:5000`, puis connectez-vous avec votre identifiant et mot de passe personnels.
-
----
-
-## 4. Compilation ou lancement automatique depuis le code source (Windows 10/11)
-
-Les scripts automatiques détectent ou installent d'eux-mêmes tout ce qui manque (Python 64 bits via `py install 3.12-64` / `winget` / `python.org`, environnement virtuel isolé, `pip`, `PyInstaller` et bibliothèques) :
-
-- **Pour lancer immédiatement sans compiler :** double-cliquez sur **`1_Installer_et_Lancer_Directement.bat`** à la racine.
-- **Pour générer le dossier portable autonome `dist\YELEN-NOTES\` (`YelenNotes.exe`) :** double-cliquez sur **`2_Compiler_Dossier_Portable_EXE.bat`** (ou sur `packaging\build_windows_portable.bat`).
+**Fin du guide de déploiement · OviCloud Notes v1.5.0**

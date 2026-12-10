@@ -4,7 +4,7 @@
 def test_ovicloud_branding_and_logo_are_served(client, app, configured_school):
     health = client.get("/etat-sante")
     assert health.status_code == 200
-    assert health.get_json()["app"] == "OviCloud Notes"
+    assert health.get_json() == {"ok": True}
 
     login = client.get("/connexion")
     assert login.status_code == 200

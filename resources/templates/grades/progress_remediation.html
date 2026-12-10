@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Progression & remédiation{% endblock %}
+
+{% block content %}
+<div class="progress-actions no-print">
+    <div>
+        <div class="progress-eyebrow">Outils pédagogiques</div>
+        <h1>Progression & remédiation</h1>
+        <p>Des repères clairs pour préparer un accompagnement adapté à la classe.</p>
+    </div>
+    {% if selected_class and selected_period %}
+    <button type="button" onclick="window.print()" class="btn btn-primary">
+        {{ icon('printer', 16) }} Imprimer les pistes
+    </button>
+    {% endif %}
+</div>
+
+<div class="progress-filters card no-print">
+    <form method="get" action="{{ url_for('grades.progress_remediation') }}" class="row g-3 align-items-end">
+        <div class="col-sm-6 col-lg-4">
+            <label for="progress-class" class="form-label">Classe</label>
+            <select id="progress-class" name="class_id" class="form-select" onchange="this.form.submit()">
+                {% for class_item in classes %}
+                <option value="{{ class_item.id }}" {% if selected_class and class_item.id == selected_class.id %}selected{% endif %}>{{ class_item.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-sm-6 col-lg-4">
+            <label for="progress-period" class="form-label">Période</label>
+            <select id="progress-period" name="period_id" class="form-select" onchange="this.form.submit()">
+                {% for period in periods %}
+                <option value="{{ period.id }}" {% if selected_period and period.id == selected_period.id %}selected{% endif %}>{{ period.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-4 filter-year">
+            {% if selected_year %}<span>Année scolaire</span><strong>{{ selected_year.label }}</strong>{% endif %}
+        </div>
+    </form>
+</div>
+
+{% if not selected_class or not selected_period %}
+    {{ empty_state('Aucune classe ou période disponible', 'Configurez une année scolaire, une classe et ses périodes pour consulter ces repères.') }}
+{% else %}
+<article class="remediation-sheet">
+    <header class="sheet-masthead">
+        <div class="masthead-country">
+            <strong>{{ settings.country or 'BURKINA FASO' }}</strong>
+            {% if settings.motto %}<span>{{ settings.motto }}</span>{% endif %}
+            {% if settings.ceb %}<span>CEB : {{ settings.ceb }}</span>{% endif %}
+        </div>
+        <div class="masthead-mark"><span>PR</span></div>
+        <div class="masthead-school">
+            {% if settings.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% endif %}
+            <strong>{{ settings.school_name or 'Établissement scolaire' }}</strong>
+            {% if settings.locality %}<span>{{ settings.locality }}</span>{% endif %}
+        </div>
+    </header>
+
+    <section class="sheet-title">
+        <div class="title-kicker">Repères pédagogiques · document de travail</div>
+        <h2>PROGRESSION &amp; REMÉDIATION</h2>
+        <p>Observer · comprendre · accompagner</p>
+    </section>
+
+    <section class="class-banner" aria-label="Contexte de la fiche">
+        <div class="class-name-block"><span>CLASSE</span><strong>{{ selected_class.name }}</strong></div>
+        <div><span>PÉRIODE</span><strong>{{ selected_period.name }}</strong></div>
+        <div><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label if selected_year else selected_class.school_year.label }}</strong></div>
+        <div class="sheet-ref"><span>FICHE</span><strong>PR · {{ selected_period.short_code }}</strong></div>
+    </section>
+
+    <section class="quick-stats" aria-label="Synthèse">
+        <div class="stat-card stat-focus"><span>Repères à examiner</span><strong>{{ signals|length }}</strong><small>élève(s) · matière(s)</small></div>
+        <div class="stat-card"><span>Matières suivies</span><strong>{{ subject_progress|length }}</strong><small>avec barème exploitable</small></div>
+        <div class="stat-card"><span>Comparaison</span><strong class="stat-compare">{{ previous_period.short_code if previous_period else '—' }}</strong><small>{{ 'période précédente' if previous_period else 'pas encore disponible' }}</small></div>
+        <div class="teacher-check"><span>À garder en tête</span><p>Ces repères aident à repérer des besoins possibles. Ils ne sont ni un diagnostic ni une décision automatisée.</p></div>
+    </section>
+
+    <section class="sheet-section subject-section">
+        <div class="section-heading">
+            <div class="section-number">01</div>
+            <div><h3>Vue d’ensemble par matière</h3><p>Moyenne des notes numériques ramenée à 100 % du barème.</p></div>
+        </div>
+        {% if subject_progress %}
+        <div class="subject-grid">
+            {% for item in subject_progress %}
+            <div class="subject-card">
+                <div class="subject-topline">
+                    <strong>{{ item.subject_name }}</strong>
+                    {% if item.current_average_percent is not none %}<b>{{ item.current_average_percent | dec_fr(1) }}<small>%</small></b>{% else %}<b class="no-score">—</b>{% endif %}
+                </div>
+                {% if item.current_average_percent is not none %}
+                <div class="subject-track" role="img" aria-label="Moyenne : {{ item.current_average_percent | dec_fr(1) }} pour cent"><span style="width: {{ [[item.current_average_percent, 0]|max, 100]|min }}%"></span></div>
+                {% else %}<div class="no-data-track">Aucune note numérique</div>{% endif %}
+                <div class="subject-bottomline"><span>{{ item.evaluated_count }} note(s) saisie(s)</span>
+                    {% if item.change_points is not none %}<span class="delta {% if item.change_points < 0 %}delta-down{% elif item.change_points > 0 %}delta-up{% endif %}">{% if item.change_points > 0 %}+{% endif %}{{ item.change_points | dec_fr(1) }} pts{% else %}<span class="delta delta-muted">{{ 'Comparaison —' if previous_period else 'Première période' }}{% endif %}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}<p class="quiet-empty">Aucune matière avec note numérique exploitable pour cette période.</p>{% endif %}
+    </section>
+
+    <section class="sheet-section action-section">
+        <div class="section-heading">
+            <div class="section-number">02</div>
+            <div><h3>Élèves et pistes de travail</h3><p>Les pistes sont générales : l’enseignant les vérifie et les adapte à la situation de l’élève.</p></div>
+        </div>
+        {% if signals %}
+        <div class="signal-list">
+            {% for signal in signals %}
+            <article class="signal-card">
+                <div class="signal-index">{{ '%02d'|format(loop.index) }}</div>
+                <div class="signal-main">
+                    <div class="signal-student-line"><strong>{{ signal.student_name }}</strong><span>N° {{ signal.roll_number }}</span></div>
+                    <div class="signal-subject-line"><span class="subject-chip">{{ signal.subject_name }}</span><span class="score-value">{{ signal.current_score | dec_fr(2) }} / {{ signal.reference_scale | dec_fr(2) }} <b>· {{ signal.score_percent | dec_fr(0) }} %</b></span></div>
+                </div>
+                <div class="signal-observation"><span class="mini-label">REPÈRE OBSERVÉ</span><p>{{ signal.reason }}</p>
+                    {% if signal.change_points is not none %}<span class="comparison-note">Période précédente : {{ signal.previous_score | dec_fr(2) }} / {{ signal.reference_scale | dec_fr(2) }}</span>{% endif %}
+                </div>
+                <div class="signal-path"><span class="mini-label">PISTE À ADAPTER</span><p>{{ signal.suggestion }}</p></div>
+                <div class="follow-up"><span class="mini-label">SUITE CONVENUE / DATE</span><div class="write-line"></div><div class="write-line"></div></div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="all-clear">
+            <span class="all-clear-mark">{{ icon('check', 18) }}</span>
+            <div><strong>Aucun repère prioritaire selon les règles affichées</strong><p>Les notes absentes, dispensées ou non saisies ne sont pas évaluées ici. Cela ne remplace pas l’appréciation de l’enseignant.</p></div>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="reading-note">
+        <strong>Règles de lecture</strong>
+        <span>Résultat inférieur à 50 % du barème</span>
+        {% if previous_period %}<span>Baisse d’au moins 15 points de pourcentage depuis {{ previous_period.short_code }}</span>{% else %}<span>La comparaison apparaîtra lorsqu’une période précédente sera disponible</span>{% endif %}
+        <small>Les notes absentes, dispensées ou non saisies sont exclues. Seules les notes numériques sont prises en compte; une baisse compare le même élève et la même matière entre deux périodes.</small>
+    </section>
+
+    <footer class="sheet-footer">
+        <div><span>Fait le</span><i></i><span>à</span><i></i></div>
+        <div class="signature"><strong>Visa de l’enseignant(e)</strong><i></i><small>Nom, signature</small></div>
+        <div class="footer-note">Document de travail pédagogique · {{ selected_class.name }} · {{ selected_period.short_code }}</div>
+    </footer>
+</article>
+
+{% set print_signal_page_size = 3 %}
+{% set print_signal_page_count = (signals|length + print_signal_page_size - 1) // print_signal_page_size %}
+{% set print_total_pages = print_signal_page_count + 1 %}
+<div class="remediation-print-pages">
+    <section class="remediation-print-page print-cover">
+        <header class="print-masthead">
+            <div class="print-school">
+                {% if current_establishment.logo_filename %}<img src="{{ url_for('settings.school_logo') }}" alt="">{% endif %}
+                <div><span>{{ current_establishment.country or 'BURKINA FASO' }}</span><strong>{{ current_establishment.school_name or 'Établissement scolaire' }}</strong>{% if current_establishment.locality %}<small>{{ current_establishment.locality }}</small>{% endif %}</div>
+            </div>
+            <div class="print-title"><span>DOCUMENT DE TRAVAIL PÉDAGOGIQUE</span><h1>PROGRESSION &amp; REMÉDIATION</h1><strong>{{ selected_class.name }}</strong></div>
+            <div class="print-period"><span>PÉRIODE</span><strong>{{ selected_period.name }}</strong><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label if selected_year else selected_class.school_year.label }}</strong></div>
+        </header>
+
+        <div class="print-summary">
+            <div><span>REPÈRES À EXAMINER</span><strong>{{ signals|length }}</strong><small>situation(s) élève / matière</small></div>
+            <div><span>MATIÈRES SUIVIES</span><strong>{{ subject_progress|length }}</strong><small>avec note numérique</small></div>
+            <div><span>COMPARAISON</span><strong>{{ previous_period.short_code if previous_period else '—' }}</strong><small>{{ 'période précédente' if previous_period else 'pas encore disponible' }}</small></div>
+            <p>Ces repères indicatifs aident l’équipe à examiner les besoins. Ils ne constituent ni un diagnostic ni une décision automatisée.</p>
+        </div>
+
+        <section class="print-subject-section">
+            <div class="print-section-head"><span>01</span><div><h2>Vue d’ensemble par matière</h2><p>Moyenne des notes numériques ramenée à 100 % du barème.</p></div></div>
+            {% if subject_progress %}
+            <div class="print-subject-grid">
+                {% for item in subject_progress %}
+                <div class="print-subject-card">
+                    <div><strong>{{ item.subject_name }}</strong><b>{% if item.current_average_percent is not none %}{{ item.current_average_percent | dec_fr(1) }} %{% else %}—{% endif %}</b></div>
+                    {% if item.current_average_percent is not none %}<div class="print-subject-track"><i style="width: {{ [[item.current_average_percent, 0]|max, 100]|min }}%"></i></div>{% endif %}
+                    <small>{{ item.evaluated_count }} note(s) saisie(s)
+                        {% if item.change_points is not none %}<span class="{% if item.change_points < 0 %}print-down{% elif item.change_points > 0 %}print-up{% endif %}">{% if item.change_points > 0 %}+{% endif %}{{ item.change_points | dec_fr(1) }} pts</span>{% endif %}
+                    </small>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}<div class="print-no-data">Aucune note numérique exploitable pour cette période.</div>{% endif %}
+        </section>
+
+        <div class="print-reading-rules"><strong>Règles de lecture</strong><span>Résultat inférieur à 50 % du barème</span>{% if previous_period %}<span>Baisse d’au moins 15 points depuis {{ previous_period.short_code }}</span>{% else %}<span>Comparaison disponible à partir de la période suivante</span>{% endif %}<small>Les notes absentes, dispensées ou non saisies sont exclues. Une baisse compare le même élève et la même matière entre deux périodes.</small></div>
+        {% if not signals %}<div class="print-all-clear"><strong>Aucun repère prioritaire selon les règles affichées.</strong> L’appréciation de l’enseignant reste essentielle.</div>{% endif %}
+        <footer class="print-page-footer"><span>{{ selected_class.name }} · {{ selected_period.short_code }} · Repères indicatifs à valider par l’enseignant</span><strong>Page 1 / {{ print_total_pages }}</strong></footer>
+    </section>
+
+    {% for print_page_index in range(print_signal_page_count) %}
+    {% set page_signals = signals[print_page_index * print_signal_page_size:(print_page_index + 1) * print_signal_page_size] %}
+    <section class="remediation-print-page print-follow-up-page">
+        <header class="print-continuation-head">
+            <div><span>{{ current_establishment.school_name or 'Établissement scolaire' }}</span><strong>PROGRESSION &amp; REMÉDIATION</strong></div>
+            <div><strong>{{ selected_class.name }}</strong><span>{{ selected_period.short_code }} · {{ selected_year.label if selected_year else selected_class.school_year.label }}</span></div>
+        </header>
+        <div class="print-section-head print-follow-up-title"><span>02</span><div><h2>Élèves et pistes de travail</h2><p>Examiner et adapter chaque proposition à la situation de l’élève.</p></div></div>
+        <div class="print-signal-list">
+            {% for signal in page_signals %}
+            <article class="print-signal-card">
+                <header class="print-signal-head">
+                    <span class="print-signal-index">{{ '%02d'|format(print_page_index * print_signal_page_size + loop.index) }}</span>
+                    <div class="print-student"><strong>{{ signal.student_name }}</strong><small>N° {{ signal.roll_number }}</small></div>
+                    <div class="print-subject-score"><span>{{ signal.subject_name }}</span><strong>{{ signal.current_score | dec_fr(2) }} / {{ signal.reference_scale | dec_fr(2) }} <b>· {{ signal.score_percent | dec_fr(0) }} %</b></strong></div>
+                    {% if signal.change_points is not none %}<div class="print-evolution"><span>ÉVOLUTION</span><strong class="{% if signal.change_points < 0 %}print-down{% elif signal.change_points > 0 %}print-up{% endif %}">{% if signal.change_points > 0 %}+{% endif %}{{ signal.change_points | dec_fr(0) }} pts</strong></div>{% endif %}
+                </header>
+                <div class="print-signal-details">
+                    <div><span>REPÈRE OBSERVÉ</span><p>{{ signal.reason }}</p>{% if signal.change_points is not none %}<small>Précédent : {{ signal.previous_score | dec_fr(2) }} / {{ signal.reference_scale | dec_fr(2) }}</small>{% endif %}</div>
+                    <div><span>PISTE DE TRAVAIL À ADAPTER</span><p>{{ signal.suggestion }}</p></div>
+                </div>
+                <div class="print-action-line"><span>SUITE CONVENUE / DATE</span><i></i><i></i></div>
+            </article>
+            {% endfor %}
+        </div>
+        <footer class="print-page-footer"><span>À confirmer par l’équipe pédagogique · {{ selected_class.name }}</span><strong>Page {{ print_page_index + 2 }} / {{ print_total_pages }}</strong></footer>
+    </section>
+    {% endfor %}
+</div>
+{% endif %}
+
+<style>
+.progress-actions{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:0 auto 22px;max-width:1040px}.progress-actions h1{margin:2px 0 4px;color:#17384b;font-size:clamp(1.45rem,3vw,2rem);font-weight:800;letter-spacing:-.035em}.progress-actions p{margin:0;color:#6c7d89}.progress-eyebrow{text-transform:uppercase;letter-spacing:.14em;color:#9a7042;font-size:.68rem;font-weight:800}.progress-actions .btn{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:9px;background:#174e61;border-color:#174e61;box-shadow:0 4px 12px #17384b20}.progress-filters{max-width:1040px;margin:0 auto 24px;border:1px solid #e1e9ed;border-radius:12px;box-shadow:0 5px 20px #17384b0a}.progress-filters .card-body{padding:16px}.progress-filters form{padding:16px}.progress-filters .form-label{font-size:.78rem;font-weight:700;color:#415a69}.filter-year{display:flex;flex-direction:column;gap:2px;padding-bottom:3px;color:#738592;font-size:.75rem}.filter-year strong{color:#1b4357;font-size:.9rem}
+.remediation-sheet{--ink:#17384b;--ink-soft:#456477;--muted:#748692;--line:#dce5e9;--paper:#fff;max-width:1040px;margin:0 auto;padding:38px 46px;background:var(--paper);border:1px solid #e2e9ed;border-radius:15px;box-shadow:0 14px 42px #17384b12;color:var(--ink);font-family:Arial,Helvetica,sans-serif;font-size:13px}.sheet-masthead{display:grid;grid-template-columns:1fr 60px 1fr;align-items:center;gap:18px;padding-bottom:17px;border-bottom:2px solid var(--ink)}.masthead-country,.masthead-school{display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:10px}.masthead-country strong,.masthead-school strong{color:var(--ink);font-size:11px;letter-spacing:.045em}.masthead-school{text-align:right;align-items:flex-end}.masthead-school img{max-height:35px;max-width:105px;object-fit:contain;margin-bottom:3px}.masthead-mark{width:48px;height:48px;display:grid;place-items:center;margin:auto;border:1px solid #d7e2e6;border-radius:15px;background:linear-gradient(145deg,#f4f7f8,#e9f0f2);transform:rotate(-3deg)}.masthead-mark span{font-size:14px;font-weight:900;letter-spacing:.08em;color:#9a7042;transform:rotate(3deg)}.sheet-title{text-align:center;padding:24px 0 19px}.title-kicker{text-transform:uppercase;letter-spacing:.17em;font-size:9px;font-weight:800;color:#9a7042}.sheet-title h2{margin:6px 0 4px;font-size:23px;font-weight:900;letter-spacing:.06em;color:#17384b}.sheet-title p{margin:0;color:#7b8b95;font-size:10px;letter-spacing:.12em;text-transform:uppercase}.class-banner{display:grid;grid-template-columns:1.1fr 1fr 1fr auto;align-items:center;gap:14px;padding:13px 16px;border:1px solid #dae4e8;border-left:4px solid #bd8a4c;border-radius:8px;background:#f5f8f9}.class-banner>div{display:flex;flex-direction:column;gap:3px}.class-banner span{font-size:8px;font-weight:800;letter-spacing:.1em;color:#798b96}.class-banner strong{font-size:12px;color:#1b4357}.class-banner .class-name-block strong{font-size:16px}.sheet-ref{text-align:right}
+.quick-stats{display:grid;grid-template-columns:.8fr .8fr .85fr 2fr;gap:9px;margin:13px 0 22px}.stat-card,.teacher-check{min-height:66px;padding:10px 12px;border:1px solid #e2e9ec;border-radius:7px;background:#fff}.stat-card{display:flex;flex-direction:column;gap:2px}.stat-card>span,.teacher-check>span{font-size:8px;font-weight:750;letter-spacing:.045em;color:#788b97}.stat-card strong{font-size:21px;line-height:1.05;color:#174e61;font-variant-numeric:tabular-nums}.stat-card small{font-size:8px;color:#788b97}.stat-card.stat-focus{border-color:#eadbc5;background:#fcf8f2}.stat-focus strong{color:#a66f32}.stat-card .stat-compare{font-size:17px}.teacher-check{padding:10px 13px;background:#f5f8f9}.teacher-check p{margin:4px 0 0;font-size:9px;line-height:1.45;color:#526b79}
+.sheet-section{margin-top:22px}.section-heading{display:flex;align-items:center;gap:10px;margin-bottom:10px}.section-number{width:25px;height:25px;flex:none;display:grid;place-items:center;border:1px solid #d4e0e5;border-radius:7px;color:#9a7042;font-size:9px;font-weight:900}.section-heading h3{margin:0;color:#1c4357;font-size:13px;font-weight:850}.section-heading p{margin:3px 0 0;color:#7b8b95;font-size:9px}.subject-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.subject-card{min-width:0;padding:10px 11px 9px;border:1px solid #e2e9ec;border-radius:7px;background:#fff}.subject-topline,.subject-bottomline{display:flex;align-items:center;justify-content:space-between;gap:8px}.subject-topline strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:#29495b}.subject-topline b{flex:none;color:#174e61;font-size:14px;font-variant-numeric:tabular-nums}.subject-topline b small{margin-left:2px;font-size:8px}.subject-topline b.no-score{color:#8998a1}.subject-track{height:5px;margin:8px 0 7px;overflow:hidden;border-radius:9px;background:#e9eef0}.subject-track span{display:block;height:100%;border-radius:9px;background:#4b8290}.subject-bottomline{font-size:8px;color:#7c8b95}.subject-bottomline .delta{font-weight:800}.delta-down{color:#a65f4e!important}.delta-up{color:#3e7864!important}.delta-muted{color:#8998a1}.no-data-track{margin:8px 0 7px;color:#8998a1;font-size:8px}.quiet-empty{padding:14px;border:1px dashed #d5e0e5;border-radius:8px;text-align:center;color:#728592;font-size:10px}
+.signal-list{display:flex;flex-direction:column;gap:8px}.signal-card{display:grid;grid-template-columns:27px minmax(135px,1.1fr) minmax(150px,1fr) minmax(190px,1.35fr) minmax(115px,.8fr);align-items:start;gap:10px;padding:11px 12px;border:1px solid #dfe7ea;border-left:3px solid #bd8a4c;border-radius:7px;background:#fff;break-inside:avoid;page-break-inside:avoid}.signal-index{width:23px;height:23px;display:grid;place-items:center;border-radius:7px;background:#f4eee5;color:#9a7042;font-size:8px;font-weight:900}.signal-student-line{display:flex;flex-direction:column;gap:3px}.signal-student-line strong{font-size:11px;line-height:1.25;color:#1b4054}.signal-student-line>span{font-size:8px;color:#7a8a94}.signal-subject-line{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:7px}.subject-chip{max-width:100%;padding:3px 7px;overflow-wrap:anywhere;border-radius:4px;background:#edf3f5;color:#385b6e;font-size:8px;font-weight:750}.score-value{font-size:9px;font-variant-numeric:tabular-nums;color:#344f5e}.score-value b{color:#174e61}.mini-label{display:block;margin-bottom:4px;font-size:7px;font-weight:900;letter-spacing:.09em;color:#8997a0}.signal-observation p,.signal-path p{margin:0;font-size:9px;line-height:1.42;color:#425d6c}.comparison-note{display:block;margin-top:5px;font-size:8px;color:#788b96}.signal-path{padding-left:9px;border-left:1px solid #e4eaed}.follow-up{min-width:0}.write-line{height:15px;border-bottom:1px solid #cbd7dd}.all-clear{display:flex;align-items:flex-start;gap:12px;padding:17px;border:1px solid #cfe2d8;border-radius:8px;background:#f4faf6}.all-clear-mark{width:25px;height:25px;flex:none;display:grid;place-items:center;border-radius:50%;background:#e2f0e8;color:#3d7a5c;font-weight:900}.all-clear strong{font-size:11px;color:#245e45}.all-clear p{margin:4px 0 0;color:#647c6e;font-size:9px;line-height:1.45}
+.reading-note{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:17px;padding:9px 11px;border-top:1px solid #e1e8eb;border-bottom:1px solid #e1e8eb;color:#506876;font-size:8px}.reading-note strong{color:#27495b}.reading-note>span{padding-left:10px;border-left:1px solid #d7e0e4}.reading-note small{flex-basis:100%;color:#85939b;font-size:7.5px}.sheet-footer{display:grid;grid-template-columns:1fr 1.1fr;align-items:end;gap:20px;margin-top:18px;padding-top:12px;border-top:1px solid #dfe7ea}.sheet-footer>div:first-child{display:flex;align-items:center;gap:7px;color:#647b89;font-size:9px}.sheet-footer i{display:inline-block;width:75px;height:15px;border-bottom:1px solid #aebdc5}.sheet-footer .signature{display:flex;flex-direction:column;align-items:center;color:#455f6d}.signature strong{font-size:9px}.signature i{width:72%;height:25px}.signature small{font-size:7px;color:#87959d}.footer-note{grid-column:1/-1;padding-top:8px;text-align:center;color:#8b989f;font-size:7px}
+.remediation-print-pages{display:none}.print-down{color:#a34f40!important}.print-up{color:#357457!important}
+.print-masthead{display:grid;grid-template-columns:1fr 1.4fr 1fr;align-items:center;gap:4mm;padding:0 0 3mm;border-bottom:1.5pt solid #1b465a;position:relative}.print-masthead:after{content:"";position:absolute;bottom:-1.5pt;left:0;width:25mm;height:2pt;background:#bd8a4c}.print-school{display:flex;align-items:center;gap:2mm;min-width:0}.print-school img{width:14mm;height:14mm;object-fit:contain}.print-school>div,.print-period{display:flex;flex-direction:column;gap:.7mm}.print-school span,.print-period span{font-size:7pt;font-weight:800;letter-spacing:.08em;color:#73848e}.print-school strong{font-size:9.5pt;color:#17384b}.print-school small{font-size:8pt;color:#607582}.print-title{text-align:center}.print-title>span{font-size:7pt;font-weight:800;letter-spacing:.1em;color:#9a7042}.print-title h1{margin:1mm 0;font-size:16pt;font-weight:900;letter-spacing:.04em;color:#17384b}.print-title>strong{font-size:11pt;color:#31596d}.print-period{align-items:flex-end;text-align:right}.print-period strong{font-size:9pt;color:#1b4357}.print-summary{display:grid;grid-template-columns:.85fr .85fr .85fr 2.2fr;gap:2mm;margin:3mm 0}.print-summary>div,.print-summary>p{margin:0;padding:2mm 2.5mm;border:1px solid #dfe7ea;border-radius:1mm;background:#f7f9fa}.print-summary>div{display:flex;flex-direction:column;gap:.5mm}.print-summary>div>span{font-size:6.5pt;font-weight:800;letter-spacing:.05em;color:#72848e}.print-summary>div>strong{font-size:16pt;line-height:1.05;color:#174e61}.print-summary>div>small{font-size:7pt;color:#71838e}.print-summary>p{display:flex;align-items:center;font-size:8.5pt;line-height:1.35;color:#465f6d}.print-section-head{display:flex;align-items:center;gap:2.5mm;margin:2mm 0}.print-section-head>span{width:7mm;height:7mm;flex:none;display:grid;place-items:center;border:1px solid #d8e2e6;border-radius:1mm;color:#9a7042;font-size:8pt;font-weight:900}.print-section-head h2{margin:0;color:#1c4357;font-size:11pt;font-weight:850}.print-section-head p{margin:.5mm 0 0;color:#71838e;font-size:8pt}.print-subject-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5mm 2mm}.print-subject-card{padding:1.4mm 2mm;border:1px solid #e0e7ea;border-radius:1mm;break-inside:avoid}.print-subject-card>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:2mm}.print-subject-card strong{font-size:9pt;color:#29495b}.print-subject-card b{font-size:10pt;color:#174e61;white-space:nowrap}.print-subject-track{height:1.3mm;margin:1mm 0;background:#e7edef;border-radius:2mm}.print-subject-track i{display:block;height:100%;background:#4b8290;border-radius:2mm}.print-subject-card small{display:flex;justify-content:space-between;gap:2mm;font-size:7pt;color:#748691}.print-no-data,.print-all-clear{padding:3mm;border:1px dashed #cfdde2;border-radius:1mm;color:#506977;font-size:9pt}.print-reading-rules{display:flex;flex-wrap:wrap;align-items:center;gap:1.5mm 3mm;margin-top:3mm;padding:2mm 0;border-top:1px solid #dce5e9;border-bottom:1px solid #dce5e9;font-size:8pt;color:#4e6876}.print-reading-rules strong{color:#27495b}.print-reading-rules>span{padding-left:2mm;border-left:1px solid #d6e0e4}.print-reading-rules small{flex-basis:100%;font-size:7.5pt;color:#71838e}.print-all-clear{margin-top:3mm;background:#f4faf6;border-color:#cfe2d8}.print-all-clear strong{color:#245e45}.print-page-footer{display:flex;justify-content:space-between;gap:4mm;margin-top:auto;padding-top:2mm;border-top:1px solid #cbd7dd;color:#637b88;font-size:7.5pt}.print-page-footer strong{white-space:nowrap;color:#27495b;font-size:8.5pt}.print-continuation-head{display:flex;justify-content:space-between;align-items:center;gap:5mm;padding:0 0 3mm;border-bottom:1.5pt solid #1b465a}.print-continuation-head>div{display:flex;flex-direction:column;gap:1mm}.print-continuation-head>div:last-child{text-align:right;align-items:flex-end}.print-continuation-head span{font-size:8pt;color:#71838e}.print-continuation-head strong{font-size:10pt;color:#17384b}.print-follow-up-title{margin:3mm 0}.print-signal-list{display:flex;flex-direction:column;gap:2.5mm}.print-signal-card{padding:2.5mm 3mm;border:1px solid #d9e3e7;border-left:1.4mm solid #bd8a4c;border-radius:1mm;background:#fff;break-inside:avoid;page-break-inside:avoid}.print-signal-head{display:grid;grid-template-columns:7mm 1.1fr 1.25fr .65fr;align-items:center;gap:2.5mm;padding-bottom:2mm;border-bottom:1px solid #e6ecef}.print-signal-index{width:6mm;height:6mm;display:grid;place-items:center;border-radius:1mm;background:#f5eee4;color:#9a7042;font-size:8pt;font-weight:900}.print-student,.print-subject-score,.print-evolution{display:flex;flex-direction:column;gap:.7mm;min-width:0}.print-student strong{font-size:10pt;color:#1b4054}.print-student small,.print-evolution span{font-size:7.5pt;color:#71838e}.print-subject-score>span{font-size:9pt;font-weight:800;color:#31596d}.print-subject-score>strong{font-size:8.5pt;color:#425d6c}.print-subject-score b{color:#174e61}.print-evolution{align-items:flex-end;text-align:right}.print-evolution span{font-weight:800;letter-spacing:.06em}.print-evolution strong{font-size:9pt}.print-signal-details{display:grid;grid-template-columns:1fr 1.15fr;gap:4mm;padding:2mm 0}.print-signal-details>div+div{padding-left:3mm;border-left:1px solid #e3eaed}.print-signal-details span,.print-action-line>span{display:block;margin-bottom:1mm;font-size:7pt;font-weight:900;letter-spacing:.08em;color:#83919a}.print-signal-details p{margin:0;font-size:9.5pt;line-height:1.35;color:#3f5a69}.print-signal-details small{display:block;margin-top:1mm;font-size:8pt;color:#71838e}.print-action-line{display:grid;grid-template-columns:35mm 1fr;align-items:end;gap:2mm}.print-action-line>span{margin:0}.print-action-line i{height:5mm;border-bottom:1px solid #bdcbd2}.print-follow-up-page .print-page-footer{margin-top:auto}
+
+@page{size:A4 portrait;margin:10mm}
+@media print{html,body{background:#fff!important;color:#17384b!important}.yn-sidebar,.yn-topbar,nav,aside,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.remediation-sheet{display:none!important}.remediation-print-pages{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#17384b;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-page{display:flex;flex-direction:column;box-sizing:border-box;width:190mm;min-height:277mm;height:277mm;margin:0;padding:0;page-break-after:always;break-after:page;page-break-inside:avoid;break-inside:avoid}.remediation-print-page:last-child{page-break-after:auto;break-after:auto}.print-cover>.print-section-head{margin-top:1mm}.print-signal-card,.print-subject-card,.print-summary>div,.print-summary>p{print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-page{font-size:10pt}.print-school span,.print-period span,.print-title>span{font-size:8pt}.print-school strong{font-size:10pt}.print-school small,.print-period strong{font-size:9pt}.print-title h1{font-size:17pt}.print-title>strong{font-size:12pt}.print-summary>div>span{font-size:7.5pt}.print-summary>div>small,.print-summary>p{font-size:9pt}.print-section-head h2{font-size:12pt}.print-section-head p{font-size:9pt}.print-subject-card strong{font-size:10pt}.print-subject-card b{font-size:11pt}.print-subject-card small{font-size:8pt}.print-reading-rules{font-size:9pt}.print-reading-rules small{font-size:8.5pt}.print-continuation-head span{font-size:9pt}.print-continuation-head strong{font-size:11pt}.print-student strong{font-size:11pt}.print-student small,.print-evolution span{font-size:8.5pt}.print-subject-score>span{font-size:10pt}.print-subject-score>strong{font-size:9.5pt}.print-evolution strong{font-size:10pt}.print-signal-details span,.print-action-line>span{font-size:8pt}.print-signal-details p{font-size:10pt}.print-signal-details small{font-size:9pt}.print-page-footer{font-size:8.5pt}.print-page-footer strong{font-size:9pt}}
+@media(max-width:760px){.progress-actions{align-items:flex-start;flex-direction:column}.progress-actions .btn{align-self:stretch;justify-content:center}.remediation-sheet{padding:24px 18px}.class-banner{grid-template-columns:1fr 1fr}.sheet-ref{text-align:left}.quick-stats{grid-template-columns:1fr 1fr}.teacher-check{grid-column:1/-1}.subject-grid{grid-template-columns:1fr 1fr}.signal-card{grid-template-columns:26px 1fr 1fr}.signal-index{grid-row:1/3}.signal-main{grid-column:2/-1}.signal-observation{grid-column:2}.signal-path{grid-column:3;border-left:0;padding-left:0}.follow-up{grid-column:2/-1}.sheet-footer{grid-template-columns:1fr}.footer-note{grid-column:auto}}
+@media(max-width:480px){.remediation-sheet{padding:18px 12px}.sheet-masthead{grid-template-columns:1fr 42px 1fr;gap:8px}.masthead-mark{width:38px;height:38px}.sheet-title h2{font-size:18px}.class-banner{gap:10px}.subject-grid{grid-template-columns:1fr}.signal-card{grid-template-columns:25px 1fr}.signal-main,.signal-observation,.signal-path,.follow-up{grid-column:2}.signal-index{grid-row:auto}.signal-path{padding-left:0}.masthead-country,.masthead-school{font-size:8px}}
+</style>
+{% endblock %}

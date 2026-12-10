@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Statuts Élève · Yelen Notes{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">Statuts Élève</h1>
+        <p class="text-muted mb-0">Catalogue de {{ selected_class.school_year.label }} · {{ selected_class.name }}</p>
+    </div>
+    <a href="{{ url_for('students.students_list', class_id=selected_class.id) }}" class="btn btn-sm btn-outline-secondary">Retour aux élèves</a>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">Ajouter une valeur</div>
+    <div class="card-body">
+        <form method="post" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <input type="hidden" name="action" value="add">
+            <div class="col-md-6">
+                <label class="form-label" for="new-status-label">Nom du statut</label>
+                <input id="new-status-label" class="form-control" name="label" maxlength="60" required placeholder="Ex. PDI, Exonéré, Affecté…">
+            </div>
+            <div class="col-md-4">
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="new-status-schooling-mandatory" name="is_schooling_mandatory" value="1">
+                    <label class="form-check-label fw-semibold" for="new-status-schooling-mandatory">Scolarité obligatoire</label>
+                </div>
+                <div class="form-text">Bloque les notes et bulletins tant que le total payé en scolarité est nul.</div>
+            </div>
+            <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Ajouter le statut</button></div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">Valeurs disponibles</div>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Statut</th><th>Scolarité obligatoire</th><th>État</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for student_status in student_statuses %}
+            <tr>
+                <td>
+                    <form id="rename-status-{{ student_status.id }}" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+                        <input type="hidden" name="action" value="rename">
+                        <input type="hidden" name="status_id" value="{{ student_status.id }}">
+                        <input class="form-control form-control-sm" name="label" value="{{ student_status.label }}" maxlength="60" required>
+                    </form>
+                </td>
+                <td>
+                    <label class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" name="is_schooling_mandatory" value="1" form="rename-status-{{ student_status.id }}" {% if student_status.is_schooling_mandatory %}checked{% endif %}>
+                        <span class="form-check-label small">Scolarité obligatoire</span>
+                    </label>
+                </td>
+                <td>{% if student_status.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
+                <td class="text-end text-nowrap">
+                    <button form="rename-status-{{ student_status.id }}" class="btn btn-sm btn-outline-primary" type="submit">Modifier</button>
+                    <form method="post" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+                        <input type="hidden" name="status_id" value="{{ student_status.id }}">
+                        <input type="hidden" name="action" value="toggle">
+                        <button class="btn btn-sm {% if student_status.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" type="submit">
+                            {% if student_status.is_active %}Désactiver{% else %}Réactiver{% endif %}
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}<tr><td colspan="4" class="text-center text-muted py-4">Aucun statut défini.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer small text-muted">Un statut désactivé reste affiché pour les élèves qui le possèdent déjà, mais ne peut plus être attribué. « Scolarité obligatoire » empêche la saisie des notes et l'inclusion dans les documents tant qu'aucun versement de la catégorie Scolarité n'est enregistré pour l'année scolaire de l'inscription.</div>
+</div>
+{% endblock %}

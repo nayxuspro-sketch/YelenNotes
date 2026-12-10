@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Dossier élève · {{ student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <a href="{{ url_for('students.student_registry') }}" class="small text-decoration-none">{{ icon('arrow-left', 14) }} Enregistrement élève</a>
+        <h1 class="yn-page-title mt-2 mb-1">Dossier permanent</h1>
+        <p class="text-muted mb-0">Matricule <code>{{ student.unique_code }}</code> · Enregistré le {{ student.created_at | date_fr }}</p>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" href="{{ url_for('students.students_list', matricule=student.unique_code) }}">{{ icon('clipboard-list', 15) }} Inscrire dans une classe</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-3">{{ icon('user-round', 17) }} <span class="fw-semibold">Identité de l’élève</span></div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('students.student_record_detail', student_id=student.id) }}" class="row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-6">
+                        <label class="form-label">Nom</label>
+                        <input class="form-control" name="last_name" maxlength="100" value="{{ student.last_name }}" {% if not can_update %}readonly{% endif %} required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Prénoms</label>
+                        <input class="form-control" name="first_names" maxlength="150" value="{{ student.first_names }}" {% if not can_update %}readonly{% endif %} required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">Sexe</label>
+                        <select class="form-select" name="sex" {% if not can_update %}disabled{% endif %} required>
+                            <option value="F" {% if student.sex == 'F' %}selected{% endif %}>Féminin</option>
+                            <option value="M" {% if student.sex == 'M' %}selected{% endif %}>Masculin</option>
+                        </select>
+                        {% if not can_update %}<input type="hidden" name="sex" value="{{ student.sex }}">{% endif %}
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label">Date de naissance</label>
+                        <input type="date" class="form-control" name="birth_date" value="{{ student.birth_date.isoformat() }}" {% if not can_update %}readonly{% endif %} required>
+                    </div>
+                    {% if network_personal_data_enabled or network_student_family_details_enabled %}
+                    <div class="col-12"><hr class="my-1"><div class="small fw-semibold text-muted">Informations complémentaires</div></div>
+                    {% endif %}
+                    {% if network_student_family_details_enabled %}
+                    <div class="col-12"><label class="form-label">Lieu de naissance</label><input class="form-control" name="birth_place" maxlength="120" value="{{ student.birth_place or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    <div class="col-md-6"><label class="form-label">Nom du père</label><input class="form-control" name="father_name" maxlength="150" value="{{ student.father_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    <div class="col-md-6"><label class="form-label">Nom de la mère</label><input class="form-control" name="mother_name" maxlength="150" value="{{ student.mother_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    {% endif %}
+                    {% if network_personal_data_enabled %}
+                    <div class="col-md-6"><label class="form-label">Contact d’urgence</label><input class="form-control" name="emergency_contact_name" maxlength="150" value="{{ student.emergency_contact_name or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    <div class="col-md-6"><label class="form-label">Téléphone du contact</label><input class="form-control" name="emergency_contact_phone" maxlength="40" value="{{ student.emergency_contact_phone or '' }}" {% if not can_update %}readonly{% endif %}></div>
+                    {% endif %}
+                    {% if can_update %}<div class="col-12 d-flex justify-content-end"><button type="submit" class="btn btn-primary">{{ icon('save', 15) }} Enregistrer les modifications</button></div>{% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-3">{{ icon('history', 17) }} <span class="fw-semibold">Historique des inscriptions</span></div>
+            <div class="list-group list-group-flush">
+                {% for enrollment in visible_enrollments %}
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="{{ url_for('students.student_detail', enrollment_id=enrollment.id) }}">
+                    <span><strong>{{ enrollment.school_year.label }}</strong><br><small class="text-muted">{{ enrollment.academic_class.name }} · N° {{ enrollment.roll_number }}</small></span>
+                    <span class="badge {{ 'text-bg-success' if enrollment.is_active else 'text-bg-secondary' }}">{{ 'Active' if enrollment.is_active else 'Inactive' }}</span>
+                </a>
+                {% else %}
+                <div class="list-group-item text-muted small py-4">Aucune inscription enregistrée. Ce dossier peut maintenant être affecté à une classe.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -8,6 +8,8 @@ Modes d'utilisation (Architecture technique §3 et §6) :
 - Arrêt propre serveur : pythonw run.py --stop
 - Récupération admin   : python run.py --reset-admin admin
 - Contrôle intégrité   : python run.py --check-db
+- Archive d'audit      : YelenNotes.exe --archive-audit "E:\\OviCloudAudit"
+- Vérification audit   : YelenNotes.exe --verify-audit "E:\\OviCloudAudit\\journal-audit-....jsonl"
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 import argparse
+from datetime import datetime, timezone
 import getpass
 import json
 from pathlib import Path
@@ -36,13 +39,22 @@ import urllib.request
 import webbrowser
 
 from waitress import create_server
+from sqlalchemy.exc import SQLAlchemyError
 
 from yelen_notes import create_app
 from yelen_notes.blueprints.admin import detect_lan_ip_addresses
 from yelen_notes.extensions import db
+from yelen_notes.models import AuditLog
 from yelen_notes.paths import RuntimePaths, build_runtime_paths, load_ini_config
 from yelen_notes.security import reset_or_create_admin_account
-from yelen_notes.services.backup_service import run_sqlite_integrity_check
+from yelen_notes.services.audit_integrity import (
+    AuditIntegrityError,
+    build_audit_chain_export,
+    derive_audit_export_key,
+    verify_audit_chain_export,
+    write_verified_audit_archive,
+)
+from yelen_notes.services.backup_service import run_active_database_integrity_check
 from yelen_notes.services.demo_service import populate_demo_database
 from yelen_notes.services.license_service import (
     build_client_school_kit_zip,
@@ -110,7 +122,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--check-db",
         action="store_true",
-        help="Exécute un contrôle complet d'intégrité SQLite (PRAGMA integrity_check) puis quitte.",
+        help="Vérifie l'intégrité du moteur de base de données actuellement configuré puis quitte.",
+    )
+    audit_mode = parser.add_mutually_exclusive_group()
+    audit_mode.add_argument(
+        "--archive-audit",
+        metavar="DOSSIER",
+        default=None,
+        help="Crée une archive HMAC complète dans un dossier externe déjà existant.",
+    )
+    audit_mode.add_argument(
+        "--verify-audit",
+        metavar="FICHIER_JSONL",
+        default=None,
+        help="Vérifie une archive HMAC avec le secret de cette installation.",
     )
     parser.add_argument(
         "--show-fingerprint",
@@ -124,6 +149,47 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Exporte une archive ZIP Version Client École (sans clé privée de déploiement Super Admin).",
     )
     return parser.parse_args(argv)
+
+
+def _archive_audit_logs(app, destination_dir: str | Path) -> Path:
+    """Archive et vérifie le journal complet vers un dossier indépendant des données actives."""
+    paths: RuntimePaths = app.config["RUNTIME_PATHS"]
+    destination = Path(destination_dir).expanduser().resolve(strict=True)
+    data_dir = paths.data_dir.resolve()
+    program_root = paths.program_root.resolve()
+    if not destination.is_dir():
+        raise ValueError("Le dossier d'archive doit déjà exister.")
+    if destination.is_relative_to(data_dir) or destination.is_relative_to(program_root):
+        raise ValueError("Choisissez un dossier hors des données actives et du dossier programme.")
+
+    with app.app_context():
+        db.session.add(
+            AuditLog(
+                username_snapshot="système",
+                ip_address="cli",
+                module="audit",
+                action="AUDIT_ARCHIVE_EXPORT",
+                status="SUCCESS",
+                summary="Création d'une archive HMAC complète du journal d'audit",
+            )
+        )
+        db.session.commit()
+        entries = AuditLog.query.order_by(AuditLog.id.asc()).all()
+        key = derive_audit_export_key(app.config["SECRET_KEY"])
+        payload = build_audit_chain_export(entries, key)
+
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    archive_path = destination / f"journal-audit-{timestamp}.jsonl"
+    return write_verified_audit_archive(payload, key, archive_path)
+
+
+def _verify_audit_archive(app, archive_file: str | Path) -> int:
+    """Vérifie un export d'audit avec la clé dérivée de cette installation."""
+    archive_path = Path(archive_file).expanduser().resolve(strict=True)
+    if not archive_path.is_file():
+        raise ValueError("Le fichier d'archive n'existe pas.")
+    key = derive_audit_export_key(app.config["SECRET_KEY"])
+    return verify_audit_chain_export(archive_path.read_bytes(), key)
 
 
 def _redirect_windowless_streams_to_logfile(paths: RuntimePaths) -> None:
@@ -231,6 +297,16 @@ def main(argv: list[str] | None = None) -> int:
         is_demo_mode=is_demo,
     )
 
+    if args.archive_audit and not paths.db_path.is_file():
+        active_pg_config = paths.data_dir / "database-engine.json"
+        try:
+            configured_postgresql = json.loads(active_pg_config.read_text(encoding="utf-8")).get("engine") == "postgresql"
+        except (OSError, ValueError):
+            configured_postgresql = False
+        if not configured_postgresql:
+            print(f"Erreur : base de données introuvable, aucune archive créée : {paths.db_path}", file=sys.stderr)
+            return 1
+
     if _STARTED_WINDOWLESS:
         _redirect_windowless_streams_to_logfile(paths)
 
@@ -247,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
         or args.export_client_kit
         or args.init_demo
         or args.reset_admin
+        or args.archive_audit
+        or args.verify_audit
     )
 
     # Sous Windows, masquer immédiatement toute console lors d'un démarrage applicatif normal
@@ -269,7 +347,35 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
             _stop_running_instance(paths, port)
 
-    app = create_app(runtime_paths=paths, server_mode=mode)
+    app = create_app(
+        runtime_paths=paths,
+        server_mode=mode,
+        auto_init_db=not bool(args.verify_audit),
+    )
+
+    if args.archive_audit:
+        if is_demo:
+            print("Erreur : l'archivage d'audit est désactivé en mode démonstration.", file=sys.stderr)
+            return 1
+        try:
+            archive_path = _archive_audit_logs(app, args.archive_audit)
+            count = _verify_audit_archive(app, archive_path)
+            print(f"Archive créée et vérifiée : {count} entrée(s) — {archive_path}")
+            print("Protégez le dossier par des ACL indépendantes et une politique de rétention.")
+            return 0
+        except (AuditIntegrityError, OSError, SQLAlchemyError, RuntimeError, ValueError) as exc:
+            print(f"Échec de l'archivage d'audit : {exc}", file=sys.stderr)
+            return 1
+
+    if args.verify_audit:
+        try:
+            count = _verify_audit_archive(app, args.verify_audit)
+            archive_path = Path(args.verify_audit).expanduser().resolve()
+            print(f"Archive valide : {count} entrée(s) vérifiée(s) — {archive_path}")
+            return 0
+        except (AuditIntegrityError, OSError, RuntimeError, ValueError) as exc:
+            print(f"Échec de la vérification d'audit : {exc}", file=sys.stderr)
+            return 1
 
     if args.show_fingerprint:
         ident = get_machine_identity()
@@ -292,9 +398,15 @@ def main(argv: list[str] | None = None) -> int:
 
     # Commande de contrôle d'intégrité après arrêt imprévu (§19 test n°12 CdC)
     if args.check_db:
-        ok, msg = run_sqlite_integrity_check(paths.db_path)
-        print(f"Base SQLite : {paths.db_path}")
-        print(f"Résultat PRAGMA integrity_check : {msg}")
+        with app.app_context():
+            ok, msg = run_active_database_integrity_check(paths)
+            engine_name = db.engine.dialect.name
+        print(f"Moteur actif : {engine_name}")
+        if engine_name == "sqlite":
+            print(f"Base SQLite : {paths.db_path}")
+            print(f"Résultat PRAGMA integrity_check : {msg}")
+        else:
+            print(f"Contrôle PostgreSQL : {msg}")
         return 0 if ok else 1
 
     # Commande d'initialisation de la base de démonstration séparée

@@ -1,4 +1,4 @@
-"""Génération des états imprimables PDF A4 via ReportLab (§10, §11, §12 CdC).
+"""Génération des états imprimables PDF A4 et A5 via ReportLab (§10, §11, §12 CdC).
 
 Conçu pour une lisibilité optimale à l'impression noir et blanc comme couleur,
 100 % hors ligne grâce aux polices TrueType DejaVuSans embarquées localement.
@@ -7,15 +7,19 @@ Conçu pour une lisibilité optimale à l'impression noir et blanc comme couleur
 from __future__ import annotations
 
 import io
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
-from typing import Sequence
+from typing import Any, Callable, Sequence
 from xml.sax.saxutils import escape
 
+import fitz
+import qrcode
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.pagesizes import A4, A5, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
@@ -31,6 +35,11 @@ from reportlab.platypus import (
 
 from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
+from yelen_notes.services.bulletin_signature_service import (
+    load_or_create_bulletin_signing_key,
+    sign_bulletin_pdf,
+)
 from yelen_notes.version import APP_NAME
 from yelen_notes.services.calculation_service import (
     PROPOSITION_NON_DETERMINE,
@@ -273,10 +282,900 @@ def _footer_canvas_callback(canvas, doc):
     canvas.saveState()
     canvas.setFont(FONT_REGULAR if _FONTS_REGISTERED else "Helvetica", 7.5)
     canvas.setFillColor(colors.HexColor("#4B5563"))
-    w, _ = doc.pagesize
-    canvas.drawString(12 * mm, 8 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
-    canvas.drawRightString(w - 12 * mm, 8 * mm, f"Page {doc.page}")
+    canvas.drawString(12 * mm, 4 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
     canvas.restoreState()
+
+
+def _stamp_pdf_page_numbers(pdf_bytes: bytes, first_page_number: int, total_pages: int) -> bytes:
+    """Appose la pagination du lot aux pages d'un bulletin, avant sa signature QR."""
+    document = fitz.open(stream=pdf_bytes, filetype="pdf")
+    try:
+        for offset, page in enumerate(document):
+            page.insert_textbox(
+                fitz.Rect(
+                    page.rect.width - 45 * mm,
+                    page.rect.height - 8 * mm,
+                    page.rect.width - 10 * mm,
+                    page.rect.height - 1 * mm,
+                ),
+                f"{first_page_number + offset}/{total_pages}",
+                fontname="helv",
+                fontsize=7,
+                color=(0.325, 0.4, 0.46),
+                align=2,
+                overlay=True,
+            )
+        return document.tobytes(garbage=4, deflate=True)
+    finally:
+        document.close()
+
+
+def generate_school_enrollment_certificate_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    *,
+    school_year_label: str,
+    student_name: str,
+    student_code: str,
+    student_sex: str,
+    birth_date: date,
+    class_name: str,
+    issue_date: date,
+    signatory_name: str,
+    signatory_title: str,
+    printed_by: str,
+    birth_place: str | None = None,
+    father_name: str | None = None,
+    mother_name: str | None = None,
+) -> bytes:
+    """Génère un certificat de scolarité A5 au style institutionnel."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A5
+    pdf = NumberedCanvas(buffer, pagesize=A5, pageCompression=1)
+    pdf.setTitle(f"Certificat de scolarité - {student_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+
+    primary = colors.HexColor("#174C45")
+    accent = colors.HexColor("#B58A45")
+    ink = colors.HexColor("#24323A")
+    muted = colors.HexColor("#687780")
+    pale = colors.HexColor("#F2F6F4")
+    line = colors.HexColor("#D7E0DC")
+
+    left = 13 * mm
+    right = page_width - left
+    usable_width = right - left
+    center_x = (left + right) / 2
+    right_column_center = center_x + usable_width / 4
+
+    # Cadre discret et filet latéral pour donner une finition de document officiel.
+    pdf.setStrokeColor(colors.HexColor("#C8D3CE"))
+    pdf.setLineWidth(0.6)
+    pdf.roundRect(5.5 * mm, 5.5 * mm, page_width - 11 * mm, page_height - 11 * mm, 3 * mm, stroke=1, fill=0)
+    pdf.setFillColor(accent)
+    pdf.roundRect(8 * mm, 8 * mm, 1.2 * mm, page_height - 16 * mm, 0.6 * mm, stroke=0, fill=1)
+
+    school_name = settings.school_name or "Établissement scolaire"
+    header_top = page_height - 12 * mm
+    logo = _make_logo_flowable(settings, paths, max_mm=18)
+    if logo != "":
+        logo.drawOn(pdf, left + 2 * mm, header_top - 20 * mm)
+
+    header_text_left = left + (23 * mm if logo != "" else 3 * mm)
+    header_text_width = right - header_text_left - 2 * mm
+    school_style = ParagraphStyle(
+        "EnrollmentCertificateSchool", fontName=font_bold, fontSize=11, leading=13,
+        alignment=1, textColor=primary,
+    )
+    school_para = Paragraph(_safe(school_name.upper()), school_style)
+    _, school_height = school_para.wrap(header_text_width, 16 * mm)
+    school_para.drawOn(pdf, header_text_left, header_top - school_height)
+
+    motto = (getattr(settings, "establishment_motto", "") or "").strip()
+    header_cursor = header_top - school_height - 3 * mm
+    if motto:
+        motto_style = ParagraphStyle(
+            "EnrollmentCertificateMotto", fontName=font_reg, fontSize=8, leading=9,
+            alignment=1, textColor=muted,
+        )
+        motto_para = Paragraph(_safe(motto.upper()), motto_style)
+        _, motto_height = motto_para.wrap(header_text_width, 8 * mm)
+        motto_para.drawOn(pdf, header_text_left, header_cursor - motto_height)
+        header_cursor -= motto_height + 1.5 * mm
+    if settings.phone:
+        pdf.setFont(font_reg, 7.5)
+        pdf.setFillColor(muted)
+        pdf.drawCentredString(header_text_left + header_text_width / 2, header_cursor - 2 * mm, f"Tél. : {settings.phone}")
+
+    header_rule_y = page_height - 42 * mm
+    pdf.setStrokeColor(line)
+    pdf.setLineWidth(0.7)
+    pdf.line(left + 2 * mm, header_rule_y, right - 2 * mm, header_rule_y)
+    pdf.setStrokeColor(accent)
+    pdf.setLineWidth(1.6)
+    pdf.line(center_x - 12 * mm, header_rule_y, center_x + 12 * mm, header_rule_y)
+
+    title_y = header_rule_y - 12 * mm
+    pdf.setFillColor(primary)
+    pdf.setFont(font_bold, 15)
+    pdf.drawCentredString(center_x, title_y, "CERTIFICAT DE SCOLARITÉ")
+
+    year_box_width = 64 * mm
+    year_box_height = 7 * mm
+    year_box_y = title_y - 13 * mm
+    pdf.setFillColor(pale)
+    pdf.roundRect(center_x - year_box_width / 2, year_box_y, year_box_width, year_box_height, 3.5 * mm, stroke=0, fill=1)
+    pdf.setFillColor(primary)
+    pdf.setFont(font_bold, 8)
+    pdf.drawCentredString(center_x, year_box_y + 2.3 * mm, f"ANNÉE SCOLAIRE  {school_year_label}")
+
+    feminine = (student_sex or "").upper() == "F"
+    enrolled_word = "inscrite" if feminine else "inscrit"
+    born_word = "née" if feminine else "né"
+    pronoun = "elle" if feminine else "il"
+    gender_label = "féminin" if feminine else "masculin"
+    intro = Paragraph(
+        f"Je soussigné(e) <b>{_safe(signatory_name)}</b>, {_safe(signatory_title)} de "
+        f"<b>{_safe(school_name)}</b>, certifie que :",
+        ParagraphStyle(
+            "EnrollmentCertificateIntro", fontName=font_reg, fontSize=8.5, leading=11,
+            alignment=1, textColor=ink,
+        ),
+    )
+    _, intro_height = intro.wrap(usable_width - 8 * mm, 18 * mm)
+    intro_top = year_box_y - 5 * mm
+    intro.drawOn(pdf, left + 4 * mm, intro_top - intro_height)
+
+    student_style = ParagraphStyle(
+        "EnrollmentCertificateStudentName", fontName=font_bold, fontSize=14, leading=17,
+        alignment=1, textColor=primary,
+    )
+    student_para = Paragraph(_safe(student_name), student_style)
+    _, student_height = student_para.wrap(usable_width - 16 * mm, 18 * mm)
+    name_box_height = max(12 * mm, student_height + 4 * mm)
+    name_box_top = intro_top - intro_height - 4 * mm
+    name_box_y = name_box_top - name_box_height
+    pdf.setFillColor(colors.HexColor("#F7F9F8"))
+    pdf.setStrokeColor(line)
+    pdf.setLineWidth(0.6)
+    pdf.roundRect(left + 4 * mm, name_box_y, usable_width - 8 * mm, name_box_height, 2 * mm, stroke=1, fill=1)
+    student_para.drawOn(pdf, left + 8 * mm, name_box_y + (name_box_height - student_height) / 2)
+
+    statement = Paragraph(
+        f"{born_word.capitalize()} le <b>{birth_date.strftime('%d/%m/%Y')}</b>, de sexe {gender_label}, "
+        f"{pronoun} est régulièrement {enrolled_word} en classe de <b>{_safe(class_name)}</b> "
+        f"pour l'année scolaire <b>{_safe(school_year_label)}</b>.",
+        ParagraphStyle(
+            "EnrollmentCertificateStatement", fontName=font_reg, fontSize=9.2, leading=12,
+            alignment=1, textColor=ink,
+        ),
+    )
+    _, statement_height = statement.wrap(usable_width - 8 * mm, 20 * mm)
+    statement_top = name_box_y - 4 * mm
+    statement.drawOn(pdf, left + 4 * mm, statement_top - statement_height)
+
+    def detail_cell(label: str, value: str) -> Paragraph:
+        markup = (
+            f'<font size="6.5" color="#687780">{_safe(label.upper())}</font><br/>'
+            f'<font name="{font_bold}" size="8.2" color="#24323A">{_safe(value)}</font>'
+        )
+        return Paragraph(
+            markup,
+            ParagraphStyle(
+                "EnrollmentCertificateDetailCell", fontName=font_reg, fontSize=8,
+                leading=10, alignment=0,
+            ),
+        )
+
+    gender_label = "Féminin" if feminine else "Masculin"
+    second_row_label = "Lieu de naissance" if (birth_place or "").strip() else "Sexe"
+    second_row_value = (birth_place or "").strip() or gender_label
+    detail_rows = [
+        [detail_cell("Matricule", student_code), detail_cell("Classe", class_name)],
+        [detail_cell("Date de naissance", birth_date.strftime("%d/%m/%Y")), detail_cell(second_row_label, second_row_value)],
+    ]
+    if (father_name or "").strip() or (mother_name or "").strip():
+        detail_rows.append(
+            [
+                detail_cell("Nom du père", (father_name or "").strip() or "—"),
+                detail_cell("Nom de la mère", (mother_name or "").strip() or "—"),
+            ]
+        )
+    detail_table = Table(detail_rows, colWidths=[usable_width / 2, usable_width / 2], hAlign="LEFT")
+    detail_table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), pale),
+                ("BOX", (0, 0), (-1, -1), 0.6, line),
+                ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.white),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    _, detail_height = detail_table.wrap(usable_width, 45 * mm)
+    detail_top = statement_top - statement_height - 5 * mm
+    detail_table.drawOn(pdf, left, detail_top - detail_height)
+
+    closing = Paragraph(
+        "En foi de quoi, le présent certificat lui est délivré pour servir et valoir ce que de droit.",
+        ParagraphStyle(
+            "EnrollmentCertificateClosing", fontName=font_reg, fontSize=8.2, leading=10,
+            alignment=1, textColor=muted,
+        ),
+    )
+    _, closing_height = closing.wrap(usable_width - 8 * mm, 15 * mm)
+    closing_top = detail_top - detail_height - 5 * mm
+    closing.drawOn(pdf, left + 4 * mm, closing_top - closing_height)
+
+    locality = (settings.locality or "").strip()
+    place = f"Fait à {locality}, le {issue_date.strftime('%d/%m/%Y')}" if locality else f"Fait le {issue_date.strftime('%d/%m/%Y')}"
+    signature_y = 14 * mm
+    signature_center = right_column_center
+    pdf.setFillColor(ink)
+    pdf.setFont(font_reg, 8)
+    pdf.drawCentredString(signature_center, 44 * mm, place)
+    pdf.setStrokeColor(line)
+    pdf.setLineWidth(0.6)
+    pdf.line(signature_center - 24 * mm, 34 * mm, signature_center + 24 * mm, 34 * mm)
+    pdf.setFillColor(muted)
+    pdf.setFont(font_reg, 7.5)
+    pdf.drawCentredString(signature_center, 29 * mm, signatory_title)
+    pdf.setFillColor(primary)
+    pdf.setFont(font_bold, 8.5)
+    pdf.drawCentredString(signature_center, signature_y, signatory_name)
+
+    qr_contents = (
+        f"Matricule : {student_code}\n"
+        f"Nom et prénom : {student_name}\n"
+        f"Classe : {class_name}"
+    )
+    qr_buffer = io.BytesIO()
+    qrcode.make(qr_contents).save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    qr_box_x = left + 3 * mm
+    qr_box_y = 10 * mm
+    qr_box_width = 27 * mm
+    qr_box_height = 31 * mm
+    pdf.setFillColor(colors.white)
+    pdf.setStrokeColor(line)
+    pdf.setLineWidth(0.6)
+    pdf.roundRect(qr_box_x, qr_box_y, qr_box_width, qr_box_height, 1.5 * mm, stroke=1, fill=1)
+    pdf.setFillColor(muted)
+    pdf.setFont(font_bold, 5.8)
+    pdf.drawCentredString(qr_box_x + qr_box_width / 2, qr_box_y + 26.5 * mm, "DOSSIER ÉLÈVE")
+    qr_size = 20 * mm
+    pdf.drawImage(
+        ImageReader(qr_buffer), qr_box_x + (qr_box_width - qr_size) / 2,
+        qr_box_y + 3 * mm, width=qr_size, height=qr_size, mask="auto",
+    )
+    pdf.setFillColor(muted)
+    pdf.setFont(font_reg, 6.5)
+    pdf.drawString(left + 32 * mm, 8 * mm, f"Édité par : {printed_by}")
+
+    pdf.save()
+    return buffer.getvalue()
+def generate_non_debtor_certificate_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    *,
+    school_year_label: str,
+    student_name: str,
+    student_code: str,
+    class_name: str,
+    issue_date: date,
+    signatory_name: str,
+    signatory_title: str,
+) -> bytes:
+    """Génère une attestation A4 uniquement après validation du solde de scolarité."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A4
+    pdf = NumberedCanvas(buffer, pagesize=A4, pageCompression=1)
+    pdf.setTitle(f"Attestation de non-redevance - {student_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+    left = 40 * mm
+    right = page_width - left
+    usable_width = right - left
+
+    # En-tête institutionnel inspiré du modèle fourni.
+    header_bottom = page_height - 58 * mm
+    header_height = 43 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.setLineWidth(0.8)
+    pdf.roundRect(left, header_bottom, usable_width, header_height, 5 * mm, stroke=1, fill=0)
+
+    logo_flow = _make_logo_flowable(settings, paths, max_mm=25)
+    if logo_flow != "":
+        logo_x = left + 6 * mm
+        logo_y = header_bottom + 8 * mm
+        logo_flow.drawWidth = min(logo_flow.drawWidth, 25 * mm)
+        logo_flow.drawHeight = min(logo_flow.drawHeight, 25 * mm)
+        logo_flow.drawOn(pdf, logo_x, logo_y)
+
+    header_center_x = (left + right) / 2
+    school_name = settings.school_name or "Établissement scolaire"
+    school_style = ParagraphStyle(
+        "NonDebtorSchoolName", fontName=font_bold, fontSize=15, leading=18,
+        alignment=1, textColor=colors.black,
+    )
+    school_para = Paragraph(_safe(school_name.upper()), school_style)
+    _, school_height = school_para.wrap(usable_width - 55 * mm, 24 * mm)
+    school_para.drawOn(pdf, left + 42 * mm, header_bottom + header_height - school_height - 4 * mm)
+
+    motto = (settings.motto or "").strip()
+    motto_style = ParagraphStyle(
+        "NonDebtorMotto", fontName=font_reg, fontSize=11, leading=14, alignment=1,
+    )
+    if motto:
+        motto_para = Paragraph(_safe(motto.upper()), motto_style)
+        _, motto_height = motto_para.wrap(usable_width - 55 * mm, 12 * mm)
+        motto_para.drawOn(pdf, left + 42 * mm, header_bottom + 15 * mm)
+
+    contact = " · ".join(part for part in (f"Tél. : {settings.phone}" if settings.phone else "", settings.email or "") if part)
+    if contact:
+        pdf.setFont(font_bold, 10)
+        pdf.drawCentredString(header_center_x + (15 * mm if logo_flow != "" else 0), header_bottom + 7 * mm, contact)
+
+    title_y = header_bottom - 18 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.roundRect(left, title_y, usable_width, 14 * mm, 5 * mm, stroke=1, fill=0)
+    pdf.setFont(font_bold, 16)
+    pdf.drawCentredString(header_center_x, title_y + 4.5 * mm, "ATTESTATION DE NON-REDEVANCE")
+
+    year_style = ParagraphStyle(
+        "NonDebtorYear", fontName=font_bold, fontSize=13, leading=16, alignment=1,
+    )
+    year_para = Paragraph(f"Année scolaire : {_safe(school_year_label)}", year_style)
+    _, year_height = year_para.wrap(usable_width, 12 * mm)
+    year_y = title_y - 11 * mm
+    year_para.drawOn(pdf, left, year_y - year_height)
+
+    body_style = ParagraphStyle(
+        "NonDebtorBody", fontName=font_reg, fontSize=13, leading=19, alignment=4,
+        textColor=colors.black,
+    )
+    body_text = (
+        "Je soussigné(e) <b>" + _safe(signatory_name) + "</b>, " + _safe(signatory_title)
+        + " de l'établissement <b>" + _safe(school_name) + "</b>, atteste que l'élève "
+        + "<b>" + _safe(student_name) + "</b>, matricule <b>" + _safe(student_code)
+        + "</b>, en classe de <b>" + _safe(class_name)
+        + "</b>, n'est redevable d'aucun frais de scolarité envers l'établissement au titre de l'année scolaire "
+        + "<b>" + _safe(school_year_label) + "</b>."
+    )
+    body = Paragraph(body_text, body_style)
+    body_top = year_y - year_height - 11 * mm
+    _, body_height = body.wrap(usable_width, 95 * mm)
+    body.drawOn(pdf, left, body_top - body_height)
+
+    closing = Paragraph(
+        "En foi de quoi, la présente attestation lui est délivrée pour servir et valoir ce que de droit.",
+        body_style,
+    )
+    _, closing_height = closing.wrap(usable_width, 24 * mm)
+    closing_y = body_top - body_height - 8 * mm
+    closing.drawOn(pdf, left, closing_y - closing_height)
+
+    locality = (settings.locality or "").strip()
+    place = f"Fait à {locality}, le {issue_date.strftime('%d/%m/%Y')}" if locality else f"Fait le {issue_date.strftime('%d/%m/%Y')}"
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(header_center_x, closing_y - closing_height - 17 * mm, place)
+
+    signature_y = 95 * mm
+    pdf.setStrokeColor(colors.HexColor("#555555"))
+    pdf.line(header_center_x - 35 * mm, signature_y + 5 * mm, header_center_x + 35 * mm, signature_y + 5 * mm)
+    pdf.setFont(font_reg, 11)
+    pdf.drawCentredString(header_center_x, signature_y, signatory_title)
+    pdf.setFont(font_bold, 11)
+    pdf.drawCentredString(header_center_x, signature_y - 17 * mm, signatory_name)
+
+    qr = qrcode.make(student_code)
+    qr_buffer = io.BytesIO()
+    qr.save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    qr_size = 23 * mm
+    pdf.drawImage(ImageReader(qr_buffer), right - qr_size, 25 * mm, width=qr_size, height=qr_size, mask="auto")
+
+    pdf.save()
+    return buffer.getvalue()
+
+
+def generate_payment_reminders_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    category_name: str,
+    reminders: Sequence[dict[str, Any]],
+    issue_date,
+    due_date,
+    signatory_name: str,
+) -> bytes:
+    """Crée des coupons de relance individuels, trois par feuille A5, découpables."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    buffer = io.BytesIO()
+    page_width, page_height = A5
+    pdf = NumberedCanvas(buffer, pagesize=A5, pageCompression=1)
+    pdf.setTitle(f"Relances de paiement - {category_name} - {school_year_label}")
+    pdf.setAuthor(settings.school_name or APP_NAME)
+
+    margin = 28
+    content_x = margin
+    content_width = page_width - 2 * margin
+    slot_height = (page_height - 2 * margin) / 3
+    issue_label = issue_date.strftime("%d/%m/%Y")
+    due_phrase = f"au plus tard le <b>{due_date.strftime('%d/%m/%Y')}</b>" if due_date else "dans les meilleurs délais"
+    body_style = ParagraphStyle(
+        "PaymentReminderBody", fontName=font_reg, fontSize=9.5, leading=13.5,
+        textColor=colors.HexColor("#171717"), alignment=4,
+    )
+    balance_style = ParagraphStyle(
+        "PaymentReminderBalance", fontName=font_bold, fontSize=10.5, leading=13,
+        textColor=colors.black,
+    )
+    header_style = ParagraphStyle(
+        "PaymentReminderHeader", fontName=font_bold, fontSize=8, leading=10,
+        textColor=colors.black, alignment=1,
+    )
+
+    def format_amount(amount) -> str:
+        rendered = format(Decimal(str(amount)).quantize(Decimal("0.01")), ",.2f")
+        rendered = rendered.replace(",", "\u202f").replace(".", ",")
+        return rendered[:-3] if rendered.endswith(",00") else rendered
+
+    def draw_scissors(y: float) -> None:
+        pdf.saveState()
+        pdf.setStrokeColor(colors.HexColor("#333333"))
+        pdf.setLineWidth(0.6)
+        pdf.setDash(2, 2)
+        pdf.line(content_x, y, page_width - margin, y)
+        pdf.setDash()
+        center_x = page_width / 2
+        pdf.setFillColor(colors.white)
+        pdf.circle(center_x, y, 6, stroke=0, fill=1)
+        pdf.setLineWidth(0.8)
+        pdf.circle(center_x - 2, y + 2, 1.6, stroke=1, fill=0)
+        pdf.circle(center_x + 2, y - 2, 1.6, stroke=1, fill=0)
+        pdf.line(center_x - 1, y + 1, center_x + 4, y + 5)
+        pdf.line(center_x + 1, y - 1, center_x - 4, y - 5)
+        pdf.restoreState()
+
+    for index, item in enumerate(reminders):
+        within_page = index % 3
+        top = page_height - margin - within_page * slot_height
+        bottom = top - slot_height
+        header_y = top - 29
+        pdf.setStrokeColor(colors.HexColor("#222222"))
+        pdf.setLineWidth(0.8)
+        pdf.rect(content_x, header_y, content_width, 18, stroke=1, fill=0)
+        header = Paragraph(
+            f"RAPPEL DE PAIEMENT EN DATE DU {issue_label} &nbsp;(MLE: {_safe(item['student_code'])})",
+            header_style,
+        )
+        _, header_height = header.wrap(content_width - 12, 15)
+        header.drawOn(pdf, content_x + 6, header_y + (18 - header_height) / 2)
+
+        body = Paragraph(
+            "Chers parents, nous vous rappelons de passer à l'établissement régler les frais "
+            f"de <b>{_safe(category_name.upper())}</b> pour l'année scolaire "
+            f"<b>{_safe(school_year_label)}</b> de votre enfant "
+            f"<b>{_safe(item['student_name'])}</b> en classe de "
+            f"<b>{_safe(item['class_name'])}</b>, {due_phrase}.",
+            body_style,
+        )
+        body_top = header_y - 11
+        body_bottom_limit = bottom + 59
+        _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
+        if body_height > body_top - body_bottom_limit:
+            # Names/categories can be long; tighten leading/font slightly, never shrink the whole page.
+            compact_style = ParagraphStyle(
+                "PaymentReminderBodyCompact", parent=body_style, fontSize=8.7, leading=11.5
+            )
+            body = Paragraph(body.text, compact_style)
+            _, body_height = body.wrap(content_width, body_top - body_bottom_limit)
+        body.drawOn(pdf, content_x, body_top - body_height)
+
+        balance_y = body_top - body_height - 16
+        balance = Paragraph(f"Reste à payer : {format_amount(item['remaining'])} FCFA.", balance_style)
+        balance.wrap(content_width * 0.7, 14)
+        balance.drawOn(pdf, content_x, balance_y)
+        pdf.setFont(font_reg, 9)
+        pdf.drawRightString(page_width - margin, balance_y + 1, "L'Intendant")
+        pdf.setFont(font_bold, 9)
+        pdf.drawRightString(page_width - margin, bottom + 34, (signatory_name or "").strip())
+        pdf.drawCentredString(page_width / 2, bottom + 18, "MERCI DE VOTRE COLLABORATION !")
+
+        if within_page < 2 and index < len(reminders) - 1:
+            draw_scissors(bottom)
+        if within_page == 2 or index == len(reminders) - 1:
+            pdf.showPage()
+
+    pdf.save()
+    return buffer.getvalue()
+
+
+def generate_school_life_register_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    class_name: str,
+    is_primary_class: bool,
+    titulaire_name: str | None,
+    date_start: date,
+    date_end: date,
+    records: Sequence[Any],
+    signatory_title: str,
+    signatory_last_name: str,
+    signatory_first_names: str,
+) -> bytes:
+    """Génère le registre vie scolaire d'une classe sur une période donnée."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    margin = 12 * mm
+    usable_width = landscape(A4)[0] - 2 * margin
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=12 * mm,
+        bottomMargin=53 * mm,
+        title=f"Registre vie scolaire - {class_name}",
+        author=settings.school_name or APP_NAME,
+    )
+    story = _build_official_header(
+        settings, paths, school_year_label, styles, usable_width
+    )
+    title_style = ParagraphStyle(
+        "SchoolLifeRegisterTitle",
+        parent=styles["doc_title"],
+        fontSize=16,
+        leading=20,
+        spaceBefore=5 * mm,
+        spaceAfter=2 * mm,
+    )
+    detail_style = ParagraphStyle(
+        "SchoolLifeRegisterDetail",
+        parent=styles["subtitle"],
+        fontSize=9,
+        leading=13,
+        spaceAfter=4 * mm,
+    )
+    cell_style = ParagraphStyle(
+        "SchoolLifeRegisterCell",
+        parent=styles["cell"],
+        fontSize=7.5,
+        leading=9,
+    )
+    cell_center_style = ParagraphStyle(
+        "SchoolLifeRegisterCellCenter",
+        parent=cell_style,
+        alignment=1,
+    )
+    header_style = ParagraphStyle(
+        "SchoolLifeRegisterHeader",
+        parent=styles["cell_bold_center"],
+        fontSize=7,
+        leading=8,
+        textColor=colors.white,
+    )
+
+    story.append(Paragraph("REGISTRE DE VIE SCOLAIRE", title_style))
+    titulaire_detail = (
+        f" &nbsp;·&nbsp; Titulaire : <b>{_safe(titulaire_name or '—')}</b>"
+        if is_primary_class
+        else ""
+    )
+    story.append(Paragraph(
+        f"Classe : <b>{_safe(class_name)}</b>{titulaire_detail}<br/>"
+        f"Période : du <b>{date_start.strftime('%d/%m/%Y')}</b> "
+        f"au <b>{date_end.strftime('%d/%m/%Y')}</b> &nbsp;·&nbsp; "
+        f"Événements enregistrés : <b>{len(records)}</b>",
+        detail_style,
+    ))
+
+    rows = [[
+        Paragraph("DATE", header_style),
+        Paragraph("N°", header_style),
+        Paragraph("ÉLÈVE", header_style),
+        Paragraph("MATIÈRE", header_style),
+        Paragraph("ENSEIGNANT / TITULAIRE" if is_primary_class else "ENSEIGNANT", header_style),
+        Paragraph("HORAIRE", header_style),
+        Paragraph("ÉVÉNEMENT", header_style),
+        Paragraph("JUSTIFICATION", header_style),
+        Paragraph("MOTIF / OBSERVATION", header_style),
+    ]]
+    for record in records:
+        enrollment = record.enrollment
+        subject_name = record.subject.name if record.subject else "—"
+        if record.subject:
+            teacher_name = (
+                record.subject.teacher.full_name
+                if record.subject.teacher
+                else "Enseignant non affecté"
+            )
+        elif is_primary_class:
+            teacher_name = titulaire_name or "—"
+        else:
+            teacher_name = "—"
+        hours = (
+            f"{record.start_time.strftime('%H:%M')} – {record.end_time.strftime('%H:%M')}"
+            if record.start_time and record.end_time
+            else "—"
+        )
+        rows.append([
+            Paragraph(record.event_date.strftime("%d/%m/%Y"), cell_center_style),
+            Paragraph(_safe(enrollment.roll_number or "—"), cell_center_style),
+            Paragraph(_safe(enrollment.student.full_name), cell_style),
+            Paragraph(_safe(subject_name), cell_style),
+            Paragraph(_safe(teacher_name), cell_style),
+            Paragraph(_safe(hours), cell_center_style),
+            Paragraph(_safe(record.event_type), cell_center_style),
+            Paragraph("Justifié" if record.justified else "Non justifié", cell_center_style),
+            Paragraph(_safe(record.notes or "—"), cell_style),
+        ])
+    if len(rows) == 1:
+        rows.append([
+            Paragraph("Aucun événement enregistré sur cette période.", cell_style),
+            "", "", "", "", "", "", "", "",
+        ])
+
+    widths = [19 * mm, 10 * mm, 38 * mm, 32 * mm, 39 * mm, 23 * mm, 25 * mm, 29 * mm, usable_width - 215 * mm]
+    table = Table(rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#20354A")),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.white),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F1F5F9")]),
+        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#AAB4BF")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("SPAN", (0, 1), (-1, 1)) if len(rows) == 2 and not records else ("ALIGN", (0, 1), (-1, -1), "LEFT"),
+    ]))
+    story.append(table)
+
+    signatory_full_name = f"{signatory_last_name} {signatory_first_names}".strip()
+    footer_place_style = ParagraphStyle(
+        "SchoolLifeSignatoryPlace",
+        fontName=font_reg,
+        fontSize=7.5,
+        leading=9,
+        alignment=1,
+    )
+    footer_title_style = ParagraphStyle(
+        "SchoolLifeSignatoryTitle",
+        fontName=font_reg,
+        fontSize=7.5,
+        leading=9,
+        alignment=1,
+    )
+    footer_name_style = ParagraphStyle(
+        "SchoolLifeSignatoryName",
+        fontName=font_bold,
+        fontSize=8.5,
+        leading=10,
+        alignment=1,
+    )
+    print_date = date.today().strftime("%d/%m/%Y")
+    locality = (settings.locality or "").strip()
+    place_text = (
+        f"Fait à {_safe(locality)}, le {print_date}"
+        if locality
+        else f"Édité le {print_date}"
+    )
+    footer_place = Paragraph(place_text, footer_place_style)
+    footer_title = Paragraph(_safe(signatory_title), footer_title_style)
+    footer_name = Paragraph(_safe(signatory_full_name), footer_name_style)
+
+    def draw_signatory_footer(canvas, _document):
+        footer_width = 90 * mm
+        footer_x = landscape(A4)[0] - margin - footer_width
+        canvas.saveState()
+        footer_place.wrap(footer_width, 10 * mm)
+        footer_place.drawOn(canvas, footer_x, 42 * mm)
+        footer_title.wrap(footer_width, 10 * mm)
+        footer_title.drawOn(canvas, footer_x, 34 * mm)
+        canvas.setStrokeColor(colors.HexColor("#536676"))
+        canvas.setLineWidth(0.5)
+        canvas.line(footer_x + 12 * mm, 17 * mm, footer_x + footer_width - 12 * mm, 17 * mm)
+        footer_name.wrap(footer_width, 12 * mm)
+        footer_name.drawOn(canvas, footer_x, 7 * mm)
+        canvas.restoreState()
+
+    doc.build(
+        story,
+        onFirstPage=draw_signatory_footer,
+        onLaterPages=draw_signatory_footer,
+        canvasmaker=NumberedCanvas,
+    )
+    return buffer.getvalue()
+
+
+def generate_debtor_register_pdf(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    school_year_label: str,
+    class_sections: Sequence[dict[str, Any]],
+    debtor_count: int,
+    outstanding_total,
+) -> bytes:
+    """Génère la fiche des redevables en PDF paysage, paginée et lisible."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    usable_width = landscape(A4)[0] - 20 * mm
+    margin = 10 * mm
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        leftMargin=margin,
+        rightMargin=margin,
+        topMargin=10 * mm,
+        bottomMargin=15 * mm,
+        title=f"Fiche des redevables - {school_year_label}",
+        author=settings.school_name or APP_NAME,
+    )
+    story: list = _build_official_header(settings, paths, school_year_label, styles, usable_width)
+    title_style = ParagraphStyle(
+        "DebtorRegisterTitle", parent=styles["doc_title"], fontSize=17, leading=21,
+        textColor=colors.HexColor("#15283D"), spaceBefore=5 * mm, spaceAfter=2 * mm,
+    )
+    subtitle_style = ParagraphStyle(
+        "DebtorRegisterSubtitle", parent=styles["subtitle"], fontSize=9.5, leading=12,
+        textColor=colors.HexColor("#374151"), spaceAfter=5 * mm,
+    )
+    class_style = ParagraphStyle(
+        "DebtorRegisterClass", parent=styles["cell_bold"], fontSize=12, leading=15,
+        textColor=colors.white,
+    )
+    category_style = ParagraphStyle(
+        "DebtorRegisterCategory", parent=styles["cell_bold"], fontSize=10.5, leading=13,
+        textColor=colors.HexColor("#172B43"), spaceBefore=4 * mm, spaceAfter=2 * mm,
+        keepWithNext=True,
+    )
+    summary_label_style = ParagraphStyle(
+        "DebtorRegisterSummaryLabel", parent=styles["cell_bold_center"], fontSize=8.5, leading=12,
+        textColor=colors.HexColor("#405064"),
+    )
+    summary_value_style = ParagraphStyle(
+        "DebtorRegisterSummaryValue", parent=styles["cell_bold_center"], fontSize=16, leading=21,
+        textColor=colors.HexColor("#15283D"),
+    )
+    head_style = ParagraphStyle(
+        "DebtorRegisterTableHeader", parent=styles["cell_bold_center"], fontSize=8.5, leading=10,
+        textColor=colors.white,
+    )
+    right_style = ParagraphStyle(
+        "DebtorRegisterRight", parent=styles["cell"], fontSize=8.5, leading=11, alignment=2,
+    )
+    bold_right_style = ParagraphStyle(
+        "DebtorRegisterBoldRight", parent=right_style, fontName=font_bold,
+    )
+
+    def money(value) -> str:
+        return format(value, ",.2f").replace(",", "\u202f").replace(".", ",")
+
+    story.append(Paragraph("FICHE DES REDEVABLES", title_style))
+    story.append(Paragraph(
+        f"Année scolaire : <b>{_safe(school_year_label)}</b> &nbsp;·&nbsp; "
+        "Liste des élèves présentant un solde restant dû, regroupés par classe et catégorie.",
+        subtitle_style,
+    ))
+    summary = Table(
+        [
+            [
+                Paragraph("ÉLÈVES REDEVABLES", summary_label_style),
+                Paragraph("SOLDE TOTAL À RECOUVRER", summary_label_style),
+            ],
+            [
+                Paragraph(str(debtor_count), summary_value_style),
+                Paragraph(f"{money(outstanding_total)} FCFA", summary_value_style),
+            ],
+        ],
+        colWidths=[usable_width * 0.5, usable_width * 0.5],
+        rowHeights=[9 * mm, 13 * mm],
+    )
+    summary.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#EEF2F6")),
+        ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#9AA7B4")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#C5CDD5")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 2 * mm),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
+        ("LEFTPADDING", (0, 0), (-1, -1), 3 * mm),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 3 * mm),
+    ]))
+    story.extend([summary, Spacer(1, 4 * mm)])
+
+    widths = [usable_width * ratio for ratio in (0.06, 0.23, 0.25, 0.15, 0.15, 0.16)]
+    for section in class_sections:
+        class_name = _safe(section["academic_class"].name)
+        level = _safe(section["academic_class"].level_label)
+        label = f"CLASSE : {class_name}" + (f" — {level}" if level else "")
+        class_bar = Table([[Paragraph(label, class_style)]], colWidths=[usable_width])
+        class_bar.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#263B53")),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.extend([Spacer(1, 3 * mm), class_bar])
+        for group in section["categories"]:
+            category_label = _safe(group["category"].name)
+            if group["category"].is_schooling:
+                category_label += " — Catégorie de scolarité"
+            story.append(Paragraph(
+                f"{category_label} &nbsp;·&nbsp; "
+                f"<font color='#475569'>Solde de la catégorie : <b>{money(group['remaining'])} FCFA</b></font>",
+                category_style,
+            ))
+            header = [
+                Paragraph("N°", head_style),
+                Paragraph("ÉLÈVE REDEVABLE", head_style),
+                Paragraph("RUBRIQUE(S)", head_style),
+                Paragraph("MONTANT DÛ<br/>(FCFA)", head_style),
+                Paragraph("DÉJÀ PAYÉ<br/>(FCFA)", head_style),
+                Paragraph("RESTE DÛ<br/>(FCFA)", head_style),
+            ]
+            data = [header]
+            for row in group["rows"]:
+                enrollment = row["enrollment"]
+                student = enrollment.student
+                student_label = (
+                    f"<b>{_safe(student.full_name)}</b><br/>"
+                    f"<font size=7 color='#526171'>Code : {_safe(student.unique_code)}</font>"
+                )
+                fee_names = ", ".join(row.get("fee_names", []))
+                data.append([
+                    Paragraph(str(enrollment.roll_number), styles["cell_center"]),
+                    Paragraph(student_label, styles["cell"]),
+                    Paragraph(_safe(fee_names), styles["cell"]),
+                    Paragraph(money(row["due"]), right_style),
+                    Paragraph(money(row["paid"]), right_style),
+                    Paragraph(money(row["remaining"]), bold_right_style),
+                ])
+            data.append([
+                Paragraph("TOTAL DE LA CATÉGORIE", styles["cell_bold"]), "", "",
+                Paragraph(money(group["due"]), bold_right_style),
+                Paragraph(money(group["paid"]), bold_right_style),
+                Paragraph(money(group["remaining"]), bold_right_style),
+            ])
+            table = Table(data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#334B65")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#AAB4BF")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (0, 0), (0, -1), "CENTER"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("BACKGROUND", (0, 1), (-1, -2), colors.white),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F4F7FA")]),
+                ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#E6EBF0")),
+                ("SPAN", (0, -1), (2, -1)),
+                ("LINEABOVE", (0, -1), (-1, -1), 1, colors.HexColor("#536273")),
+            ]))
+            story.extend([table, Spacer(1, 2 * mm)])
+
+    if not class_sections:
+        story.append(Paragraph("Aucun solde impayé pour cette année scolaire.", styles["cell_center"]))
+
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
+    return buffer.getvalue()
 
 
 def generate_period_releve_pdf(
@@ -465,7 +1364,12 @@ def generate_period_releve_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -604,7 +1508,12 @@ def generate_merit_ranking_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -806,18 +1715,112 @@ def _build_single_periodic_bulletin_flowables(
     return flow
 
 
+def _generate_signed_bulletin_batch(
+    settings: EstablishmentSettings,
+    paths: RuntimePaths,
+    selected_rows: Sequence[StudentPeriodComputed | StudentAnnualComputed],
+    *,
+    title: str,
+    document_type: str,
+    empty_message: str,
+    build_flowables: Callable[[Any, dict[str, ParagraphStyle], float], list],
+) -> bytes:
+    """Construit chaque bulletin séparément, le signe page par page puis assemble le lot."""
+    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
+    styles = _build_styles(font_reg, font_bold)
+    margin = 11 * mm
+    usable_width = A4[0] - 2 * margin
+    signing_key = load_or_create_bulletin_signing_key(paths) if selected_rows else None
+    combined = fitz.open()
+
+    if not selected_rows:
+        buffer = io.BytesIO()
+        empty_doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=margin,
+            rightMargin=margin,
+            topMargin=10 * mm,
+            bottomMargin=48 * mm,
+            title=title,
+        )
+        empty_doc.build(
+            [Paragraph(empty_message, styles["doc_title"])],
+            onFirstPage=_footer_canvas_callback,
+            onLaterPages=_footer_canvas_callback,
+            canvasmaker=NumberedCanvas,
+        )
+        empty_pdf = fitz.open(stream=buffer.getvalue(), filetype="pdf")
+        try:
+            combined.insert_pdf(empty_pdf)
+        finally:
+            empty_pdf.close()
+    else:
+        bulletin_pdfs: list[bytes] = []
+        total_pages = 0
+
+        def unsigned_canvasmaker(*args, **kwargs):
+            return NumberedCanvas(*args, page_numbering=False, **kwargs)
+
+        for row in selected_rows:
+            buffer = io.BytesIO()
+            single_doc = SimpleDocTemplate(
+                buffer,
+                pagesize=A4,
+                leftMargin=margin,
+                rightMargin=margin,
+                topMargin=10 * mm,
+                bottomMargin=48 * mm,  # réserve le cartouche de vérification QR
+                title=title,
+            )
+            single_doc.build(
+                build_flowables(row, styles, usable_width),
+                onFirstPage=_footer_canvas_callback,
+                onLaterPages=_footer_canvas_callback,
+                canvasmaker=unsigned_canvasmaker,
+            )
+            bulletin_pdf = buffer.getvalue()
+            bulletin_document = fitz.open(stream=bulletin_pdf, filetype="pdf")
+            try:
+                total_pages += bulletin_document.page_count
+            finally:
+                bulletin_document.close()
+            bulletin_pdfs.append(bulletin_pdf)
+
+        current_page = 1
+        for bulletin_pdf in bulletin_pdfs:
+            bulletin_document = fitz.open(stream=bulletin_pdf, filetype="pdf")
+            try:
+                bulletin_page_count = bulletin_document.page_count
+            finally:
+                bulletin_document.close()
+            numbered_bulletin = _stamp_pdf_page_numbers(bulletin_pdf, current_page, total_pages)
+            signed_bytes = sign_bulletin_pdf(
+                numbered_bulletin,
+                private_key=signing_key,
+                issuer_name=settings.school_name or "Établissement",
+                document_type=document_type,
+            )
+            signed_document = fitz.open(stream=signed_bytes, filetype="pdf")
+            try:
+                combined.insert_pdf(signed_document)
+            finally:
+                signed_document.close()
+            current_page += bulletin_page_count
+
+    combined.set_metadata({"title": title, "author": settings.school_name or "OviCloud Notes"})
+    result = combined.tobytes(garbage=4, deflate=True)
+    combined.close()
+    return result
+
+
 def generate_periodic_bulletins_pdf(
     settings: EstablishmentSettings,
     paths: RuntimePaths,
     results: PeriodClassResults,
     enrollment_ids: Sequence[int] | None = None,
 ) -> bytes:
-    """Produit 1 ou plusieurs bulletins périodiques dans un même PDF A4 séparés par page (§12.1, §12.2 CdC)."""
-    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
-    styles = _build_styles(font_reg, font_bold)
-    margin = 11 * mm
-    usable_width = A4[0] - 2 * margin
-
+    """Produit des bulletins périodiques A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
         wanted = set(enrollment_ids)
         selected_rows = [
@@ -825,33 +1828,18 @@ def generate_periodic_bulletins_pdf(
         ]
     else:
         selected_rows = list(results.active_rows)
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=A4,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=10 * mm,
-        bottomMargin=13 * mm,
-        title=f"Bulletins - {results.academic_class.name} - {results.period.name}",
+    title = f"Bulletins - {results.academic_class.name} - {results.period.name}"
+    return _generate_signed_bulletin_batch(
+        settings,
+        paths,
+        selected_rows,
+        title=title,
+        document_type="periodic",
+        empty_message="Aucun élève sélectionné pour l'édition du bulletin.",
+        build_flowables=lambda row, styles, width: _build_single_periodic_bulletin_flowables(
+            settings, paths, results, row, styles, width
+        ),
     )
-
-    story: list = []
-    for idx, st_row in enumerate(selected_rows):
-        if idx > 0:
-            story.append(PageBreak())
-        story.extend(
-            _build_single_periodic_bulletin_flowables(
-                settings, paths, results, st_row, styles, usable_width
-            )
-        )
-
-    if not story:
-        story.append(Paragraph("Aucun élève sélectionné pour l'édition du bulletin.", styles["doc_title"]))
-
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
-    return buf.getvalue()
 
 
 def _build_single_annual_bulletin_flowables(
@@ -1060,12 +2048,7 @@ def generate_annual_bulletins_pdf(
     annual_results: AnnualClassResults,
     enrollment_ids: Sequence[int] | None = None,
 ) -> bytes:
-    """Produit 1 ou plusieurs bulletins scolaires annuels dans un même PDF A4 (§12.2, §12.3 CdC)."""
-    font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
-    styles = _build_styles(font_reg, font_bold)
-    margin = 11 * mm
-    usable_width = A4[0] - 2 * margin
-
+    """Produit des bulletins annuels A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
         wanted = set(enrollment_ids)
         selected_rows = [
@@ -1075,33 +2058,18 @@ def generate_annual_bulletins_pdf(
         ]
     else:
         selected_rows = list(annual_results.active_rows)
-
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(
-        buf,
-        pagesize=A4,
-        leftMargin=margin,
-        rightMargin=margin,
-        topMargin=10 * mm,
-        bottomMargin=13 * mm,
-        title=f"Bulletins annuels - {annual_results.academic_class.name}",
+    title = f"Bulletins annuels - {annual_results.academic_class.name}"
+    return _generate_signed_bulletin_batch(
+        settings,
+        paths,
+        selected_rows,
+        title=title,
+        document_type="annual",
+        empty_message="Aucun élève sélectionné pour l'édition du bulletin annuel.",
+        build_flowables=lambda row, styles, width: _build_single_annual_bulletin_flowables(
+            settings, paths, annual_results, row, styles, width
+        ),
     )
-
-    story: list = []
-    for idx, st_row in enumerate(selected_rows):
-        if idx > 0:
-            story.append(PageBreak())
-        story.extend(
-            _build_single_annual_bulletin_flowables(
-                settings, paths, annual_results, st_row, styles, usable_width
-            )
-        )
-
-    if not story:
-        story.append(Paragraph("Aucun élève sélectionné pour l'édition du bulletin annuel.", styles["doc_title"]))
-
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
-    return buf.getvalue()
 
 
 def generate_synoptic_period_pdf(
@@ -1372,7 +2340,12 @@ def generate_synoptic_period_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
 
@@ -1577,6 +2550,11 @@ def generate_end_of_year_proposition_pdf(
         )
     )
 
-    doc.build(story, onFirstPage=_footer_canvas_callback, onLaterPages=_footer_canvas_callback)
+    doc.build(
+        story,
+        onFirstPage=_footer_canvas_callback,
+        onLaterPages=_footer_canvas_callback,
+        canvasmaker=NumberedCanvas,
+    )
     return buf.getvalue()
 
