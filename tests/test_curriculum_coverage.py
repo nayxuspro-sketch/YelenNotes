@@ -102,8 +102,10 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     assert 'class="coverage-print-cell">Fractions simples</span>' in updated_text
     assert f'class="coverage-print-cell coverage-print-date">{date.today().strftime("%d/%m/%Y")}</span>' in updated_text
     assert 'class="coverage-print-cell">Exercices corrigés en classe</span>' in updated_text
-    assert "Date de dernière séance" in updated_text
-    assert "Repère pédagogique / page" in updated_text
+    assert "<th>Dernière séance</th>" in updated_text
+    assert "<th>Repère pédagogique</th>" in updated_text
+    assert ".coverage-col-date{width:18%!important}" in updated_text
+    assert ".coverage-col-reference{width:24%!important}" in updated_text
     assert "PAGE " in updated_text and "counter(pages)" in updated_text
     with app.app_context():
         entry = db.session.get(CurriculumCoverageEntry, entry_id)

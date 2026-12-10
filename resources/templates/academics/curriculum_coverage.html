@@ -133,7 +133,11 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 coverage-print-table">
-            <thead><tr><th>Matière</th><th>Notion</th><th>État d’avancement</th><th>Date de dernière séance</th><th>Repère pédagogique / page</th><th class="text-end coverage-actions-column">Action</th></tr></thead>
+            <colgroup>
+                <col class="coverage-col-subject"><col class="coverage-col-topic"><col class="coverage-col-status">
+                <col class="coverage-col-date"><col class="coverage-col-reference"><col class="coverage-actions-column">
+            </colgroup>
+            <thead><tr><th>Matière</th><th>Notion</th><th>État</th><th>Dernière séance</th><th>Repère pédagogique</th><th class="text-end coverage-actions-column">Action</th></tr></thead>
             <tbody>
                 {% if entries %}
                 {% for entry in entries %}
@@ -243,14 +247,15 @@
     .coverage-print-table{width:100%!important;table-layout:fixed;border-collapse:separate!important;border-spacing:0!important;font-size:11pt!important;line-height:1.45!important;margin:0!important}
     .coverage-print-table thead{display:table-header-group}
     .coverage-print-table .coverage-actions-column{display:none!important}
+    .coverage-print-table .coverage-col-subject{width:16%!important}
+    .coverage-print-table .coverage-col-topic{width:28%!important}
+    .coverage-print-table .coverage-col-status{width:14%!important}
+    .coverage-print-table .coverage-col-date{width:18%!important}
+    .coverage-print-table .coverage-col-reference{width:24%!important}
     .coverage-print-table th{background:#e5edf1!important;color:#102f43!important;font-size:9.5pt!important;font-weight:800;letter-spacing:.025em;text-transform:uppercase}
     .coverage-print-table th,.coverage-print-table td{padding:3.5mm 3mm!important;border:0!important;border-bottom:1px solid #aebbc2!important;vertical-align:top!important;overflow-wrap:anywhere;hyphens:auto}
-    .coverage-print-table thead th{border-top:2px solid #17384b!important;border-bottom:2px solid #17384b!important}
-    .coverage-print-table th:nth-child(1){width:17%}
-    .coverage-print-table th:nth-child(2){width:29%}
-    .coverage-print-table th:nth-child(3){width:15%}
-    .coverage-print-table th:nth-child(4){width:17%}
-    .coverage-print-table th:nth-child(5){width:22%}
+    .coverage-print-table thead th{border-top:2px solid #17384b!important;border-bottom:2px solid #17384b!important;white-space:normal!important;word-break:normal;overflow-wrap:anywhere}
+    .coverage-print-table th:nth-child(4),.coverage-print-table td:nth-child(4){border-left:1px solid #c0cbd0!important;border-right:1px solid #c0cbd0!important;background-color:#f7f9fa!important}
     .coverage-print-table tbody tr:nth-child(even){background:#f1f5f7!important}
     .coverage-print-table tbody tr{break-inside:avoid;page-break-inside:avoid}
     .coverage-print-table td:first-child{font-weight:750;color:#17384b}
