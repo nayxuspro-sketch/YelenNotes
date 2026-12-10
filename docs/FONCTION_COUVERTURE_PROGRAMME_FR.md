@@ -1,6 +1,6 @@
 # Couverture du programme — OviCloud Notes
 
-Le suivi de couverture aide l'enseignant à planifier les apprentissages par **année scolaire, classe et matière**. Il fonctionne localement, sans connexion Internet.
+Le suivi de couverture aide l'enseignant à planifier les apprentissages par **année scolaire, classe et matière**. Il fonctionne localement, sans connexion Internet, et nécessite une licence **Multiposte Réseau**.
 
 ## Utilisation
 

@@ -3,7 +3,16 @@ from decimal import Decimal
 
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import CurriculumCoverageEntry, SchoolYear, STATUS_CLOTUREE, Subject, TeacherClassAssignment
+from yelen_notes.models import (
+    CurriculumCoverageEntry,
+    LICENSE_MONOPOSTE,
+    LICENSE_MULTIPOSTE,
+    SchoolYear,
+    STATUS_CLOTUREE,
+    Subject,
+    TeacherClassAssignment,
+)
+from yelen_notes.services.license_feature_service import is_feature_enabled
 
 
 def _login(client, username="directeur", password="Directeur2026!"):
@@ -21,7 +30,7 @@ def _login(client, username="directeur", password="Directeur2026!"):
     return client
 
 
-def test_curriculum_coverage_create_update_and_delete(app, configured_school):
+def test_curriculum_coverage_create_update_and_delete(app, configured_school, network_license):
     class_id = configured_school["cm2_id"]
     year_id = configured_school["year_id"]
     subject_id = configured_school["s_lec_id"]
@@ -99,7 +108,7 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school):
         assert CurriculumCoverageEntry.query.count() == 0
 
 
-def test_curriculum_coverage_rejects_duplicates_and_cross_class_subjects(app, configured_school):
+def test_curriculum_coverage_rejects_duplicates_and_cross_class_subjects(app, configured_school, network_license):
     class_id = configured_school["cm2_id"]
     year_id = configured_school["year_id"]
     subject_id = configured_school["s_lec_id"]
@@ -139,7 +148,7 @@ def test_curriculum_coverage_rejects_duplicates_and_cross_class_subjects(app, co
         assert CurriculumCoverageEntry.query.count() == 1
 
 
-def test_curriculum_coverage_is_scoped_to_assigned_teacher_class(app, configured_school):
+def test_curriculum_coverage_is_scoped_to_assigned_teacher_class(app, configured_school, network_license):
     class_id = configured_school["cm2_id"]
     year_id = configured_school["year_id"]
     subject_id = configured_school["s_lec_id"]
@@ -188,7 +197,7 @@ def test_curriculum_coverage_is_scoped_to_assigned_teacher_class(app, configured
         assert CurriculumCoverageEntry.query.count() == 1
 
 
-def test_closed_school_year_is_read_only_for_curriculum_coverage(app, configured_school):
+def test_closed_school_year_is_read_only_for_curriculum_coverage(app, configured_school, network_license):
     with app.app_context():
         year = db.session.get(SchoolYear, configured_school["year_id"])
         year.status = STATUS_CLOTUREE
@@ -216,3 +225,9 @@ def test_closed_school_year_is_read_only_for_curriculum_coverage(app, configured
     assert response.status_code == 403
     with app.app_context():
         assert CurriculumCoverageEntry.query.count() == 0
+
+
+def test_curriculum_coverage_is_reserved_for_multiposte_network_license(app):
+    with app.app_context():
+        assert is_feature_enabled("curriculum_coverage", LICENSE_MONOPOSTE) is False
+        assert is_feature_enabled("curriculum_coverage", LICENSE_MULTIPOSTE) is True
