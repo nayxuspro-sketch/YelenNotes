@@ -80,21 +80,27 @@ def _class_signatories(
     subjects: list[Subject],
     settings: EstablishmentSettings,
 ) -> tuple[bool, list[dict[str, str]]]:
-    if _is_primary_class(academic_class):
-        return True, [{"role": "Titulaire de la classe", "name": academic_class.titulaire_name or "Titulaire non renseigné"}]
-
+    is_primary = _is_primary_class(academic_class)
     signatories = []
-    for subject in subjects:
-        teacher_name = (
-            subject.teacher.full_name if subject.teacher
-            else subject.titulaire.full_name if subject.titulaire
-            else "Enseignant(e) non affecté(e)"
-        )
-        signatories.append({"role": "Enseignant(e)", "subject": subject.name, "name": teacher_name})
+    if is_primary:
+        signatories.append({
+            "role": "Titulaire de la classe",
+            "name": academic_class.titulaire_name or "Titulaire non renseigné",
+        })
+    else:
+        for subject in subjects:
+            teacher_name = (
+                subject.teacher.full_name if subject.teacher
+                else subject.titulaire.full_name if subject.titulaire
+                else "Enseignant(e) non affecté(e)"
+            )
+            signatories.append({"role": "Enseignant(e)", "subject": subject.name, "name": teacher_name})
 
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
     )
+    if not cycle_name and is_primary:
+        cycle_name = "Primaire"
     director = cycle_director_for(
         settings,
         cycle_name,
@@ -104,7 +110,7 @@ def _class_signatories(
         "role": director["title"] if director else "Responsable de cycle",
         "name": director["name"] if director and director.get("name") else "Responsable de cycle non renseigné",
     })
-    return False, signatories
+    return is_primary, signatories
 
 
 def _selected_context():

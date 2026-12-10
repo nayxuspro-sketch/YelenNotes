@@ -39,6 +39,10 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     with app.app_context():
         academic_class = db.session.get(AcademicClass, class_id)
         academic_class.cycle_name = "primaire"
+        settings = EstablishmentSettings.get_singleton()
+        settings.cycle_directors_json = (
+            '{"primaire":{"title":"Responsable du cycle","name":"M. Directeur Primaire"}}'
+        )
         db.session.commit()
     client = _login(app.test_client())
 
@@ -52,7 +56,9 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
     assert "2026-2027" in page_text
     assert "Titulaire de la classe" in page_text
     assert "Mme SAWADOGO Rasmata" in page_text
-    assert "counter(page)" in page_text and "counter(pages)" in page_text
+    assert "Responsable du cycle" in page_text
+    assert "M. Directeur Primaire" in page_text
+    assert 'content:"PAGE " counter(page) " / " counter(pages)' in page_text
     assert "font-size:11pt!important" in page_text
     assert "overflow-wrap:anywhere;hyphens:auto" in page_text
     assert "coverage-print-table tbody tr:nth-child(even)" in page_text
@@ -91,7 +97,14 @@ def test_curriculum_coverage_create_update_and_delete(app, configured_school, ne
         follow_redirects=True,
     )
     assert updated.status_code == 200
-    assert "Abordée" in updated.get_data(as_text=True)
+    updated_text = updated.get_data(as_text=True)
+    assert "Abordée" in updated_text
+    assert 'class="coverage-print-cell">Fractions simples</span>' in updated_text
+    assert f'class="coverage-print-cell coverage-print-date">{date.today().strftime("%d/%m/%Y")}</span>' in updated_text
+    assert 'class="coverage-print-cell">Exercices corrigés en classe</span>' in updated_text
+    assert "Date de dernière séance" in updated_text
+    assert "Repère pédagogique / page" in updated_text
+    assert "PAGE " in updated_text and "counter(pages)" in updated_text
     with app.app_context():
         entry = db.session.get(CurriculumCoverageEntry, entry_id)
         assert entry.topic == "Fractions simples"
