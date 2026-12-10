@@ -6,6 +6,7 @@ from yelen_notes.blueprints.academics import academics_bp
 from yelen_notes.blueprints.admin import admin_bp
 from yelen_notes.blueprints.auth import auth_bp
 from yelen_notes.blueprints.dashboard import dashboard_bp
+from yelen_notes.blueprints.curriculum_coverage import curriculum_coverage_bp
 from yelen_notes.blueprints.grades import grades_bp
 from yelen_notes.blueprints.licensing import licensing_bp
 from yelen_notes.blueprints.multigrade import multigrade_bp
@@ -22,6 +23,7 @@ from yelen_notes.blueprints.timetables import timetables_bp
 def register_all_blueprints(app: Flask) -> None:
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(curriculum_coverage_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(academics_bp)
     app.register_blueprint(students_bp)

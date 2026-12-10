@@ -16,9 +16,9 @@ Fiches, exercices, audios et guides liés aux notions du programme, consultables
 
 Créer des grilles de réponses imprimables, puis les photographier pour préremplir la correction hors ligne. L’enseignant vérifie et corrige les erreurs avant enregistrement. La fiabilité devra être évaluée avec les appareils et feuilles réellement utilisés.
 
-## 4. Suivi de la couverture du programme — à planifier
+## 4. Suivi de la couverture du programme — MVP développé
 
-Vue pour l’enseignant ou la direction indiquant, par classe et matière, les notions abordées, à reprendre ou non encore couvertes. Complète le suivi des élèves pour aider à planifier, sans classement ni surveillance punitive des enseignants.
+Vue par année, classe et matière des notions non abordées, abordées ou à reprendre. Les équipes saisissent leurs propres notions; l'indicateur ne constitue ni un programme officiel préchargé ni un classement des enseignants. L'accès est limité au périmètre RBAC et les changements sont audités. Documentation : `docs/FONCTION_COUVERTURE_PROGRAMME_FR.md`. Tests automatisés dédiés réussis; la recette métier avec des enseignants reste à faire.
 
 ## 5. Carnet de visites et d’accompagnement pédagogique — à planifier
 

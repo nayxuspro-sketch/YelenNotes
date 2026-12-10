@@ -1,0 +1,28 @@
+# Couverture du programme — OviCloud Notes
+
+Le suivi de couverture aide l'enseignant à planifier les apprentissages par **année scolaire, classe et matière**. Il fonctionne localement, sans connexion Internet.
+
+## Utilisation
+
+1. Ouvrir **Organisation pédagogique → Couverture du programme**.
+2. Choisir l'année et la classe.
+3. Ajouter les notions à suivre, une par matière. Elles sont saisies par l'équipe pédagogique; aucun programme national n'est présupposé.
+4. Mettre à jour l'état de chaque notion au fil de l'année :
+   - **Non abordée** : prévue ou enregistrée, mais pas encore enseignée;
+   - **Abordée** : enseignée; la date de dernière séance est conservée;
+   - **À reprendre** : déjà abordée, à renforcer ou réexpliquer.
+5. Ajouter au besoin un repère court, par exemple une page de manuel ou un exercice.
+
+Le tableau présente les nombres de notions dans chaque état et une progression descriptive des notions marquées « Abordée ». Cette proportion porte uniquement sur les notions que l'équipe a ajoutées; elle n'est ni une mesure officielle de maîtrise des élèves ni un classement d'enseignants.
+
+## Accès et conservation
+
+Les utilisateurs ne voient que les classes de leur périmètre. Un enseignant limité par classe ne peut modifier que ses classes affectées; dans une classe post-primaire/secondaire limitée par matière, il ne modifie que sa matière assignée. Une année clôturée est en lecture seule. Les changements sont enregistrés dans le journal d'audit.
+
+Les données sont conservées dans la base scolaire locale et suivent les sauvegardes habituelles. La migration de base ajoute la table de suivi sans modifier les résultats, inscriptions ou bulletins existants.
+
+## Limites de cette première version
+
+- La liste des notions est saisie par l'école; aucune progression officielle n'est préchargée.
+- Le suivi ne génère pas automatiquement de leçons ni de plans de remédiation.
+- Il ne compare pas les enseignants entre eux et n'évalue pas la maîtrise individuelle des élèves.

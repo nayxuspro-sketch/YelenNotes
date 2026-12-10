@@ -1164,6 +1164,47 @@ class Subject(db.Model):
     titulaire = db.relationship("Titulaire", foreign_keys=[titulaire_id])
 
 
+class CurriculumCoverageEntry(db.Model):
+    """Suivi local des notions abordées pour une matière et une classe."""
+
+    __tablename__ = "curriculum_coverage_entries"
+    __table_args__ = (
+        UniqueConstraint("class_id", "subject_id", "topic", name="uq_curriculum_coverage_topic"),
+        CheckConstraint(
+            "status IN ('NOT_TAUGHT', 'COVERED', 'TO_REVIEW')",
+            name="ck_curriculum_coverage_status",
+        ),
+        Index("ix_curriculum_coverage_class_subject", "class_id", "subject_id"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    class_id = db.Column(
+        Integer,
+        ForeignKey("academic_classes.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    subject_id = db.Column(
+        Integer,
+        ForeignKey("subjects.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
+    topic = db.Column(String(160), nullable=False)
+    status = db.Column(String(20), nullable=False, default="NOT_TAUGHT")
+    last_taught_on = db.Column(Date, nullable=True)
+    note = db.Column(String(240), nullable=False, default="")
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    updated_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    academic_class = db.relationship("AcademicClass")
+    subject = db.relationship("Subject")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    updated_by = db.relationship("User", foreign_keys=[updated_by_id])
+
+
 class Student(db.Model):
     """Identité permanente d'un élève conservée sur plusieurs années scolaires (§7 CdC)."""
 

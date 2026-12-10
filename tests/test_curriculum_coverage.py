@@ -1,0 +1,218 @@
+from datetime import date
+from decimal import Decimal
+
+from tests.conftest import extract_csrf_token
+from yelen_notes.extensions import db
+from yelen_notes.models import CurriculumCoverageEntry, SchoolYear, STATUS_CLOTUREE, Subject, TeacherClassAssignment
+
+
+def _login(client, username="directeur", password="Directeur2026!"):
+    login_page = client.get("/connexion")
+    response = client.post(
+        "/connexion",
+        data={
+            "csrf_token": extract_csrf_token(login_page.data),
+            "username": username,
+            "password": password,
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    return client
+
+
+def test_curriculum_coverage_create_update_and_delete(app, configured_school):
+    class_id = configured_school["cm2_id"]
+    year_id = configured_school["year_id"]
+    subject_id = configured_school["s_lec_id"]
+    client = _login(app.test_client())
+
+    page = client.get(f"/couverture-programme?year_id={year_id}&class_id={class_id}")
+    assert page.status_code == 200
+    assert "Couverture du programme" in page.get_data(as_text=True)
+    assert "aucune notion enregistrée" in page.get_data(as_text=True).lower()
+    csrf = extract_csrf_token(page.data)
+
+    created = client.post(
+        "/couverture-programme/ajouter",
+        data={
+            "csrf_token": csrf,
+            "class_id": str(class_id),
+            "year_id": str(year_id),
+            "subject_id": str(subject_id),
+            "topic": "Les fractions simples",
+            "status": "NOT_TAUGHT",
+            "note": "Manuel, page 18",
+        },
+        follow_redirects=True,
+    )
+    assert created.status_code == 200
+    assert "Les fractions simples" in created.get_data(as_text=True)
+    with app.app_context():
+        entry = CurriculumCoverageEntry.query.one()
+        assert entry.status == "NOT_TAUGHT"
+        assert entry.last_taught_on is None
+        entry_id = entry.id
+
+    updated = client.post(
+        f"/couverture-programme/{entry_id}/modifier",
+        data={
+            "csrf_token": extract_csrf_token(created.data),
+            "topic": "Fractions simples",
+            "status": "COVERED",
+            "note": "Exercices corrigés en classe",
+        },
+        follow_redirects=True,
+    )
+    assert updated.status_code == 200
+    assert "Abordée" in updated.get_data(as_text=True)
+    with app.app_context():
+        entry = db.session.get(CurriculumCoverageEntry, entry_id)
+        assert entry.topic == "Fractions simples"
+        assert entry.status == "COVERED"
+        assert entry.last_taught_on == date.today()
+        assert entry.note == "Exercices corrigés en classe"
+
+    reviewed = client.post(
+        f"/couverture-programme/{entry_id}/modifier",
+        data={
+            "csrf_token": extract_csrf_token(updated.data),
+            "topic": "Fractions simples",
+            "status": "TO_REVIEW",
+            "note": "Revoir les équivalences",
+        },
+        follow_redirects=True,
+    )
+    assert reviewed.status_code == 200
+    with app.app_context():
+        entry = db.session.get(CurriculumCoverageEntry, entry_id)
+        assert entry.status == "TO_REVIEW"
+        assert entry.last_taught_on == date.today()
+
+    deleted = client.post(
+        f"/couverture-programme/{entry_id}/supprimer",
+        data={"csrf_token": extract_csrf_token(reviewed.data)},
+        follow_redirects=True,
+    )
+    assert deleted.status_code == 200
+    with app.app_context():
+        assert CurriculumCoverageEntry.query.count() == 0
+
+
+def test_curriculum_coverage_rejects_duplicates_and_cross_class_subjects(app, configured_school):
+    class_id = configured_school["cm2_id"]
+    year_id = configured_school["year_id"]
+    subject_id = configured_school["s_lec_id"]
+    with app.app_context():
+        other_subject = Subject(
+            class_id=configured_school["ce1_id"],
+            name="Grammaire CE1",
+            coefficient=Decimal("1"),
+            min_score=Decimal("0"),
+            max_score=Decimal("10"),
+            reference_scale=Decimal("10"),
+        )
+        db.session.add(other_subject)
+        db.session.commit()
+        other_class_subject_id = other_subject.id
+    client = _login(app.test_client())
+    page = client.get(f"/couverture-programme?year_id={year_id}&class_id={class_id}")
+    csrf = extract_csrf_token(page.data)
+    payload = {
+        "csrf_token": csrf,
+        "class_id": str(class_id),
+        "year_id": str(year_id),
+        "subject_id": str(subject_id),
+        "topic": "Lecture expressive",
+        "status": "NOT_TAUGHT",
+        "note": "",
+    }
+    assert client.post("/couverture-programme/ajouter", data=payload).status_code == 302
+    duplicate = dict(payload, topic="  LECTURE EXPRESSIVE ")
+    response = client.post("/couverture-programme/ajouter", data=duplicate, follow_redirects=True)
+    assert "existe déjà" in response.get_data(as_text=True)
+    assert client.post(
+        "/couverture-programme/ajouter",
+        data=dict(payload, subject_id=str(other_class_subject_id)),
+    ).status_code == 404
+    with app.app_context():
+        assert CurriculumCoverageEntry.query.count() == 1
+
+
+def test_curriculum_coverage_is_scoped_to_assigned_teacher_class(app, configured_school):
+    class_id = configured_school["cm2_id"]
+    year_id = configured_school["year_id"]
+    subject_id = configured_school["s_lec_id"]
+    client = _login(app.test_client(), "titulaire_cm2", "Titulaire2026!")
+    page = client.get(f"/couverture-programme?year_id={year_id}&class_id={class_id}")
+    assert page.status_code == 200
+    response = client.post(
+        "/couverture-programme/ajouter",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "class_id": str(class_id),
+            "year_id": str(year_id),
+            "subject_id": str(subject_id),
+            "topic": "Mesure des longueurs",
+            "status": "NOT_TAUGHT",
+            "note": "",
+        },
+    )
+    assert response.status_code == 302
+
+    with app.app_context():
+        other_class_id = configured_school["ce1_id"]
+        db.session.add(
+            TeacherClassAssignment(
+                user_id=configured_school["titulaire_id"],
+                class_id=other_class_id,
+                can_edit_grades=True,
+            )
+        )
+        db.session.commit()
+
+    denied = client.post(
+        "/couverture-programme/ajouter",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "class_id": str(other_class_id),
+            "year_id": str(year_id),
+            "subject_id": str(subject_id),
+            "topic": "Classe non affectée",
+            "status": "NOT_TAUGHT",
+            "note": "",
+        },
+    )
+    assert denied.status_code == 404
+    with app.app_context():
+        assert CurriculumCoverageEntry.query.count() == 1
+
+
+def test_closed_school_year_is_read_only_for_curriculum_coverage(app, configured_school):
+    with app.app_context():
+        year = db.session.get(SchoolYear, configured_school["year_id"])
+        year.status = STATUS_CLOTUREE
+        db.session.commit()
+
+    client = _login(app.test_client())
+    page = client.get(
+        f"/couverture-programme?year_id={configured_school['year_id']}&class_id={configured_school['cm2_id']}"
+    )
+    assert page.status_code == 200
+    assert "coverage-subject" not in page.get_data(as_text=True)
+
+    response = client.post(
+        "/couverture-programme/ajouter",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "class_id": str(configured_school["cm2_id"]),
+            "year_id": str(configured_school["year_id"]),
+            "subject_id": str(configured_school["s_lec_id"]),
+            "topic": "Notion en année clôturée",
+            "status": "NOT_TAUGHT",
+            "note": "",
+        },
+    )
+    assert response.status_code == 403
+    with app.app_context():
+        assert CurriculumCoverageEntry.query.count() == 0

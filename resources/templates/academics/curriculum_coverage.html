@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Couverture du programme{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Couverture du programme</h1>
+        <p class="text-muted small mb-0">Suivez les notions abordées, à reprendre ou encore à enseigner, par classe et par matière.</p>
+    </div>
+    {% if selected_class %}
+    <span class="badge text-bg-light border px-3 py-2">{{ selected_year.label }} · {{ selected_class.name }}</span>
+    {% endif %}
+</div>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('curriculum_coverage.overview') }}" class="row g-3 align-items-end">
+            <div class="col-sm-5 col-lg-4">
+                <label class="form-label" for="coverage-year">Année scolaire</label>
+                <select class="form-select" id="coverage-year" name="year_id" {% if not years %}disabled{% endif %}>
+                    {% for year in years %}<option value="{{ year.id }}" {% if selected_year and year.id == selected_year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-5 col-lg-4">
+                <label class="form-label" for="coverage-class">Classe</label>
+                <select class="form-select" id="coverage-class" name="class_id" {% if not classes %}disabled{% endif %}>
+                    {% for class_item in classes %}<option value="{{ class_item.id }}" {% if selected_class and class_item.id == selected_class.id %}selected{% endif %}>{{ class_item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-2 col-lg-2"><button class="btn btn-primary w-100" type="submit">Afficher</button></div>
+        </form>
+    </div>
+</section>
+
+{% if not selected_year or not selected_class %}
+<section class="card">{{ empty_state('book-open', 'Aucune classe accessible', 'Sélectionnez une année et une classe accessibles pour suivre la couverture du programme.') }}</section>
+{% else %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Notions suivies</div><div class="fs-2 fw-semibold">{{ total }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Abordées</div><div class="fs-2 fw-semibold text-success">{{ counts['COVERED'] }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">À reprendre</div><div class="fs-2 fw-semibold text-warning">{{ counts['TO_REVIEW'] }}</div></div></section></div>
+    <div class="col-6 col-xl-3"><section class="card h-100"><div class="card-body"><div class="small text-muted">Non abordées</div><div class="fs-2 fw-semibold text-secondary">{{ counts['NOT_TAUGHT'] }}</div></div></section></div>
+</div>
+
+{% if total %}
+<div class="d-flex justify-content-between small mb-1"><span>Notions abordées</span><span>{{ covered_percent }} %</span></div>
+<div class="progress mb-4" role="progressbar" aria-label="Part des notions suivies marquées abordées" aria-valuenow="{{ covered_percent }}" aria-valuemin="0" aria-valuemax="100" style="height: .55rem">
+    <div class="progress-bar bg-success" style="width: {{ covered_percent }}%"></div>
+</div>
+{% endif %}
+
+{% if can_add %}
+<section class="card mb-4">
+    <div class="card-header d-flex align-items-center gap-2">{{ icon('plus', 16) }} Ajouter une notion</div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('curriculum_coverage.add_entry') }}" class="row g-3 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <div class="col-md-3">
+                <label class="form-label" for="coverage-subject">Matière</label>
+                <select class="form-select" id="coverage-subject" name="subject_id" required>
+                    {% for subject in subjects if can_edit_subject[subject.id] %}<option value="{{ subject.id }}">{{ subject.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="coverage-topic">Notion à suivre</label>
+                <input class="form-control" type="text" id="coverage-topic" name="topic" maxlength="160" placeholder="Ex. Les fractions simples" required>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" for="coverage-status">État initial</label>
+                <select class="form-select" id="coverage-status" name="status">
+                    {% for code, label in status_labels.items() %}<option value="{{ code }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label" for="coverage-note">Repère facultatif</label>
+                <input class="form-control" type="text" id="coverage-note" name="note" maxlength="240" placeholder="Ex. exercice ou page du manuel">
+            </div>
+            <div class="col-12 text-end"><button class="btn btn-primary" type="submit">{{ icon('save', 14) }} Enregistrer la notion</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section class="card">
+    <div class="yn-table-toolbar">
+        <div class="fw-semibold">Suivi par matière <span class="text-muted fw-normal">({{ total }} notion{{ 's' if total != 1 }})</span></div>
+    </div>
+    {% if entries %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Matière</th><th>Notion</th><th>État</th><th>Dernière séance</th><th>Repère</th><th class="text-end">Action</th></tr></thead>
+            <tbody>
+                {% for entry in entries %}
+                {% set form_id = 'coverage-update-' ~ entry.id %}
+                <tr>
+                    <td class="fw-semibold">{{ entry.subject.name }}</td>
+                    {% if entry_editable[entry.id] %}
+                    <td><input class="form-control form-control-sm" type="text" name="topic" value="{{ entry.topic }}" maxlength="160" required aria-label="Notion" form="{{ form_id }}"></td>
+                    <td>
+                        <select class="form-select form-select-sm" name="status" aria-label="État de la notion" form="{{ form_id }}">
+                            {% for code, label in status_labels.items() %}<option value="{{ code }}" {% if entry.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
+                    </td>
+                    <td class="small text-muted">{{ entry.last_taught_on.strftime('%d/%m/%Y') if entry.last_taught_on else '—' }}</td>
+                    <td><input class="form-control form-control-sm" type="text" name="note" value="{{ entry.note }}" maxlength="240" aria-label="Repère facultatif" form="{{ form_id }}"></td>
+                    <td class="text-end text-nowrap">
+                        <form id="{{ form_id }}" method="post" action="{{ url_for('curriculum_coverage.update_entry', entry_id=entry.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-primary" type="submit" aria-label="Enregistrer {{ entry.topic }}">{{ icon('save', 14) }}</button>
+                        </form>
+                        <form method="post" action="{{ url_for('curriculum_coverage.delete_entry', entry_id=entry.id) }}" class="d-inline" onsubmit="return confirm('Retirer cette notion du suivi ?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Supprimer {{ entry.topic }}">{{ icon('trash-2', 14) }}</button>
+                        </form>
+                    </td>
+                    {% else %}
+                    <td>{{ entry.topic }}</td>
+                    <td><span class="badge {{ status_badges[entry.status] }}">{{ status_labels[entry.status] }}</span></td>
+                    <td class="small text-muted">{{ entry.last_taught_on.strftime('%d/%m/%Y') if entry.last_taught_on else '—' }}</td>
+                    <td class="small">{{ entry.note or '—' }}</td>
+                    <td class="text-end">—</td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card-body">{{ empty_state('book-open-check', 'Aucune notion enregistrée', 'Ajoutez les notions de la classe pour commencer un suivi simple, lisible et non comparatif.') }}</div>
+    {% endif %}
+</section>
+<p class="small text-muted mt-3 mb-0">Ce suivi aide à planifier les apprentissages. Il ne constitue ni un classement des enseignants ni une mesure automatique de la qualité pédagogique.</p>
+{% endif %}
+{% endblock %}
