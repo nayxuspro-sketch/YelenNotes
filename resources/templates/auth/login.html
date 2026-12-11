@@ -3,46 +3,119 @@
 {% block title %}Connexion{% endblock %}
 
 {% block guest_content %}
-<div class="yn-auth-card">
-    <div class="p-4 pb-3 border-bottom text-center">
-        <img src="{{ url_for('static', filename='images/ovicloud-logo.png') }}" alt="OviCloud Notes — Cultiver le vivant, connecter l’avenir" class="ovicloud-auth-logo mb-2">
-        <h1 class="h5 fw-bold mb-1">{{ app_name }}</h1>
-        <div class="text-muted small">Plateforme de gestion scolaire et académique</div>
-    </div>
-    <div class="p-4">
-        <form method="post" action="{{ url_for('auth.login') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="{{ next_url or '' }}">
+<main class="yn-login-frame" aria-label="Connexion à OviCloud Notes">
+    <section class="yn-login-showcase" aria-labelledby="yn-login-welcome">
+        <div class="yn-login-orbit yn-login-orbit-one" aria-hidden="true"></div>
+        <div class="yn-login-orbit yn-login-orbit-two" aria-hidden="true"></div>
 
-            <div class="mb-3">
-                <label for="username" class="form-label">Identifiant</label>
-                <input type="text" class="form-control" id="username" name="username" required autofocus autocomplete="username" placeholder="ex. admin">
+        <div class="yn-login-brand-lockup">
+            <div class="yn-login-logo-tile">
+                <img src="{{ url_for('static', filename='images/ovicloud-logo.png') }}"
+                     alt="OviCloud Notes — Cultiver le vivant, connecter l’avenir"
+                     class="yn-login-logo">
             </div>
-            <div class="mb-4">
-                <label for="password" class="form-label">Mot de passe</label>
-                <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" placeholder="••••••••">
-            </div>
-            <button type="submit" class="btn btn-primary w-100 py-2">
-                {{ icon('lock', 15) }} Se connecter
-            </button>
-        </form>
-
-        {% if is_demo %}
-        <div class="alert alert-warning small mt-4 mb-0">
-            <div class="fw-semibold mb-1 d-flex align-items-center gap-1">
-                {{ icon('info', 15) }} Comptes fictifs de la base de démonstration
-            </div>
-            <ul class="mb-0 ps-3">
-                <li>Admin : <code>admin_demo</code> / <code>AdminDemo2026!</code></li>
-                <li>Directeur : <code>directeur_demo</code> / <code>Directeur2026!</code></li>
-                <li>Titulaire CM2 : <code>titulaire_cm2</code> / <code>Enseignant2026!</code></li>
-                <li>Consultation : <code>consultation_demo</code> / <code>Consult2026!</code></li>
-            </ul>
+            <div class="yn-login-brand-name">OviCloud <span>Notes</span></div>
         </div>
-        {% endif %}
-    </div>
-    <div class="card-footer text-center small text-muted py-2">
-        Version {{ app_version }} · Fonctionnement 100 % local sans Internet
-    </div>
-</div>
+
+        <div class="yn-login-welcome-copy">
+            <span class="yn-login-eyebrow">LA TECHNOLOGIE AU SERVICE DE L’ÉDUCATION</span>
+            <h1 id="yn-login-welcome">Cultiver le vivant.<br><span>Connecter l’avenir.</span></h1>
+            <p>Un espace clair pour organiser la vie scolaire, accompagner les apprentissages et faire grandir chaque réussite.</p>
+        </div>
+
+        <ul class="yn-login-benefits" aria-label="Atouts de la plateforme">
+            <li>{{ icon('check-circle', 17) }} <span>Vos outils scolaires, réunis au même endroit</span></li>
+            <li>{{ icon('check-circle', 17) }} <span>Vos données restent dans votre établissement</span></li>
+            <li>{{ icon('check-circle', 17) }} <span>Conçu pour fonctionner, même sans Internet</span></li>
+        </ul>
+
+        <div class="yn-login-showcase-footer">
+            <span class="yn-login-status-dot" aria-hidden="true"></span>
+            <span>Un outil de proximité, pour les équipes éducatives</span>
+        </div>
+    </section>
+
+    <section class="yn-login-panel" aria-labelledby="yn-login-title">
+        <div class="yn-login-panel-inner">
+            <div class="yn-login-mobile-brand">
+                <img src="{{ url_for('static', filename='images/ovicloud-mark.png') }}" alt="" width="44" height="44">
+                <span>OviCloud <strong>Notes</strong></span>
+            </div>
+
+            <div class="yn-login-heading">
+                <span class="yn-login-panel-kicker">VOTRE ESPACE DE TRAVAIL</span>
+                <h2 id="yn-login-title">Ravi de vous retrouver</h2>
+                <p>Connectez-vous avec vos identifiants pour continuer.</p>
+            </div>
+
+            <form method="post" action="{{ url_for('auth.login') }}" class="yn-login-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+                <div class="yn-login-field">
+                    <label for="username">Identifiant</label>
+                    <div class="yn-login-input-wrap">
+                        <span class="yn-login-input-icon">{{ icon('user-check', 18) }}</span>
+                        <input type="text"
+                               class="form-control yn-login-input"
+                               id="username"
+                               name="username"
+                               required
+                               autofocus
+                               autocomplete="username"
+                               autocapitalize="none"
+                               spellcheck="false"
+                               placeholder="Saisissez votre identifiant">
+                    </div>
+                </div>
+
+                <div class="yn-login-field">
+                    <div class="yn-login-label-row">
+                        <label for="password">Mot de passe</label>
+                        <span class="yn-login-private-note">{{ icon('lock', 13) }} Privé</span>
+                    </div>
+                    <div class="yn-login-input-wrap">
+                        <span class="yn-login-input-icon">{{ icon('key-round', 18) }}</span>
+                        <input type="password"
+                               class="form-control yn-login-input yn-login-password"
+                               id="password"
+                               name="password"
+                               required
+                               autocomplete="current-password"
+                               placeholder="Saisissez votre mot de passe">
+                        <button type="button"
+                                class="yn-login-password-toggle"
+                                data-password-toggle
+                                aria-controls="password"
+                                aria-pressed="false">Afficher</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="yn-login-submit">
+                    <span>Se connecter</span>
+                    <span class="yn-login-submit-icon">{{ icon('chevron-right', 18) }}</span>
+                </button>
+            </form>
+
+            {% if is_demo %}
+            <details class="yn-login-demo">
+                <summary>{{ icon('info', 16) }} Comptes fictifs de démonstration</summary>
+                <ul>
+                    <li>Admin : <code>admin_demo</code> / <code>AdminDemo2026!</code></li>
+                    <li>Directeur : <code>directeur_demo</code> / <code>Directeur2026!</code></li>
+                    <li>Titulaire CM2 : <code>titulaire_cm2</code> / <code>Enseignant2026!</code></li>
+                    <li>Consultation : <code>consultation_demo</code> / <code>Consult2026!</code></li>
+                </ul>
+            </details>
+            {% endif %}
+
+            <div class="yn-login-assurance">
+                <span class="yn-login-assurance-icon">{{ icon('shield-check', 17) }}</span>
+                <p><strong>Connexion protégée</strong><br>Vos informations sont traitées localement par votre installation.</p>
+            </div>
+
+            <footer class="yn-login-version">{{ app_name }} <span>·</span> Version {{ app_version }}</footer>
+        </div>
+    </section>
+</main>
 {% endblock %}
