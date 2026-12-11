@@ -35,7 +35,7 @@
 
 ## 1. Découvrir et ouvrir une session
 
-Lancez l'application sur l'ordinateur serveur, puis ouvrez dans votre navigateur l'adresse indiquée au démarrage. En monoposte, il s'agit généralement de `http://127.0.0.1:5000`. En réseau local, utilisez l'adresse IP du serveur, par exemple `http://192.168.1.10:5000`.
+En mode Monoposte, après le premier lancement par le lanceur sur un disque local fixe, le serveur démarre automatiquement à chaque ouverture de session Windows. Il n'ouvre pas le navigateur : l'utilisateur peut simplement saisir `http://127.0.0.1:5000/`. Pour le réseau local Multiposte, utilisez l'adresse IP du serveur, par exemple `http://192.168.1.10:5000`.
 
 ![Connexion à OviCloud Notes — écran de démonstration](images/01-connexion.png)
 

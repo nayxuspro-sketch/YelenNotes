@@ -12,6 +12,7 @@ param(
     [ValidateSet("monoposte", "multiposte")]
     [string]$Mode = "monoposte",
     [switch]$Demo,
+    [switch]$NoBrowser,
     [switch]$NoPause
 )
 
@@ -294,6 +295,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Lancer_Multiposte_Reseau.bat") -Destination (Join-Path $DistTarget "Lancer_Multiposte_Reseau.bat") -Force
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Lancer_Demonstration.bat") -Destination (Join-Path $DistTarget "Lancer_Demonstration.bat") -Force
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Lancer_Monoposte.vbs") -Destination (Join-Path $DistTarget "Lancer_Monoposte.vbs") -Force
+        Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Desactiver_Demarrage_Automatique.vbs") -Destination (Join-Path $DistTarget "Desactiver_Demarrage_Automatique.vbs") -Force
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Lancer_Multiposte_Reseau.vbs") -Destination (Join-Path $DistTarget "Lancer_Multiposte_Reseau.vbs") -Force
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Lancer_Demonstration.vbs") -Destination (Join-Path $DistTarget "Lancer_Demonstration.vbs") -Force
         Copy-Item -LiteralPath (Join-Path $RootDir "packaging\Arreter_Yelen_Notes.vbs") -Destination (Join-Path $DistTarget "Arreter_Yelen_Notes.vbs") -Force
@@ -328,6 +330,9 @@ try {
         $RunArgs = @((Join-Path $RootDir "run.py"), "--mode", $Mode)
         if ($Demo) {
             $RunArgs += "--demo"
+        }
+        if ($NoBrowser) {
+            $RunArgs += "--no-browser"
         }
         Start-Process -FilePath $LaunchExe -ArgumentList $RunArgs -WorkingDirectory $RootDir -WindowStyle Hidden
     }

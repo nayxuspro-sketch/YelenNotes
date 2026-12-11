@@ -14,11 +14,15 @@ FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
 Aucune connexion Internet ni installation de Python n'est requise.
 
 1. DÉMARRAGE EN MODE MONOPOSTE (UN SEUL ORDINATEUR)
-   - Double-cliquez sur "YelenNotes.exe" (ou "Lancer_Monoposte.bat").
+   - Pour la première installation, double-cliquez sur "Lancer_Monoposte.bat"
+     (ou "Lancer_Monoposte.vbs") : ce lanceur configure l'autodémarrage Windows.
    - Votre navigateur s'ouvre automatiquement sur : http://127.0.0.1:5000
-   - Lors du tout premier lancement, créez le compte Administrateur de l'école,
-     puis suivez le guide en 5 étapes affiché sur le tableau de bord.
-   - Ne fermez la fenêtre noire du serveur qu'une fois votre travail terminé.
+   - Lors du premier lancement par le lanceur, OviCloud Notes ajoute un raccourci
+     au démarrage de la session Windows de l'utilisateur courant (sur disque fixe).
+     Aux connexions suivantes, le serveur démarre silencieusement sans ouvrir le navigateur.
+   - Ouvrez ensuite http://127.0.0.1:5000/ dans votre navigateur.
+   - Pour retirer l'autodémarrage, lancez "Desactiver_Demarrage_Automatique.vbs".
+     "Arreter_Yelen_Notes.vbs" arrête seulement le serveur jusqu'à la prochaine connexion.
 
 2. DÉMARRAGE EN MODE MULTIPOSTE (RÉSEAU LOCAL WI-FI OU ETHERNET)
    - Sur l'ordinateur serveur de l'école uniquement :

@@ -61,10 +61,12 @@ Le dossier du programme et les données métier sont séparés. Sous Windows, le
 ## 3. Déployer en mode monoposte
 
 1. Installez le dossier portable sur le disque local, dans un emplacement où le compte exploitant a les droits nécessaires.
-2. Lancez **Lancer_Monoposte.bat** (ou l'entrée prévue dans le paquet). Si le lanceur n'est pas fourni, consultez le `README.txt` livré avec cette distribution.
-3. Vérifiez l'adresse locale (habituellement `127.0.0.1:5000`) et connectez-vous en tant qu'administrateur d'établissement.
-4. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
-5. Fermez l'application proprement à la fin de la session; ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
+2. Lancez **Lancer_Monoposte.bat** (ou **Lancer_Monoposte.vbs**) pour configurer l'autodémarrage. Si vous lancez directement `YelenNotes.exe`, le raccourci automatique ne sera pas installé.
+3. Lors de ce premier lancement depuis un disque local fixe, le lanceur ajoute un raccourci **OviCloud Notes** au démarrage de la session Windows de l'utilisateur courant (sans privilèges administrateur). Le serveur redémarrera ensuite silencieusement à chaque ouverture de session, sans ouvrir automatiquement le navigateur.
+4. Ouvrez `http://127.0.0.1:5000/` dans le navigateur et connectez-vous en tant qu'administrateur d'établissement.
+5. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
+6. Pour désactiver l'autodémarrage, lancez **Desactiver_Demarrage_Automatique.vbs** depuis le dossier du programme ou supprimez le raccourci OviCloud Notes du dossier Démarrage de Windows. **Arreter_Yelen_Notes.vbs** arrête seulement le serveur pour la session en cours; le prochain démarrage de Windows le relancera.
+7. Ne débranchez pas le poste et ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
 
 ![Capture du tableau de bord en mode démonstration — données fictives](images/02-tableau-de-bord.png)
 
