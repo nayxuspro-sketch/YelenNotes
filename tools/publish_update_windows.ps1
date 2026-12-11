@@ -53,8 +53,15 @@ if ($PublishOnline) {
     }
     & gh auth status
     if ($LASTEXITCODE -ne 0) { throw 'Authentification GitHub CLI requise pour publier la release.' }
-    & gh release view $Tag --repo nayxuspro-sketch/YelenNotes *> $null
-    if ($LASTEXITCODE -eq 0) { throw "La release $Tag existe déjà; aucune republication/écrasement automatique." }
+    $ReleaseListJson = & gh release list --repo nayxuspro-sketch/YelenNotes --limit 1000 --json tagName
+    if ($LASTEXITCODE -ne 0) { throw 'Impossible de vérifier les releases GitHub existantes.' }
+    $ExistingTags = @()
+    if ($ReleaseListJson) {
+        $ExistingTags = @($ReleaseListJson | ConvertFrom-Json | ForEach-Object { $_.tagName })
+    }
+    if ($ExistingTags -contains $Tag) {
+        throw "La release $Tag existe déjà; aucune republication/écrasement automatique."
+    }
 }
 
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
