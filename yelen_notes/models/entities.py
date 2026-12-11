@@ -1479,6 +1479,64 @@ class GradeHistory(db.Model):
     grade = db.relationship("Grade", back_populates="histories")
 
 
+class PaperAssessment(db.Model):
+    """Évaluation papier à choix multiples préparée pour saisie assistée par photo."""
+
+    __tablename__ = "paper_assessments"
+    __table_args__ = (
+        CheckConstraint("question_count BETWEEN 5 AND 30", name="ck_paper_assessment_question_count"),
+        CheckConstraint("status IN ('OPEN', 'CLOSED')", name="ck_paper_assessment_status"),
+        Index("ix_paper_assessment_establishment_created", "establishment_id", "created_at"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(Integer, ForeignKey("establishments.id", ondelete="CASCADE"), nullable=False, index=True)
+    class_id = db.Column(Integer, ForeignKey("academic_classes.id", ondelete="CASCADE"), nullable=False, index=True)
+    period_id = db.Column(Integer, ForeignKey("evaluation_periods.id", ondelete="RESTRICT"), nullable=False, index=True)
+    subject_id = db.Column(Integer, ForeignKey("subjects.id", ondelete="RESTRICT"), nullable=False, index=True)
+    title = db.Column(String(120), nullable=False)
+    question_count = db.Column(Integer, nullable=False)
+    answer_key_json = db.Column(Text, nullable=False)
+    status = db.Column(String(12), nullable=False, default="OPEN")
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
+    academic_class = db.relationship("AcademicClass")
+    period = db.relationship("EvaluationPeriod")
+    subject = db.relationship("Subject")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    sheets = db.relationship("PaperAssessmentSheet", back_populates="assessment", cascade="all, delete-orphan")
+
+
+class PaperAssessmentSheet(db.Model):
+    """Copie nominative à QR opaque et résultat photo soumis à validation humaine."""
+
+    __tablename__ = "paper_assessment_sheets"
+    __table_args__ = (
+        UniqueConstraint("assessment_id", "enrollment_id", name="uq_paper_sheet_assessment_enrollment"),
+        UniqueConstraint("token", name="uq_paper_sheet_token"),
+        CheckConstraint("status IN ('READY', 'TO_REVIEW', 'CONFIRMED')", name="ck_paper_sheet_status"),
+        Index("ix_paper_sheet_enrollment", "enrollment_id"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    assessment_id = db.Column(Integer, ForeignKey("paper_assessments.id", ondelete="CASCADE"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="CASCADE"), nullable=False)
+    token = db.Column(String(32), nullable=False)
+    detected_answers_json = db.Column(Text, nullable=True)
+    reviewed_answers_json = db.Column(Text, nullable=True)
+    confidence_json = db.Column(Text, nullable=True)
+    status = db.Column(String(16), nullable=False, default="READY")
+    scanned_at = db.Column(DateTime, nullable=True)
+    confirmed_at = db.Column(DateTime, nullable=True)
+    confirmed_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    assessment = db.relationship("PaperAssessment", back_populates="sheets")
+    enrollment = db.relationship("ClassEnrollment")
+    confirmed_by = db.relationship("User", foreign_keys=[confirmed_by_id])
+
+
 class StudentPeriodObservation(db.Model):
     """Observations du titulaire et du directeur sur bulletin périodique ou annuel (§12 CdC)."""
 

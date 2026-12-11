@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Évaluations papier par photo{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Évaluations papier par photo</h1>
+        <p class="text-muted small mb-0">Imprimez des grilles QCM, photographiez les réponses et vérifiez chaque correction avant l’enregistrement.</p>
+    </div>
+    <span class="badge text-bg-light border">Hors ligne · QCM de 5 à 30 questions</span>
+</div>
+
+<section class="card mb-4">
+    <div class="card-header">1. Choisir la classe, la période et la matière</div>
+    <div class="card-body">
+        <form method="get" action="{{ url_for('paper_assessments.home') }}" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="paper-class" class="form-label">Classe</label>
+                <select id="paper-class" name="class_id" class="form-select" required>
+                    <option value="">Choisir une classe</option>
+                    {% for item in classes %}<option value="{{ item.id }}" {% if selected_class and selected_class.id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label for="paper-period" class="form-label">Période</label>
+                <select id="paper-period" name="period_id" class="form-select" required>
+                    <option value="">Choisir une période</option>
+                    {% for item in periods %}<option value="{{ item.id }}" {% if selected_period and selected_period.id == item.id %}selected{% endif %}>{{ item.name }} — {{ item.status|replace('_', ' ')|title }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2"><button class="btn btn-outline-primary w-100" type="submit">Afficher</button></div>
+        </form>
+    </div>
+</section>
+
+{% if selected_class and selected_period %}
+<section class="card mb-4">
+    <div class="card-header">2. Préparer le corrigé</div>
+    <div class="card-body">
+        {% if selected_period.status != 'OUVERTE' %}
+        <div class="alert alert-warning mb-0">La période est fermée à la saisie; aucune nouvelle évaluation photo ne peut être créée.</div>
+        {% elif not subjects %}
+        <div class="alert alert-info mb-0">Aucune matière accessible n’est configurée dans cette classe.</div>
+        {% else %}
+        <form method="post" action="{{ url_for('paper_assessments.create') }}" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <input type="hidden" name="period_id" value="{{ selected_period.id }}">
+            <div class="col-lg-5">
+                <label class="form-label" for="paper-title">Titre de l’évaluation</label>
+                <input id="paper-title" name="title" class="form-control" maxlength="120" required placeholder="Ex. Composition de mathématiques">
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="paper-subject">Matière</label>
+                <select id="paper-subject" name="subject_id" class="form-select" required>
+                    <option value="">Choisir une matière</option>
+                    {% for item in subjects %}<option value="{{ item.id }}">{{ item.name }} (sur {{ item.max_score|compact_fr }})</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4 col-lg-2">
+                <label class="form-label" for="paper-count">Questions</label>
+                <select id="paper-count" name="question_count" class="form-select">
+                    {% for count in question_counts %}<option value="{{ count }}" {% if count == 10 %}selected{% endif %}>{{ count }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-12">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div><strong>Corrigé</strong><div class="form-text">Choisissez la bonne case pour chaque question. Le formulaire papier utilise A, B, C et D.</div></div>
+                    <span class="small text-muted">Les feuilles sont générées pour les élèves actifs de {{ selected_class.name }}.</span>
+                </div>
+                <div class="row g-2" id="paper-answer-key">
+                    {% for number in range(1, 31) %}
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2 paper-key-row" data-question="{{ number }}">
+                        <label for="paper-answer-{{ number }}" class="form-label small mb-1">Question {{ number }}</label>
+                        <select id="paper-answer-{{ number }}" name="answer_{{ number }}" class="form-select form-select-sm paper-answer-select">
+                            <option value="">—</option>
+                            {% for choice in choices %}<option value="{{ choice }}">{{ choice }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="col-12 d-flex justify-content-end"><button class="btn btn-primary" type="submit">{{ icon('file-plus-2', 15) }} Créer l’évaluation et ses feuilles</button></div>
+        </form>
+        {% endif %}
+    </div>
+</section>
+{% endif %}
+
+<section class="card">
+    <div class="card-header d-flex justify-content-between align-items-center"><span>Évaluations préparées</span><span class="small text-muted">{{ assessments|length }} affichée(s)</span></div>
+    {% if assessments %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Évaluation</th><th>Classe · matière</th><th>Période</th><th>Questions</th><th>Copies relues</th><th>État</th><th></th></tr></thead>
+            <tbody>
+            {% for assessment in assessments %}
+            <tr>
+                <td class="fw-semibold">{{ assessment.title }}<div class="small text-muted">{{ assessment.created_at.strftime('%d/%m/%Y') }}</div></td>
+                <td>{{ assessment.academic_class.name }}<div class="small text-muted">{{ assessment.subject.name }}</div></td>
+                <td>{{ assessment.period.name }}</td>
+                <td>{{ assessment.question_count }}</td>
+                <td>{{ assessment.sheets|selectattr('status', 'equalto', 'CONFIRMED')|list|length }} / {{ assessment.sheets|length }}</td>
+                <td><span class="badge {{ 'text-bg-success' if assessment.status == 'OPEN' else 'text-bg-secondary' }}">{{ 'Ouverte' if assessment.status == 'OPEN' else 'Clôturée' }}</span></td>
+                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('paper_assessments.detail', assessment_id=assessment.id) }}">Ouvrir</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}<div class="card-body">{{ empty_state('file-question', 'Aucune évaluation préparée', 'Choisissez une classe et une période ouverte pour créer une première grille QCM.') }}</div>{% endif %}
+</section>
+<script>
+(() => {
+  const count = document.getElementById('paper-count');
+  if (!count) return;
+  const rows = [...document.querySelectorAll('.paper-key-row')];
+  const update = () => rows.forEach((row, index) => {
+    const visible = index < Number(count.value);
+    row.classList.toggle('d-none', !visible);
+    const select = row.querySelector('select');
+    select.required = visible;
+    if (!visible) select.value = '';
+  });
+  count.addEventListener('change', update);
+  update();
+})();
+</script>
+{% endblock %}

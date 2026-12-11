@@ -1,0 +1,9 @@
+OviCloud Notes v1.7.0 — version candidate
+
+- Ajoute la bibliothèque pédagogique locale partageable hors ligne par paquets ZIP.
+- Ajoute les grilles QCM imprimables et la lecture optique locale de photos JPEG/PNG, avec contrôle humain avant toute saisie de note.
+- Enregistre les notes confirmées via le service habituel, avec historique, permissions RBAC, vérification de classe/matière/période et confirmation avant remplacement.
+- Intègre les fichiers de la bibliothèque aux sauvegardes natives et à leur restauration; les photos QCM ne sont pas conservées.
+- Ajoute les migrations Alembic u1d2e3f4a5b6 et v2a3b4c5d6e7.
+
+La suite automatisée complète passe (235 tests). La recette sur imprimantes, téléphones et copies réelles reste à valider avant publication. La version candidate n'est pas publiée; aucun paquet de mise à jour signé n'est produit ici.
