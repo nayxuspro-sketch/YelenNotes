@@ -1,6 +1,6 @@
 # Pistes complémentaires retenues — OviCloud Notes
 
-Ce document mémorise les cinq idées complémentaires demandées par l'utilisateur. Elles sont distinctes de la feuille de route initiale des cinq fonctionnalités, qui reste inchangée. Développement commencé sur la première piste : le planificateur multigrade. Les quatre autres restent des propositions planifiées, non développées.
+Ce document mémorise les cinq idées complémentaires demandées par l'utilisateur. Elles sont distinctes de la feuille de route initiale des cinq fonctionnalités, qui reste inchangée. Le planificateur multigrade, la bibliothèque pédagogique locale, le suivi de couverture du programme et la saisie QCM par photo sont développés en MVP; le carnet de visites pédagogiques reste à réaliser.
 
 ## 1. Planificateur de classes multigrades — MVP développé
 
@@ -10,11 +10,11 @@ Pour un enseignant qui gère plusieurs niveaux dans la même salle : rotations d
 
 ## 2. Bibliothèque pédagogique locale partageable — MVP développé
 
-Fiches, exercices, audios et guides liés aux notions du programme, consultables sans Internet. Classement par niveau et matière; import/export hors ligne de paquets ZIP par USB ou partage sur le réseau local. Le MVP prend en charge les PDF, images PNG/JPEG et audios MP3/WAV/OGG, le contrôle d'intégrité, les doublons, les droits RBAC et l'isolation par établissement. Il ne fournit ni synchronisation réseau automatique, ni signature des paquets, ni contrôle des licences de contenu : l'opérateur doit vérifier les droits de conservation et de partage ainsi que la confiance dans la source. Documentation : `docs/FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md`. Suite automatisée complète réussie (231 tests). La recette métier avec les établissements, la validation du paquet ONEDIR installable et les contrôles prépublication restent à réaliser; version candidate proposée : **1.6.0**.
+Fiches, exercices, audios et guides liés aux notions du programme, consultables sans Internet. Classement par niveau et matière; import/export hors ligne de paquets ZIP par USB ou partage sur le réseau local. Le MVP prend en charge les PDF, images PNG/JPEG et audios MP3/WAV/OGG, le contrôle d'intégrité, les doublons, les droits RBAC et l'isolation par établissement. Il ne fournit ni synchronisation réseau automatique, ni signature des paquets, ni contrôle des licences de contenu : l'opérateur doit vérifier les droits de conservation et de partage ainsi que la confiance dans la source. Documentation : `docs/FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md`. Suite automatisée complète réussie (235 tests à l'état actuel). La recette métier avec les établissements, la validation du paquet ONEDIR installable et les contrôles prépublication restent à réaliser; la proposition initiale **1.6.0** a été remplacée par le candidat regroupé **1.7.0**.
 
-## 3. Saisie des évaluations papier par photo — à planifier
+## 3. Saisie des évaluations papier par photo — MVP développé
 
-Créer des grilles de réponses imprimables, puis les photographier pour préremplir la correction hors ligne. L’enseignant vérifie et corrige les erreurs avant enregistrement. La fiabilité devra être évaluée avec les appareils et feuilles réellement utilisés.
+Créer des grilles QCM nominatives A-D de 5 à 30 questions, puis analyser hors ligne des photos JPEG/PNG; quatre QR répartis sur la page recalent la photo et trois repères au minimum doivent être visibles. Les réponses détectées, les cases vides ou multiples et leur confiance sont présentées à l’enseignant; aucune note n’est enregistrée sans correction/confirmation explicite. Une note existante exige un accord de remplacement et les saisies passent par le service de notes avec historique. La photo n’est pas conservée. Limite MVP : il s’agit d’OMR sur les grilles générées, pas de reconnaissance de texte manuscrit ni d’autres formulaires. Documentation : `docs/FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md`. La suite automatisée complète passe (234 tests). La recette sur imprimantes, téléphones et copies réelles reste impérative avant publication; candidat regroupé proposé : **1.7.0**.
 
 ## 4. Suivi de la couverture du programme — MVP développé
 

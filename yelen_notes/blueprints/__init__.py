@@ -12,6 +12,7 @@ from yelen_notes.blueprints.licensing import licensing_bp
 from yelen_notes.blueprints.multigrade import multigrade_bp
 from yelen_notes.blueprints.pedagogical_library import pedagogical_library_bp
 from yelen_notes.blueprints.operations import operations_bp
+from yelen_notes.blueprints.paper_assessments import paper_assessments_bp
 from yelen_notes.blueprints.rbac_admin import rbac_bp
 from yelen_notes.blueprints.reports import reports_bp
 from yelen_notes.blueprints.settings import settings_bp
@@ -35,6 +36,7 @@ def register_all_blueprints(app: Flask) -> None:
     app.register_blueprint(admin_bp)
     app.register_blueprint(rbac_bp)
     app.register_blueprint(operations_bp)
+    app.register_blueprint(paper_assessments_bp)
     app.register_blueprint(licensing_bp)
     app.register_blueprint(multigrade_bp)
     app.register_blueprint(pedagogical_library_bp)
