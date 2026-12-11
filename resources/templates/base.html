@@ -45,13 +45,15 @@
         <!-- ==============================================================
              ZONE A — BARRE LATÉRALE INSTITUTIONNELLE (SIDEBAR)
              ============================================================== -->
-        <aside class="yn-sidebar no-print" aria-label="Navigation principale">
+        <aside class="yn-sidebar no-print" id="yn-sidebar" aria-label="Navigation principale">
             <div class="yn-sidebar-header">
                 <a href="{{ url_for('operations.parent_portal') if is_parent_only and feature_enabled('parent_portal.overview') else (url_for('grades.grade_entry') if is_multipostes_network_teacher and feature_enabled('grades.entry') else (url_for('dashboard.index') if feature_enabled('dashboard.overview') and not is_parent_only else url_for('auth.change_password'))) }}" class="yn-brand-link">
-                    <span class="yn-brand-badge">OC</span>
+                    <span class="yn-brand-badge">
+                        <img src="{{ url_for('static', filename='images/ovicloud-mark.png') }}" alt="" width="40" height="40">
+                    </span>
                     <div class="yn-brand-meta">
-                        <div class="yn-brand-title">{{ app_name }}</div>
-                        <div class="yn-brand-sub">v{{ app_version }} · {{ 'Multiposte LAN' if server_mode == 'multiposte' else 'Poste local' }}</div>
+                        <div class="yn-brand-title">OviCloud</div>
+                        <div class="yn-brand-sub">{{ app_name }} · v{{ app_version }}</div>
                     </div>
                 </a>
             </div>
@@ -323,7 +325,7 @@
         <div class="yn-workspace-col">
             <header class="yn-topbar no-print">
                 <div class="yn-topbar-left">
-                    <button type="button" class="yn-icon-btn d-lg-none" id="yn-mobile-menu-btn" aria-label="Ouvrir la navigation">
+                    <button type="button" class="yn-icon-btn d-lg-none" id="yn-mobile-menu-btn" aria-label="Ouvrir la navigation" aria-controls="yn-sidebar" aria-expanded="false">
                         {{ icon('menu', 17) }}
                     </button>
                     <button type="button" class="yn-icon-btn d-none d-lg-inline-flex" id="yn-sidebar-collapse-btn" title="Réduire / développer la barre latérale">
