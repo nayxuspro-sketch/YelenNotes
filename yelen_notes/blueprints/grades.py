@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
@@ -16,16 +16,19 @@ from yelen_notes.models import (
     STATUS_OUVERTE,
     AcademicClass,
     ClassEnrollment,
+    CurriculumCoverageEntry,
     EvaluationPeriod,
     EstablishmentSettings,
     Grade,
     GradeHistory,
+    PedagogicalResource,
     StudentPeriodObservation,
     Subject,
 )
 from yelen_notes.security import (
     any_permission_required,
     get_accessible_grade_classes_query,
+    get_current_establishment_id,
     has_any_permission,
     is_multipostes_network_teacher,
     is_strictly_scoped_parent,
@@ -55,6 +58,12 @@ from yelen_notes.services.grade_service import (
 from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.services.offline_class_analysis import analyze_class_period
 from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
+from yelen_notes.services.pedagogical_library_service import PedagogicalLibraryError, resource_file_path
+from yelen_notes.services.remediation_assistant_service import (
+    build_remediation_plan,
+    match_library_resources,
+    normalize_tag,
+)
 
 grades_bp = Blueprint("grades", __name__)
 
@@ -479,6 +488,137 @@ def progress_remediation():
         subject_progress=subject_progress,
         signals=signals,
     )
+
+
+def _remediation_assistant_context() -> dict:
+    """Construit des pistes transparentes depuis les notes et la bibliothèque de l'établissement."""
+    selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
+    requested_class_id = request.args.get("class_id", type=int)
+    requested_period_id = request.args.get("period_id", type=int)
+    if requested_class_id is not None and (
+        selected_class is None or selected_class.id != requested_class_id
+    ):
+        abort(404)
+    if requested_period_id is not None and (
+        selected_period is None or selected_period.id != requested_period_id
+    ):
+        abort(404)
+    previous_period = None
+    advice_items = []
+    if selected_class is not None and selected_period is not None:
+        if selected_class.school_year_id != selected_period.school_year_id:
+            abort(404)
+        if not user_can_view_grade_class(current_user, selected_class.id):
+            abort(404)
+        limited_subject_ids = (
+            {
+                subject.id
+                for subject in selected_class.subjects
+                if user_can_view_subject(current_user, subject)
+            }
+            if is_subject_limited_teacher_for_class(current_user, selected_class)
+            else None
+        )
+        ordered_periods = [item for item in periods if item.school_year_id == selected_period.school_year_id]
+        period_index = next((index for index, item in enumerate(ordered_periods) if item.id == selected_period.id), -1)
+        if period_index > 0:
+            previous_period = ordered_periods[period_index - 1]
+        current_results = compute_period_class_results(selected_class, selected_period)
+        previous_results = (
+            compute_period_class_results(selected_class, previous_period)
+            if previous_period is not None
+            else None
+        )
+        signals = build_remediation_signals(
+            current_results, previous_results, subject_ids=limited_subject_ids
+        )
+        coverage_rows = CurriculumCoverageEntry.query.filter_by(
+            class_id=selected_class.id, status="TO_REVIEW"
+        ).all()
+        topics_by_subject: dict[int, list[str]] = {}
+        for entry in coverage_rows:
+            topics_by_subject.setdefault(entry.subject_id, []).append(entry.topic)
+        resources = PedagogicalResource.query.filter_by(
+            establishment_id=get_current_establishment_id(current_user)
+        ).order_by(PedagogicalResource.title, PedagogicalResource.id).all()
+        subjects_by_name = {
+            normalize_tag(subject.name): subject
+            for subject in selected_class.subjects
+            if limited_subject_ids is None or subject.id in limited_subject_ids
+        }
+        level_labels = (selected_class.level_label, selected_class.name)
+        for signal in signals:
+            subject = subjects_by_name.get(normalize_tag(signal.subject_name))
+            review_topics = topics_by_subject.get(subject.id, []) if subject else []
+            advice_items.append({
+                "signal": signal,
+                "plan": build_remediation_plan(signal),
+                "resources": match_library_resources(
+                    resources,
+                    level_labels=level_labels,
+                    subject_name=signal.subject_name,
+                    review_topics=review_topics,
+                ),
+            })
+
+    return {
+        "selected_year": selected_year,
+        "classes": classes,
+        "periods": periods,
+        "selected_class": selected_class,
+        "selected_period": selected_period,
+        "previous_period": previous_period,
+        "advice_items": advice_items,
+    }
+
+
+@grades_bp.route("/notes/assistant-remediation")
+@permission_required("grades.view", module="grades")
+def remediation_assistant():
+    """Assistant local à règles explicites; les décisions et actions restent à l'enseignant."""
+    context = _remediation_assistant_context()
+    return render_template("grades/remediation_assistant.html", **context)
+
+
+@grades_bp.route("/notes/assistant-remediation/ressource/<int:resource_id>")
+@permission_required("grades.view", module="grades")
+def remediation_assistant_resource(resource_id: int):
+    """Télécharge seulement une ressource recommandée pour une classe accessible et sa période."""
+    context = _remediation_assistant_context()
+    selected_class = context["selected_class"]
+    selected_period = context["selected_period"]
+    if selected_class is None or selected_period is None:
+        abort(404)
+    recommended = any(
+        match.resource.id == resource_id
+        for item in context["advice_items"]
+        for match in item["resources"]
+    )
+    if not recommended:
+        abort(404)
+    resource = PedagogicalResource.query.filter_by(
+        id=resource_id,
+        establishment_id=get_current_establishment_id(current_user),
+    ).first_or_404()
+    try:
+        path = resource_file_path(
+            current_app.config["RUNTIME_PATHS"],
+            resource.establishment_id,
+            resource.storage_key,
+        )
+    except PedagogicalLibraryError:
+        abort(404)
+    if not path.is_file():
+        abort(404)
+    response = send_file(
+        path,
+        mimetype=resource.media_type,
+        as_attachment=True,
+        download_name=resource.original_filename,
+        conditional=True,
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @grades_bp.route("/notes/api/cellule", methods=["POST"])

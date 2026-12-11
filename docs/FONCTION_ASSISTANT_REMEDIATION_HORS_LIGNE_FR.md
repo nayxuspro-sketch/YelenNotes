@@ -1,0 +1,35 @@
+# Assistant de remédiation pédagogique hors ligne
+
+## Disponibilité et accès
+
+Cette fonction est réservée à une licence **Multiposte Réseau valide**; les surcharges de matrice ne peuvent pas l'activer en Monoposte. Elle est visible aux comptes qui ont déjà le droit `grades.view`, et les classes/matières restent limitées par le RBAC et les affectations de l'utilisateur. Les enseignants réseau voient seulement les classes et matières qui leur sont attribuées.
+
+## Règles explicites
+
+L'assistant réutilise les notes numériques calculées par YelenNotes et présente les règles qui ont produit chaque repère :
+
+1. note inférieure à **50 % du barème de référence**;
+2. baisse d'au moins **15 points de pourcentage** entre la période choisie et la précédente, pour le même élève et la même matière.
+
+Les absences, dispenses et notes manquantes ne sont pas interprétées. Si aucun seuil n'est franchi, la page le dit sans conclure que tous les apprentissages sont acquis. Les seuils sont des repères de tri à discuter, pas une mesure diagnostique.
+
+## Pistes proposées
+
+Pour chaque repère, le système propose des étapes non prescriptives selon la matière (expliquer une démarche, travailler un court texte, ou vérifier une notion par un exemple et des exercices progressifs). Les ressources pédagogiques ne sont suggérées que si leur établissement, matière et niveau concordent avec la classe. Une notion signalée « à reprendre » dans le suivi de programme est priorisée par correspondance exacte après normalisation des accents; les ressources générales sans notion étiquetée sont indiquées comme telles. Aucune correspondance approximative ou inférence IA n'est présentée comme certaine.
+
+Un téléchargement déclenché depuis l'assistant est restreint à la ressource effectivement recommandée pour une classe accessible et une période sélectionnée; l'accès générique à la bibliothèque n'est pas accordé par ce seul lien.
+
+## Contrôle humain et confidentialité
+
+L'enseignant vérifie les notes, la situation et la pertinence des propositions, puis choisit lui-même s'il réalise une activité. L'assistant ne modifie aucune note, ne crée pas de plan d'action enregistré, ne classe pas les élèves et n'envoie pas leurs données sur Internet. Les règles et correspondances sont calculées localement à chaque consultation; aucune donnée d'analyse supplémentaire n'est conservée.
+
+## Limites MVP
+
+- Aucun programme de notions officiel n'est fourni; la qualité du suivi dépend de l'étiquetage local des ressources et des notions.
+- Les étiquettes matière/niveau sont comparées après normalisation simple; les différences de vocabulaire ne sont pas devinées.
+- Les pistes génériques ne remplacent ni l'observation de classe, ni un échange avec l'élève, ni l'expertise pédagogique.
+- La fonction nécessite des résultats numériques et une licence Multiposte Réseau active; la comparaison n'existe qu'à partir de la deuxième période disponible.
+
+## Recette
+
+Les tests automatisés couvrent les seuils, les correspondances de ressources, le périmètre de classe, le téléchargement limité, le rendu réseau et le refus en Monoposte même en cas de surcharge administrative. Ils ne remplacent pas les essais métier avec des enseignants et ressources réelles.
