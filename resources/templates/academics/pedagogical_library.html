@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Bibliothèque pédagogique{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Bibliothèque pédagogique</h1>
+        <p class="text-muted small mb-0">Retrouvez et partagez hors ligne des fiches, exercices et audios classés par niveau et matière.</p>
+    </div>
+    {% if can_export and resources %}
+    <a class="btn btn-outline-primary" href="{{ url_for('pedagogical_library.export_package', q=search, level=selected_level, subject=selected_subject) }}">
+        {{ icon('package', 16) }} Exporter le résultat en paquet
+    </a>
+    {% endif %}
+</div>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('pedagogical_library.index') }}" class="row g-3 align-items-end">
+            <div class="col-lg-5">
+                <label class="form-label" for="library-search">Recherche</label>
+                <input class="form-control" id="library-search" type="search" name="q" value="{{ search }}" placeholder="Titre, description ou notion">
+            </div>
+            <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="library-level">Niveau</label>
+                <select class="form-select" id="library-level" name="level">
+                    <option value="">Tous les niveaux</option>
+                    {% for level in levels %}<option value="{{ level }}" {% if selected_level == level %}selected{% endif %}>{{ level }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="library-subject">Matière</label>
+                <select class="form-select" id="library-subject" name="subject">
+                    <option value="">Toutes les matières</option>
+                    {% for subject in subjects %}<option value="{{ subject }}" {% if selected_subject == subject %}selected{% endif %}>{{ subject }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-lg-2 d-flex gap-2">
+                <button class="btn btn-primary flex-grow-1" type="submit">Filtrer</button>
+                <a class="btn btn-outline-secondary" href="{{ url_for('pedagogical_library.index') }}" aria-label="Effacer les filtres">{{ icon('x', 16) }}</a>
+            </div>
+        </form>
+    </div>
+</section>
+
+{% if can_add %}
+<div class="row g-3 mb-4">
+    <div class="col-xl-7">
+        <section class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">{{ icon('plus', 16) }} Ajouter une ressource</div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('pedagogical_library.add_resource') }}" enctype="multipart/form-data" class="row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-6">
+                        <label class="form-label" for="library-title">Titre</label>
+                        <input class="form-control" id="library-title" name="title" maxlength="160" required placeholder="Ex. Exercices sur les fractions">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="library-level-new">Niveau</label>
+                        <input class="form-control" id="library-level-new" name="educational_level" maxlength="80" required placeholder="Ex. CM2">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label" for="library-subject-new">Matière</label>
+                        <input class="form-control" id="library-subject-new" name="subject" maxlength="100" required placeholder="Ex. Mathématiques">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="library-notion">Notion du programme <span class="text-muted">(facultatif)</span></label>
+                        <input class="form-control" id="library-notion" name="notion" maxlength="160" placeholder="Ex. Fractions équivalentes">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="library-file">Fichier</label>
+                        <input class="form-control" id="library-file" name="resource_file" type="file" accept=".pdf,.png,.jpg,.jpeg,.mp3,.wav,.ogg" required>
+                        <div class="form-text">PDF, image ou audio · 25 Mio maximum. N’ajoutez que des contenus que vous avez le droit de conserver et de partager.</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="library-description">Description <span class="text-muted">(facultative)</span></label>
+                        <textarea class="form-control" id="library-description" name="description" rows="2" maxlength="500" placeholder="Quelques mots pour aider les collègues à choisir cette ressource."></textarea>
+                    </div>
+                    <div class="col-12 text-end"><button class="btn btn-primary" type="submit">{{ icon('upload', 15) }} Ajouter à la bibliothèque</button></div>
+                </form>
+            </div>
+        </section>
+    </div>
+    <div class="col-xl-5">
+        <section class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">{{ icon('folder-symlink', 16) }} Partager par USB ou réseau local</div>
+            <div class="card-body d-flex flex-column">
+                <p class="small text-muted">Exportez les ressources filtrées dans un paquet, puis importez ce même fichier ZIP sur un autre poste. Les doublons déjà présents seront ignorés.</p>
+                <form method="post" action="{{ url_for('pedagogical_library.import_package') }}" enctype="multipart/form-data" class="mt-auto">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="form-label" for="library-package">Importer un paquet pédagogique</label>
+                    <input class="form-control mb-3" id="library-package" name="package_file" type="file" accept=".zip" required>
+                    <button class="btn btn-outline-primary w-100" type="submit">{{ icon('download', 15) }} Vérifier et importer le paquet</button>
+                </form>
+                <div class="form-text mt-2">Paquet jusqu’à 64 Mio. Il est contrôlé avant import; aucun fichier n’est exécuté.</div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endif %}
+
+<section class="card">
+    <div class="yn-table-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="fw-semibold">Ressources disponibles <span class="text-muted fw-normal">({{ resources|length }} affichée{{ 's' if resources|length != 1 }})</span></div>
+        {% if can_export and resources %}<a class="btn btn-sm btn-outline-primary" href="{{ url_for('pedagogical_library.export_package', q=search, level=selected_level, subject=selected_subject) }}">{{ icon('package', 14) }} Exporter</a>{% endif %}
+    </div>
+    {% if resources %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Ressource</th><th>Niveau · matière</th><th>Notion</th><th>Type · taille</th><th>Ajoutée par</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                {% for resource in resources %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ resource.title }}</div>
+                        <div class="small text-muted">{{ resource.original_filename }}</div>
+                        {% if resource.description %}<div class="small mt-1">{{ resource.description }}</div>{% endif %}
+                    </td>
+                    <td><span class="badge text-bg-light border">{{ resource.educational_level }}</span><div class="small mt-1">{{ resource.subject }}</div></td>
+                    <td>{{ resource.notion or '—' }}</td>
+                    <td><span class="badge text-bg-light border">{{ resource.file_extension[1:]|upper }}</span><div class="small text-muted mt-1">{{ resource.file_size|filesizeformat(true) }}</div></td>
+                    <td class="small">{{ resource.created_by.full_name }}<div class="text-muted">{{ resource.created_at.strftime('%d/%m/%Y') }}</div></td>
+                    <td class="text-end text-nowrap">
+                        <a class="btn btn-sm btn-outline-primary" href="{{ url_for('pedagogical_library.download_resource', resource_id=resource.id) }}" aria-label="Télécharger {{ resource.title }}">{{ icon('download', 14) }}</a>
+                        {% if can_manage or (can_add and resource.created_by_id == current_user.id) %}
+                        <form method="post" action="{{ url_for('pedagogical_library.delete_resource', resource_id=resource.id) }}" class="d-inline" onsubmit="return confirm('Retirer cette ressource de la bibliothèque ?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="Supprimer {{ resource.title }}">{{ icon('trash-2', 14) }}</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="card-body">{{ empty_state('library', 'Aucune ressource pour ces filtres', 'Ajoutez une première fiche, un exercice ou un audio, ou importez un paquet partagé par une autre école.') }}</div>
+    {% endif %}
+</section>
+{% endblock %}

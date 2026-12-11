@@ -1,0 +1,9 @@
+OviCloud Notes v1.6.0 — version candidate
+
+- Ajoute une bibliothèque pédagogique locale, partageable hors ligne par paquets ZIP via USB ou réseau local.
+- Classe les ressources par niveau, matière et notion; prend en charge les PDF, images PNG/JPEG et audios MP3/WAV/OGG.
+- Contrôle les formats, tailles et empreintes; isole les fichiers par établissement et applique les permissions RBAC.
+- Intègre les ressources aux sauvegardes natives et à leur restauration.
+- Ajoute la migration Alembic u1d2e3f4a5b6.
+
+Vérification en développement : suite complète réussie (231 tests). Version candidate non publiée; la recette métier, la validation du paquet ONEDIR, les contrôles prépublication et la signature restent à effectuer avant toute diffusion.
