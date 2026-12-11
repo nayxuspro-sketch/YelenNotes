@@ -1,0 +1,6 @@
+OviCloud Notes v1.5.3
+
+- Améliore la fiche imprimée « Couverture du programme » : le visa du responsable de cycle est placé à droite au post-primaire et au secondaire.
+- Conserve les visas du titulaire et du responsable de cycle sur la fiche du primaire.
+
+Mise à jour signée, avec conservation des données, de la configuration et de la licence locales.
