@@ -80,6 +80,7 @@ LICENSE_FEATURES: tuple[dict[str, object], ...] = (
         _sub("grades.class_balance", "Bilan trimestriel", "Consultation des bilans de notes par classe."),
         _sub("grades.print_sheets", "Relevés de notes", "Impression des relevés de notes et grilles vierges."),
         _sub("grades.remediation", "Progression et remédiation", "Suivi des progrès et actions de remédiation."),
+        _sub("grades.remediation_assistant", "Assistant de remédiation hors ligne", "Pistes déterministes à partir des notes et ressources locales; réservé à la licence Multiposte Réseau."),
         _sub("grades.observations", "Observations", "Saisie des observations de période."),
         _sub("grades.history", "Historique des notes", "Consultation de l'historique des résultats."),
         _sub("grades.photo_scanning", "Saisie papier par photo", "Préremplissage hors ligne de grilles QCM, avec vérification avant enregistrement.")),
@@ -132,6 +133,7 @@ LICENSE_FEATURES: tuple[dict[str, object], ...] = (
 
 _FEATURES_BY_CODE: dict[str, dict[str, object]] = {}
 _SUBFEATURE_PARENT: dict[str, str] = {}
+_MULTIPOSTE_ONLY_FEATURES = {"grades.remediation_assistant", "timetables"}
 for _item in LICENSE_FEATURES:
     _FEATURES_BY_CODE[str(_item["code"])] = _item
     for _child in _item["subfeatures"]:
@@ -169,6 +171,8 @@ _ENDPOINT_FEATURES: dict[str, str] = {
     "grades.print_subject_grade_sheet": "grades.print_sheets",
     "grades.print_blank_subject_grade_sheet": "grades.print_sheets",
     "grades.progress_remediation": "grades.remediation",
+    "grades.remediation_assistant": "grades.remediation_assistant",
+    "grades.remediation_assistant_resource": "grades.remediation_assistant",
     "grades.period_observations": "grades.observations",
     "grades.grade_history_view": "grades.history",
     "students.student_registry": "student_management.registry",
@@ -330,6 +334,8 @@ def _base_enabled(feature_code: str, license_type: str) -> bool:
     feature = _FEATURES_BY_CODE.get(feature_code)
     if feature is None:
         return False
+    if feature_code in _MULTIPOSTE_ONLY_FEATURES:
+        return license_type == LICENSE_MULTIPOSTE
     parent_code = _SUBFEATURE_PARENT.get(feature_code)
     if parent_code:
         feature = _FEATURES_BY_CODE[parent_code]
@@ -341,8 +347,8 @@ def is_feature_enabled(feature_code: str, license_type: str | None = None) -> bo
     if feature_code not in _FEATURES_BY_CODE:
         return False
     resolved_type = _validated_license_type(license_type)
-    # Module contractuel : aucun override de matrice ne peut l'activer en monoposte.
-    if feature_code == "timetables" and resolved_type != LICENSE_MULTIPOSTE:
+    # Modules contractuels : aucun override de matrice ne peut les activer en monoposte.
+    if feature_code in _MULTIPOSTE_ONLY_FEATURES and resolved_type != LICENSE_MULTIPOSTE:
         return False
     overrides = _feature_overrides(resolved_type)
     parent_code = _SUBFEATURE_PARENT.get(feature_code)
@@ -373,6 +379,8 @@ def get_feature_matrix(license_type: str) -> list[dict[str, object]]:
         for child in item["subfeatures"]:
             child_code = str(child["code"])
             checked = overrides.get(child_code, _base_enabled(child_code, license_type))
+            if child_code in _MULTIPOSTE_ONLY_FEATURES and license_type != LICENSE_MULTIPOSTE:
+                checked = False
             subfeatures.append({
                 **child,
                 "enabled": checked,

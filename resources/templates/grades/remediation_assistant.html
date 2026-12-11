@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Assistant de remédiation{% endblock %}
+{% block content %}
+<div class="container-fluid py-4 remediation-assistant">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="text-uppercase small fw-bold text-primary mb-1">Outil local · Multiposte Réseau</div>
+      <h1 class="h3 mb-2">Assistant de remédiation hors ligne</h1>
+      <p class="text-secondary mb-0">Des repères fondés sur des seuils visibles et des ressources de votre établissement. Aucune décision n'est prise à la place de l'enseignant.</p>
+    </div>
+  </div>
+
+  <div class="alert alert-info" role="note">
+    <strong>Comment lire ces pistes ?</strong>
+    <ul class="mb-0 mt-2">
+      <li>Un résultat numérique inférieur à 50 % du barème de référence déclenche un repère.</li>
+      <li>Une baisse d'au moins 15 points de pourcentage par rapport à la période précédente déclenche un second repère.</li>
+      <li>Les absences, dispenses et notes manquantes ne sont pas interprétées. Ces règles ne constituent ni un diagnostic ni une étiquette sur l'élève.</li>
+      <li>Les activités sont des suggestions à vérifier et adapter. Aucun résultat ni plan d'action n'est enregistré automatiquement.</li>
+    </ul>
+  </div>
+
+  <form method="get" class="card card-body shadow-sm mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-6">
+        <label class="form-label" for="class_id">Classe autorisée</label>
+        <select class="form-select" id="class_id" name="class_id" required>
+          {% for academic_class in classes %}
+          <option value="{{ academic_class.id }}" {% if selected_class and selected_class.id == academic_class.id %}selected{% endif %}>{{ academic_class.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label" for="period_id">Période</label>
+        <select class="form-select" id="period_id" name="period_id" required>
+          {% for period in periods %}
+          <option value="{{ period.id }}" {% if selected_period and selected_period.id == period.id %}selected{% endif %}>{{ period.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit">Analyser</button></div>
+    </div>
+    {% if not classes or not periods %}<p class="text-secondary mt-3 mb-0">Aucune classe ou période accessible pour l'année scolaire sélectionnée.</p>{% endif %}
+  </form>
+
+  {% if selected_class and selected_period %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h5 mb-0">{{ selected_class.name }} · {{ selected_period.name }}</h2>
+    {% if previous_period %}<span class="badge text-bg-light">Comparaison : {{ previous_period.short_code }}</span>{% else %}<span class="badge text-bg-light">Pas de période précédente comparable</span>{% endif %}
+  </div>
+
+  {% if advice_items %}
+    <div class="d-grid gap-3">
+    {% for item in advice_items %}
+      {% set signal = item.signal %}
+      <article class="card shadow-sm">
+        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><span class="badge text-bg-secondary me-2">N° {{ signal.roll_number }}</span><strong>{{ signal.student_name }}</strong><span class="badge text-bg-light ms-2">{{ signal.subject_name }}</span></div>
+          <span class="fw-semibold">{{ signal.current_score|dec_fr(2) }} / {{ signal.reference_scale|dec_fr(2) }} · {{ signal.score_percent|dec_fr(0) }} %</span>
+        </div>
+        <div class="card-body">
+          <div class="row g-4">
+            <section class="col-lg-5">
+              <h3 class="h6">Pourquoi cette situation apparaît</h3>
+              {% if item.plan.rules %}
+              <ul class="mb-0">
+                {% for rule in item.plan.rules %}<li class="mb-2"><strong>{{ rule.label }}.</strong> {{ rule.explanation }}</li>{% endfor %}
+              </ul>
+              {% endif %}
+              {% if signal.change_points is not none %}<p class="small text-secondary mt-2 mb-0">Période précédente : {{ signal.previous_score|dec_fr(2) }} / {{ signal.reference_scale|dec_fr(2) }}. Variation : {{ signal.change_points|dec_fr(0) }} points.</p>{% endif %}
+            </section>
+            <section class="col-lg-4">
+              <h3 class="h6">Piste d'activité — à adapter</h3>
+              <ol class="mb-0">{% for step in item.plan.steps %}<li class="mb-2">{{ step }}</li>{% endfor %}</ol>
+            </section>
+            <section class="col-lg-3">
+              <h3 class="h6">Ressources locales</h3>
+              {% if item.resources %}
+                <ul class="list-unstyled mb-0">
+                {% for match in item.resources %}
+                  <li class="mb-3">
+                    <a href="{{ url_for('grades.remediation_assistant_resource', resource_id=match.resource.id, class_id=selected_class.id, period_id=selected_period.id) }}" class="fw-semibold">{{ match.resource.title }}</a>
+                    {% if match.resource.notion %}<span class="badge text-bg-light ms-1">{{ match.resource.notion }}</span>{% endif %}
+                    <small class="d-block text-secondary">{{ match.reason }}</small>
+                  </li>
+                {% endfor %}
+                </ul>
+              {% else %}
+                <p class="small text-secondary mb-0">Aucune ressource avec matière et niveau concordants (et notion de reprise, si renseignée) n'a été trouvée. Vous pouvez suivre la piste générale ou enrichir la bibliothèque.</p>
+              {% endif %}
+            </section>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-success"><strong>Aucun repère ne franchit les seuils affichés pour cette période.</strong> Cela ne signifie pas que tous les besoins d'apprentissage sont couverts; le jugement professionnel de l'enseignant reste essentiel.</div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
