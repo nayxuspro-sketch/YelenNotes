@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/ui.html" import icon %}
 {% block title %}Assistant de remédiation{% endblock %}
 {% block content %}
 <div class="container-fluid py-4 remediation-assistant">
@@ -45,8 +46,13 @@
 
   {% if selected_class and selected_period %}
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h2 class="h5 mb-0">{{ selected_class.name }} · {{ selected_period.name }}</h2>
-    {% if previous_period %}<span class="badge text-bg-light">Comparaison : {{ previous_period.short_code }}</span>{% else %}<span class="badge text-bg-light">Pas de période précédente comparable</span>{% endif %}
+    <div>
+      <h2 class="h5 mb-1">{{ selected_class.name }} · {{ selected_period.name }}</h2>
+      {% if previous_period %}<span class="badge text-bg-light">Comparaison : {{ previous_period.short_code }}</span>{% else %}<span class="badge text-bg-light">Pas de période précédente comparable</span>{% endif %}
+    </div>
+    <button type="button" class="btn btn-outline-primary no-print" onclick="window.print()">
+      {{ icon('printer', 16) }} Imprimer la fiche
+    </button>
   </div>
 
   {% if advice_items %}
@@ -98,5 +104,120 @@
     <div class="alert alert-success"><strong>Aucun repère ne franchit les seuils affichés pour cette période.</strong> Cela ne signifie pas que tous les besoins d'apprentissage sont couverts; le jugement professionnel de l'enseignant reste essentiel.</div>
   {% endif %}
   {% endif %}
+
+  {% if selected_class and selected_period %}
+  <section class="remediation-printout" aria-label="Fiche imprimable de remédiation">
+    <header class="remediation-print-head">
+      <div class="remediation-print-brand">
+        <img src="{{ url_for('static', filename='images/ovicloud-logo.png') }}" alt="OviCloud Notes">
+        <div><strong>OviCloud Notes</strong><span>Accompagner les apprentissages</span></div>
+      </div>
+      <div class="remediation-print-classmark">FICHE PÉDAGOGIQUE<br><b>CONFIDENTIELLE</b></div>
+    </header>
+
+    <div class="remediation-print-title">
+      <span>OUTIL LOCAL D’AIDE À LA DÉCISION</span>
+      <h1>Fiche de remédiation</h1>
+      <p>Repères de progression et pistes de travail à examiner avec l’élève</p>
+    </div>
+
+    <div class="remediation-print-meta">
+      <div><span>CLASSE</span><strong>{{ selected_class.name }}</strong></div>
+      <div><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label if selected_year else '—' }}</strong></div>
+      <div><span>PÉRIODE</span><strong>{{ selected_period.name }}</strong></div>
+      <div><span>COMPARAISON</span><strong>{{ previous_period.short_code if previous_period else 'Non disponible' }}</strong></div>
+    </div>
+
+    <section class="remediation-print-rules">
+      <div class="remediation-print-rules-title"><span>RÈGLES TRANSPARENTES</span><small>Ces seuils signalent des situations à regarder; ils ne constituent pas un diagnostic.</small></div>
+      <div class="remediation-print-rule"><b>01</b><span>Résultat inférieur à <strong>50 %</strong> du barème de référence.</span></div>
+      <div class="remediation-print-rule"><b>02</b><span>Baisse d’au moins <strong>15 points</strong> entre deux périodes pour le même élève et la même matière.</span></div>
+      <div class="remediation-print-rules-foot">Absences, dispenses et notes manquantes exclus. Toute proposition est à vérifier et adapter par l’enseignant.</div>
+    </section>
+
+    <div class="remediation-print-countline">
+      <strong>{{ advice_items|length }} situation(s) à examiner</strong>
+      <span>Éditée le {{ generated_on.strftime('%d/%m/%Y') }} · Date de séance : __________________</span>
+    </div>
+
+    {% if advice_items %}
+      <div class="remediation-print-list">
+      {% for item in advice_items %}
+        {% set signal = item.signal %}
+        <article class="remediation-print-card">
+          <header class="remediation-print-student">
+            <span class="remediation-print-index">{{ '%02d'|format(loop.index) }}</span>
+            <div class="remediation-print-identity">
+              <h2>{{ signal.student_name }}</h2>
+              <span>N° {{ signal.roll_number }} <i>·</i> {{ signal.subject_name }}</span>
+            </div>
+            <div class="remediation-print-score"><strong>{{ signal.score_percent|dec_fr(0) }}<small>%</small></strong><span>{{ signal.current_score|dec_fr(2) }} / {{ signal.reference_scale|dec_fr(2) }}</span></div>
+          </header>
+
+          <div class="remediation-print-columns">
+            <section class="remediation-print-section">
+              <h3><span>1</span> Repère observé</h3>
+              <ul>
+                {% for rule in item.plan.rules %}<li><strong>{{ rule.label }}.</strong> {{ rule.explanation }}</li>{% endfor %}
+              </ul>
+              {% if signal.change_points is not none %}<p class="remediation-print-previous">Période précédente : {{ signal.previous_score|dec_fr(2) }} / {{ signal.reference_scale|dec_fr(2) }} · Variation {{ signal.change_points|dec_fr(0) }} points.</p>{% endif %}
+            </section>
+
+            <section class="remediation-print-section">
+              <h3><span>2</span> Piste d’activité à adapter</h3>
+              <ol>{% for step in item.plan.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+            </section>
+          </div>
+
+          <section class="remediation-print-resources">
+            <h3><span>3</span> Ressource(s) locale(s) suggérée(s)</h3>
+            {% if item.resources %}
+              <ul>{% for match in item.resources %}<li><strong>{{ match.resource.title }}</strong>{% if match.resource.notion %}<span class="remediation-print-topic">{{ match.resource.notion }}</span>{% endif %}<small>{{ match.reason }}</small></li>{% endfor %}</ul>
+            {% else %}<p>Aucune ressource concordante trouvée. La piste générale peut être adaptée ou la bibliothèque enrichie.</p>{% endif %}
+          </section>
+
+          <div class="remediation-print-notes">
+            <span>OBSERVATION / SUITE CONVENUE</span>
+            <i></i><i></i>
+            <div><span>Date de suivi :</span><i></i><span>Visa enseignant :</span><i></i></div>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+    {% else %}
+      <div class="remediation-print-empty"><strong>Aucun repère ne franchit les seuils pour cette période.</strong><span>Les notes manquantes, absences et dispenses sont exclues. Le jugement professionnel reste essentiel.</span></div>
+    {% endif %}
+
+    <footer class="remediation-print-footer">
+      <span>Support de travail pédagogique · Ne constitue ni un diagnostic ni une décision automatisée.</span>
+      <strong>À conserver dans un espace réservé aux personnes autorisées.</strong>
+    </footer>
+  </section>
+  {% endif %}
 </div>
+
+<style>
+.remediation-printout{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm 12mm 16mm;@bottom-right{content:"OviCloud Notes · " counter(page) "/" counter(pages);color:#62717a;font:8pt Arial,sans-serif}}
+  html,body{background:#fff!important;color:#203743!important;font-family:Arial,Helvetica,sans-serif!important;font-size:9pt!important}
+  .yn-app-shell,.yn-workspace-col,.yn-main-content,main{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+  .remediation-assistant{display:block!important;width:100%!important;margin:0!important;padding:0!important}
+  .remediation-assistant>:not(.remediation-printout){display:none!important}
+  .remediation-printout{display:block!important;color:#203743!important}
+  .remediation-print-head{display:flex;justify-content:space-between;align-items:center;padding:0 0 4mm;border-bottom:1.6pt solid #19523c}
+  .remediation-print-brand{display:flex;align-items:center;gap:3mm}.remediation-print-brand img{width:19mm;height:19mm;object-fit:contain}.remediation-print-brand div{display:flex;flex-direction:column;gap:1mm}.remediation-print-brand strong{color:#14452f;font-size:12pt;letter-spacing:-.03em}.remediation-print-brand span{color:#62717a;font-size:8pt}
+  .remediation-print-classmark{text-align:right;color:#60717a;font-size:7pt;font-weight:700;letter-spacing:.1em;line-height:1.7}.remediation-print-classmark b{color:#a34439}
+  .remediation-print-title{padding:5mm 0 3mm;text-align:center}.remediation-print-title>span{color:#1874a8;font-size:7pt;font-weight:700;letter-spacing:.15em}.remediation-print-title h1{margin:1.5mm 0;color:#143d30;font-size:21pt;letter-spacing:-.04em}.remediation-print-title p{margin:0;color:#5f7078;font-size:9pt}
+  .remediation-print-meta{display:grid;grid-template-columns:1.1fr 1fr 1.1fr .8fr;gap:2mm;margin:2mm 0 3mm}.remediation-print-meta>div{display:flex;min-height:14mm;flex-direction:column;justify-content:center;gap:1mm;padding:2mm 2.5mm;border:1px solid #dce5e3;border-radius:1.5mm;background:#f7faf8!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-meta span{color:#71817f;font-size:6.5pt;font-weight:700;letter-spacing:.09em}.remediation-print-meta strong{color:#1a3d31;font-size:9pt}
+  .remediation-print-rules{display:grid;grid-template-columns:1fr 1fr;gap:1.5mm 3mm;margin:0 0 3mm;padding:2.5mm 3mm;border:1px solid #d8e6df;border-left:3px solid #21815b;border-radius:1mm;background:#f5faf7!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-rules-title{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:3mm}.remediation-print-rules-title>span{color:#18533b;font-size:7pt;font-weight:800;letter-spacing:.1em}.remediation-print-rules-title small{color:#687974;font-size:7pt}.remediation-print-rule{display:flex;align-items:flex-start;gap:2mm;color:#415750;font-size:7.5pt;line-height:1.35}.remediation-print-rule>b{color:#208258;font-size:8pt}.remediation-print-rules-foot{grid-column:1/-1;padding-top:1.2mm;border-top:1px solid #dce9e2;color:#6c7c76;font-size:7pt}
+  .remediation-print-countline{display:flex;justify-content:space-between;gap:3mm;margin:0 0 2mm;padding:0 0 1.5mm;border-bottom:1px solid #bfcfca;color:#5f7078;font-size:7.5pt}.remediation-print-countline strong{color:#204a38;font-size:8pt}
+  .remediation-print-list{display:flex;flex-direction:column;gap:3mm}.remediation-print-card{break-inside:avoid;page-break-inside:avoid;margin:0 0 1mm;padding:3mm;border:1px solid #d9e2df;border-radius:1.5mm;background:#fff}.remediation-print-student{display:grid;grid-template-columns:8mm 1fr 26mm;align-items:center;gap:2.5mm;padding:0 0 2mm;border-bottom:1px solid #e3eae7}.remediation-print-index{display:grid;width:7mm;height:7mm;place-items:center;border-radius:1.5mm;background:#e9f3ed!important;color:#17623f;font-size:8pt;font-weight:800;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-identity h2{margin:0;color:#1a382e;font-size:12pt;font-weight:700}.remediation-print-identity>span{color:#63756d;font-size:7.5pt}.remediation-print-identity i{padding:0 1mm;color:#9ca9a3;font-style:normal}.remediation-print-score{text-align:right}.remediation-print-score strong{display:block;color:#12603e;font-size:18pt;line-height:1}.remediation-print-score strong small{font-size:9pt}.remediation-print-score>span{display:block;margin-top:1mm;color:#6c7b75;font-size:7pt}
+  .remediation-print-columns{display:grid;grid-template-columns:1fr 1fr;gap:4mm;padding:2.5mm 0}.remediation-print-section h3,.remediation-print-resources h3{display:flex;align-items:center;gap:1.5mm;margin:0 0 1.5mm;color:#244b3b;font-size:8pt;font-weight:800}.remediation-print-section h3>span,.remediation-print-resources h3>span{display:grid;width:5mm;height:5mm;place-items:center;border:1px solid #cddfd5;border-radius:50%;color:#18734d;font-size:7pt}.remediation-print-section ul,.remediation-print-section ol,.remediation-print-resources ul{margin:0;padding-left:4mm;color:#425750;font-size:7.5pt;line-height:1.4}.remediation-print-section li,.remediation-print-resources li{margin-bottom:1mm}.remediation-print-section li::marker{color:#398461}.remediation-print-previous{margin:1mm 0 0;color:#71817a;font-size:6.8pt}
+  .remediation-print-resources{padding:2mm 0;border-top:1px solid #e4eae7}.remediation-print-resources ul{display:grid;grid-template-columns:1fr 1fr;gap:1mm 4mm;list-style:none;padding-left:0}.remediation-print-resources li{display:grid;grid-template-columns:1fr auto;gap:.5mm 2mm;align-items:baseline}.remediation-print-resources li>strong{color:#285640;font-size:7.5pt}.remediation-print-topic{padding:.4mm 1.2mm;border-radius:1mm;background:#edf5f8!important;color:#286685;font-size:6.5pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-resources li small{grid-column:1/-1;color:#73817c;font-size:6.5pt}.remediation-print-resources>p{margin:0;color:#71817a;font-size:7pt}
+  .remediation-print-notes{display:grid;grid-template-columns:1fr;gap:1.2mm;padding-top:1.5mm;border-top:1px dashed #c9d4cf}.remediation-print-notes>span{color:#708079;font-size:6.5pt;font-weight:800;letter-spacing:.08em}.remediation-print-notes>i{height:5mm;border-bottom:1px solid #d2dbd7}.remediation-print-notes>div{display:flex;align-items:center;gap:2mm;margin-top:1mm;color:#6a7973;font-size:6.5pt}.remediation-print-notes>div i{width:32mm;height:5mm;border-bottom:1px solid #cbd6d0}
+  .remediation-print-empty{display:grid;gap:2mm;padding:8mm;border:1px dashed #b9d1c3;border-radius:2mm;text-align:center;background:#f5faf7!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.remediation-print-empty strong{color:#1c5b3d;font-size:12pt}.remediation-print-empty span{color:#62736b;font-size:9pt}
+  .remediation-print-footer{display:flex;justify-content:space-between;gap:4mm;margin-top:4mm;padding-top:2mm;border-top:1px solid #cbd6d0;color:#75817c;font-size:6.5pt}.remediation-print-footer strong{color:#586d61;font-weight:700}
+}
+</style>
 {% endblock %}
