@@ -164,6 +164,16 @@
                 </div>
                 {% endif %}
 
+                {% if feature_enabled('pedagogical_library') and can_perm('library.view') %}
+                <div class="yn-nav-category">Ressources</div>
+                <div class="yn-nav-item">
+                    <a href="{{ url_for('pedagogical_library.index') }}" class="yn-nav-link {% if ep.startswith('pedagogical_library.') %}active{% endif %}" title="Bibliothèque pédagogique">
+                        {{ icon('book-open', 17) }}
+                        <span class="yn-nav-label">Bibliothèque pédagogique</span>
+                    </a>
+                </div>
+                {% endif %}
+
                 <!-- 5. Évaluations et notes -->
                 {% if (feature_enabled('grades.entry') or feature_enabled('grades.class_balance') or feature_enabled('grades.print_sheets') or feature_enabled('grades.remediation') or feature_enabled('grades.observations') or feature_enabled('grades.history')) and can_perm('grades.view') %}
                 {% set grp_grades_open = ep.startswith('grades.') %}

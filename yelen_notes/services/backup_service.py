@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import sqlite3
 import stat
@@ -35,11 +36,15 @@ class BackupVerification:
 MAX_BACKUP_ARCHIVE_MEMBERS = 2048
 MAX_BACKUP_UNCOMPRESSED_BYTES = 512 * 1024 * 1024
 MAX_BACKUP_LOGO_BYTES = 16 * 1024 * 1024
+MAX_BACKUP_LIBRARY_FILE_BYTES = 25 * 1024 * 1024
+_LIBRARY_BACKUP_PATH_RE = re.compile(
+    r"^documents/bibliotheque_pedagogique/[1-9][0-9]*/[0-9a-f]{32}\.(?:pdf|png|jpe?g|mp3|wav|ogg)$"
+)
 
 
 def _validated_backup_members(
     zf: zipfile.ZipFile,
-) -> tuple[zipfile.ZipInfo, zipfile.ZipInfo, list[zipfile.ZipInfo]]:
+) -> tuple[zipfile.ZipInfo, zipfile.ZipInfo, list[zipfile.ZipInfo], list[zipfile.ZipInfo]]:
     """Accepte la structure de sauvegarde connue et rejette les chemins ZIP dangereux."""
     infos = zf.infolist()
     if not infos or len(infos) > MAX_BACKUP_ARCHIVE_MEMBERS:
@@ -51,6 +56,7 @@ def _validated_backup_members(
     manifest_info = None
     database_names = {"database/ecole.db", "database/postgresql.jsonl"}
     logo_infos: list[zipfile.ZipInfo] = []
+    library_infos: list[zipfile.ZipInfo] = []
 
     for info in infos:
         raw_name = info.filename
@@ -91,6 +97,14 @@ def _validated_backup_members(
             database_info = info
         elif name == "manifest.json":
             manifest_info = info
+        elif name.startswith("documents/"):
+            if (
+                not _LIBRARY_BACKUP_PATH_RE.fullmatch(name)
+                or info.file_size < 1
+                or info.file_size > MAX_BACKUP_LIBRARY_FILE_BYTES
+            ):
+                raise BackupError("Archive rejetée : chemin ou taille de ressource pédagogique invalide.")
+            library_infos.append(info)
         elif name.startswith("logos/"):
             logo_name = name.removeprefix("logos/")
             reserved_names = {
@@ -118,13 +132,57 @@ def _validated_backup_members(
         raise BackupError("Archive non reconnue : base ou manifeste manquant.")
     if manifest_info.file_size > 64 * 1024:
         raise BackupError("Archive rejetée : manifeste de sauvegarde trop volumineux.")
-    return database_info, manifest_info, logo_infos
+    return database_info, manifest_info, logo_infos, library_infos
 
 
 def _copy_zip_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     with zf.open(info, "r") as source, destination.open("wb") as target:
         shutil.copyfileobj(source, target, length=64 * 1024)
+
+
+def _add_pedagogical_library_files(zf: zipfile.ZipFile, documents_dir: Path) -> None:
+    """Ajoute uniquement des pièces jointes de la bibliothèque aux sauvegardes."""
+    library_root = documents_dir / "bibliotheque_pedagogique"
+    if not library_root.is_dir():
+        return
+    root_resolved = library_root.resolve()
+    count = 0
+    for item in library_root.rglob("*"):
+        if item.is_symlink():
+            raise BackupError("Sauvegarde refusée : lien symbolique dans la bibliothèque pédagogique.")
+        if not item.is_file():
+            continue
+        try:
+            relative = item.resolve().relative_to(root_resolved)
+        except ValueError as exc:
+            raise BackupError("Sauvegarde refusée : fichier pédagogique hors de son espace.") from exc
+        archive_name = f"documents/bibliotheque_pedagogique/{relative.as_posix()}"
+        size = item.stat().st_size
+        if not _LIBRARY_BACKUP_PATH_RE.fullmatch(archive_name) or size < 1 or size > MAX_BACKUP_LIBRARY_FILE_BYTES:
+            raise BackupError("Sauvegarde refusée : fichier pédagogique invalide ou trop volumineux.")
+        count += 1
+        if count > MAX_BACKUP_ARCHIVE_MEMBERS - 2:
+            raise BackupError("Sauvegarde refusée : trop de fichiers pédagogiques.")
+        zf.write(item, arcname=archive_name)
+
+
+def _restore_pedagogical_library_files(
+    zf: zipfile.ZipFile, library_infos: list[zipfile.ZipInfo], paths: RuntimePaths
+) -> None:
+    """Restaure les fichiers sous le seul répertoire de données de la bibliothèque."""
+    documents_root = paths.documents_dir.resolve()
+    base = (paths.documents_dir / "bibliotheque_pedagogique").resolve()
+    if base.parent != documents_root:
+        raise BackupError("Restauration refusée : espace de bibliothèque non sécurisé.")
+    for info in library_infos:
+        relative = Path(info.filename.removeprefix("documents/bibliotheque_pedagogique/"))
+        destination = (base / relative).resolve()
+        try:
+            destination.relative_to(base)
+        except ValueError as exc:
+            raise BackupError("Restauration refusée : chemin de ressource pédagogique hors limites.") from exc
+        _copy_zip_member(zf, info, destination)
 
 
 def _compute_sha256(file_path: Path) -> str:
@@ -239,6 +297,7 @@ def create_postgresql_backup(
                 for logo_file in paths.logos_dir.iterdir():
                     if logo_file.is_file() and not logo_file.is_symlink():
                         zf.write(logo_file, arcname=f"logos/{logo_file.name}")
+            _add_pedagogical_library_files(zf, paths.documents_dir)
 
     verification = verify_backup_archive(archive_path)
     if not verification.is_valid:
@@ -333,6 +392,7 @@ def create_safe_backup(
                 for logo_file in paths.logos_dir.iterdir():
                     if logo_file.is_file() and not logo_file.is_symlink():
                         zf.write(logo_file, arcname=f"logos/{logo_file.name}")
+            _add_pedagogical_library_files(zf, paths.documents_dir)
 
     archive_verification = verify_backup_archive(archive_path)
     if not archive_verification.is_valid:
@@ -394,7 +454,7 @@ def verify_backup_archive(archive_path: Path) -> BackupVerification:
         with tempfile.TemporaryDirectory(prefix="yelen_verify_") as tmp_str:
             tmp_dir = Path(tmp_str)
             with zipfile.ZipFile(archive_path, "r") as zf:
-                database_info, manifest_info, _logo_infos = _validated_backup_members(zf)
+                database_info, manifest_info, _logo_infos, _library_infos = _validated_backup_members(zf)
                 damaged = zf.testzip()
                 if damaged:
                     return BackupVerification(False, f"Archive ZIP corrompue ({damaged}).", {})
@@ -501,7 +561,7 @@ def _restore_verified_backup_archive(
         from yelen_notes.services.pg_backup_service import PostgreSQLBackupError, restore_postgresql_snapshot
         try:
             with zipfile.ZipFile(archive_path, "r") as zf, tempfile.TemporaryDirectory(prefix="yelen_pg_restore_") as tmp_str:
-                database_info, _manifest_info, logo_infos = _validated_backup_members(zf)
+                database_info, _manifest_info, logo_infos, library_infos = _validated_backup_members(zf)
                 if database_info.filename != "database/postgresql.jsonl":
                     raise BackupError("Archive incompatible avec le moteur PostgreSQL actif.")
                 snapshot = Path(tmp_str) / "postgresql.jsonl"
@@ -514,6 +574,7 @@ def _restore_verified_backup_archive(
                     for logo in (Path(tmp_str) / "logos").iterdir():
                         if logo.is_file():
                             shutil.copy2(logo, paths.logos_dir / logo.name)
+                _restore_pedagogical_library_files(zf, library_infos, paths)
         except PostgreSQLBackupError as exc:
             raise BackupError(str(exc)) from exc
         except OSError as exc:
@@ -549,7 +610,7 @@ def _restore_verified_backup_archive(
     with tempfile.TemporaryDirectory(prefix="yelen_restore_") as tmp_str:
         tmp_dir = Path(tmp_str)
         with zipfile.ZipFile(archive_path, "r") as zf:
-            database_info, _manifest_info, logo_infos = _validated_backup_members(zf)
+            database_info, _manifest_info, logo_infos, library_infos = _validated_backup_members(zf)
             damaged = zf.testzip()
             if damaged:
                 raise BackupError(f"Restauration annulée : archive ZIP corrompue ({damaged}).")
@@ -576,6 +637,9 @@ def _restore_verified_backup_archive(
             for item in extracted_logos.iterdir():
                 if item.is_file():
                     shutil.copy2(item, paths.logos_dir / item.name)
+        if library_infos:
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                _restore_pedagogical_library_files(zf, library_infos, paths)
 
     # 5. Contrôle d'intégrité APRÈS restauration (§14 CdC)
     post_ok, post_msg = run_sqlite_integrity_check(paths.db_path)

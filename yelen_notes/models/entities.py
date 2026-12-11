@@ -1205,6 +1205,45 @@ class CurriculumCoverageEntry(db.Model):
     updated_by = db.relationship("User", foreign_keys=[updated_by_id])
 
 
+class PedagogicalResource(db.Model):
+    """Fichier pédagogique hors ligne, partagé au sein d'un établissement."""
+
+    __tablename__ = "pedagogical_resources"
+    __table_args__ = (
+        Index("ix_pedagogical_resource_establishment_level", "establishment_id", "educational_level"),
+        Index("ix_pedagogical_resource_establishment_subject", "establishment_id", "subject"),
+        UniqueConstraint("storage_key", name="uq_pedagogical_resources_storage_key"),
+        UniqueConstraint(
+            "establishment_id", "sha256", "title",
+            name="uq_pedagogical_resource_content_title",
+        ),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(
+        Integer,
+        ForeignKey("establishments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    title = db.Column(String(160), nullable=False)
+    description = db.Column(String(500), nullable=False, default="")
+    educational_level = db.Column(String(80), nullable=False)
+    subject = db.Column(String(100), nullable=False)
+    notion = db.Column(String(160), nullable=False, default="")
+    storage_key = db.Column(String(64), nullable=False)
+    original_filename = db.Column(String(255), nullable=False)
+    file_extension = db.Column(String(10), nullable=False)
+    media_type = db.Column(String(120), nullable=False)
+    file_size = db.Column(Integer, nullable=False)
+    sha256 = db.Column(String(64), nullable=False, index=True)
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    establishment = db.relationship("Establishment")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+
+
 class Student(db.Model):
     """Identité permanente d'un élève conservée sur plusieurs années scolaires (§7 CdC)."""
 

@@ -8,9 +8,9 @@ Pour un enseignant qui gère plusieurs niveaux dans la même salle : rotations d
 
 **MVP livré dans le dépôt :** création d'un plan daté pour au moins deux classes accessibles de la même année, ajout et modification de blocs horaires non chevauchants, activité commune, niveau accompagné par l'enseignant et tâches différenciées par classe, suppression d'un bloc/plan et impression. Accès limité aux classes autorisées par le RBAC; stockage local sans Internet. Tests automatisés dédiés réussis. La recette avec des enseignants et des classes multigrades réelles reste à faire. Guide : `docs/FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md`.
 
-## 2. Bibliothèque pédagogique locale partageable — à planifier
+## 2. Bibliothèque pédagogique locale partageable — MVP développé
 
-Fiches, exercices, audios et guides liés aux notions du programme, consultables sans Internet. Import de paquets par USB ou partage sur le réseau local, avec classement par niveau et matière.
+Fiches, exercices, audios et guides liés aux notions du programme, consultables sans Internet. Classement par niveau et matière; import/export hors ligne de paquets ZIP par USB ou partage sur le réseau local. Le MVP prend en charge les PDF, images PNG/JPEG et audios MP3/WAV/OGG, le contrôle d'intégrité, les doublons, les droits RBAC et l'isolation par établissement. Il ne fournit ni synchronisation réseau automatique, ni signature des paquets, ni contrôle des licences de contenu : l'opérateur doit vérifier les droits de conservation et de partage ainsi que la confiance dans la source. Documentation : `docs/FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md`. Suite automatisée complète réussie (231 tests). La recette métier avec les établissements, la validation du paquet ONEDIR installable et les contrôles prépublication restent à réaliser; version candidate proposée : **1.6.0**.
 
 ## 3. Saisie des évaluations papier par photo — à planifier
 
