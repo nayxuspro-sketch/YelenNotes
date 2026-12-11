@@ -5,4 +5,4 @@ OviCloud Notes v1.8.0 — version candidate
 - Recommande des ressources locales par correspondance explicite de niveau, matière et notion marquée « à reprendre »; aucune correspondance floue ni analyse par service en ligne.
 - Respecte le périmètre RBAC des classes/matières et limite les téléchargements aux ressources réellement suggérées. N'inscrit aucune note et ne crée aucun diagnostic automatique.
 
-La suite automatisée complète passe (239 tests). La recette pédagogique sur les établissements pilotes et la validation du paquet Windows restent à faire avant publication. Cette version candidate n'est pas publiée; aucun paquet Windows signé n'est produit ici.
+La suite automatisée complète de la version v1.8.0 a passé (239 tests). La version a été publiée sur GitHub sous le tag `v1.8.0` avec l'asset de mise à jour signé `ovicloud-update-v1.8.0.zip`. Cette note décrit uniquement la version v1.8.0; les améliorations de connexion et l'impression de la fiche de remédiation sont préparées dans la candidate v1.8.1.
