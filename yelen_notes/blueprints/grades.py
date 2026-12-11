@@ -569,6 +569,7 @@ def _remediation_assistant_context() -> dict:
         "selected_period": selected_period,
         "previous_period": previous_period,
         "advice_items": advice_items,
+        "generated_on": date.today(),
     }
 
 

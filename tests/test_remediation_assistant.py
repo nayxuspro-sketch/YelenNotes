@@ -204,6 +204,10 @@ def test_network_license_assistant_shows_rules_and_only_scoped_recommended_downl
     assert page.status_code == 200
     text = page.get_data(as_text=True)
     assert "Assistant de remédiation hors ligne" in text
+    assert "Imprimer la fiche" in text
+    assert "remediation-printout" in text
+    assert "Fiche de remédiation" in text
+    assert "@media print" in text
     assert "Résultat inférieur à 50 %" in text
     assert "Baisse d&#39;au moins 15 points" in text
     assert "Exercice de compréhension" in text
