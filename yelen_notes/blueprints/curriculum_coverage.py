@@ -109,6 +109,7 @@ def _class_signatories(
     signatories.append({
         "role": director["title"] if director else "Responsable de cycle",
         "name": director["name"] if director and director.get("name") else "Responsable de cycle non renseigné",
+        "is_cycle_director": True,
     })
     return is_primary, signatories
 

@@ -185,7 +185,7 @@
     <h2>Visas pédagogiques</h2>
     <div class="coverage-signatories-grid {% if is_primary_class %}coverage-primary-signatory{% endif %}">
         {% for signatory in signatories %}
-        <div class="coverage-signatory">
+        <div class="coverage-signatory{% if signatory.is_cycle_director %} coverage-cycle-director{% endif %}">
             <span>{{ signatory.role }}{% if signatory.subject %} · {{ signatory.subject }}{% endif %}</span>
             <div class="coverage-signature-line"></div>
             <strong>{{ signatory.name }}</strong>
@@ -273,6 +273,7 @@
     .coverage-signatories h2{margin:0 0 2mm;padding-bottom:1.5mm;border-bottom:1pt solid #c8d3d9;font-size:9pt;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#17384b}
     .coverage-signatories-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3mm}
     .coverage-primary-signatory{grid-template-columns:repeat(2,minmax(55mm,1fr));justify-content:stretch}
+    .coverage-signatories-grid:not(.coverage-primary-signatory) .coverage-cycle-director{grid-column:3}
     .coverage-signatory{min-height:23mm;padding:2mm 3mm;border:1px solid #d4dde2;border-radius:1mm;break-inside:avoid;page-break-inside:avoid;text-align:center}
     .coverage-signatory>span{display:block;min-height:5mm;font-size:7.5pt;font-weight:700;color:#536975}
     .coverage-signature-line{height:9mm;margin-top:2mm;border-bottom:1px solid #71848d}
