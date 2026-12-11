@@ -97,26 +97,33 @@
 
         var mobileOpenBtn = document.getElementById("yn-mobile-menu-btn");
         var backdrop = document.getElementById("yn-sidebar-backdrop");
+        function closeMobileSidebar() {
+            document.body.classList.remove("yn-mobile-nav-open");
+            if (mobileOpenBtn) {
+                mobileOpenBtn.setAttribute("aria-expanded", "false");
+                mobileOpenBtn.setAttribute("aria-label", "Ouvrir la navigation");
+            }
+        }
         if (mobileOpenBtn) {
             mobileOpenBtn.addEventListener("click", function () {
-                document.body.classList.toggle("yn-mobile-nav-open");
+                var isOpen = document.body.classList.toggle("yn-mobile-nav-open");
+                mobileOpenBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+                mobileOpenBtn.setAttribute("aria-label", isOpen ? "Fermer la navigation" : "Ouvrir la navigation");
             });
         }
         if (backdrop) {
-            backdrop.addEventListener("click", function () {
-                document.body.classList.remove("yn-mobile-nav-open");
-            });
+            backdrop.addEventListener("click", closeMobileSidebar);
         }
         document.addEventListener("keydown", function (ev) {
-            if (ev.key === "Escape") {
-                document.body.classList.remove("yn-mobile-nav-open");
-            }
+            if (ev.key === "Escape") closeMobileSidebar();
         });
 
-        // Sous-menus déroulants
+        // Sous-menus déroulants : le groupe de la page courante reste visible.
         Array.prototype.slice.call(document.querySelectorAll(".yn-nav-group")).forEach(function (group) {
             var btn = group.querySelector(".yn-nav-group-btn");
             if (!btn) return;
+            if (group.classList.contains("has-active")) group.classList.add("is-open");
+            btn.setAttribute("aria-expanded", group.classList.contains("is-open") ? "true" : "false");
             btn.addEventListener("click", function () {
                 if (document.body.classList.contains("yn-sidebar-collapsed") && window.innerWidth >= 992) {
                     document.body.classList.remove("yn-sidebar-collapsed");
@@ -124,10 +131,15 @@
                         window.localStorage.setItem(SIDEBAR_KEY, "0");
                     } catch (e) {}
                     group.classList.add("is-open");
-                    return;
+                } else {
+                    group.classList.toggle("is-open");
                 }
-                group.classList.toggle("is-open");
+                btn.setAttribute("aria-expanded", group.classList.contains("is-open") ? "true" : "false");
             });
+        });
+
+        Array.prototype.slice.call(document.querySelectorAll(".yn-sidebar .yn-nav-link, .yn-sidebar .yn-nav-sublink")).forEach(function (link) {
+            link.addEventListener("click", closeMobileSidebar);
         });
     }
 

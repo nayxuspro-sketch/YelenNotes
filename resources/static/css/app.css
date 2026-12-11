@@ -1881,3 +1881,192 @@ body.yn-sidebar-collapsed .yn-nav-group-btn {
     .yn-login-input.form-control,
     .yn-login-submit { transition: none; }
 }
+
+/* OviCloud — navigation latérale, identité de marque et hiérarchie visuelle */
+:root {
+    --yn-sidebar-width: 278px;
+    --yn-sidebar-collapsed-width: 76px;
+}
+
+.yn-sidebar {
+    background:
+        radial-gradient(ellipse at 0% 0%, rgba(23, 126, 85, .15), transparent 34%),
+        radial-gradient(ellipse at 100% 30%, rgba(40, 113, 210, .12), transparent 32%),
+        linear-gradient(180deg, #101e31 0%, #0b1728 54%, #0a1524 100%);
+    border-right-color: rgba(148, 163, 184, .12);
+    box-shadow: 8px 0 32px rgba(15, 23, 42, .06);
+}
+
+.yn-sidebar-header {
+    min-height: 80px;
+    padding: 1rem .95rem;
+    border-bottom-color: rgba(148, 163, 184, .12);
+}
+
+.yn-brand-link { gap: .78rem; }
+.yn-brand-badge {
+    width: 46px;
+    height: 46px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .75);
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 5px 18px rgba(2, 8, 23, .25), 0 0 0 3px rgba(255, 255, 255, .055);
+}
+.yn-brand-badge img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.yn-brand-title { font-size: 1.04rem; letter-spacing: -.035em; }
+.yn-brand-sub { margin-top: .16rem; color: #91a3b9; font-size: .68rem; }
+
+.yn-sidebar-school {
+    position: relative;
+    margin: .8rem .8rem .32rem;
+    padding: .72rem .74rem;
+    gap: .65rem;
+    border-color: rgba(148, 163, 184, .13);
+    border-radius: 13px;
+    background: linear-gradient(120deg, rgba(255, 255, 255, .065), rgba(255, 255, 255, .025));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.yn-sidebar-school-icon {
+    width: 34px;
+    height: 34px;
+    border: 1px solid rgba(96, 165, 250, .14);
+    border-radius: 10px;
+    background: rgba(37, 99, 235, .14);
+    color: #8bc1ff;
+}
+.yn-sidebar-school-name { font-size: .77rem; }
+.yn-sidebar-school-year { margin-top: .08rem; font-size: .67rem; }
+
+.yn-sidebar-nav {
+    padding: .38rem .72rem 1rem;
+    scrollbar-color: rgba(148, 163, 184, .26) transparent;
+}
+.yn-nav-category {
+    position: relative;
+    margin-top: .55rem;
+    padding: .82rem .6rem .36rem;
+    color: #8195ad;
+    font-size: .62rem;
+    font-weight: 750;
+    letter-spacing: .105em;
+}
+.yn-nav-item { margin-bottom: 3px; }
+.yn-nav-link,
+.yn-nav-group-btn {
+    min-height: 42px;
+    gap: .72rem;
+    padding: .57rem .68rem;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    color: #c2cede;
+    font-size: .82rem;
+    font-weight: 540;
+}
+.yn-nav-link > .yn-icon,
+.yn-nav-group-btn > .yn-icon {
+    width: 19px;
+    height: 19px;
+    color: #8fa4bd;
+    transition: color 150ms ease, transform 180ms var(--yn-ease);
+}
+.yn-nav-link:hover,
+.yn-nav-group-btn:hover {
+    border-color: rgba(255, 255, 255, .055);
+    background: rgba(255, 255, 255, .065);
+    color: #fff;
+}
+.yn-nav-link:hover > .yn-icon,
+.yn-nav-group-btn:hover > .yn-icon { color: #d7e8ff; }
+.yn-nav-link.active {
+    border-color: rgba(90, 158, 255, .17);
+    background: linear-gradient(100deg, rgba(37, 99, 235, .27), rgba(37, 99, 235, .12));
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .035);
+}
+.yn-nav-link.active > .yn-icon { color: #79b6ff; }
+.yn-nav-link.active::before {
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 0 5px 5px 0;
+    background: linear-gradient(180deg, #50a4ff, #35c98a);
+    box-shadow: 0 0 12px rgba(80, 164, 255, .42);
+}
+.yn-nav-group.has-active > .yn-nav-group-btn {
+    border-color: rgba(255, 255, 255, .045);
+    background: rgba(255, 255, 255, .035);
+    color: #fff;
+}
+.yn-nav-group.has-active > .yn-nav-group-btn > .yn-icon { color: #79b6ff; }
+.yn-nav-group-btn .yn-nav-chevron { color: #8396ad; }
+.yn-nav-submenu {
+    margin: .28rem 0 .3rem 1.05rem;
+    padding: .16rem 0 .2rem .62rem;
+    border-left-color: rgba(148, 163, 184, .2);
+}
+.yn-nav-sublink {
+    min-height: 34px;
+    padding: .42rem .62rem;
+    border-radius: 8px;
+    color: #9eafc3;
+    font-size: .77rem;
+}
+.yn-nav-sublink:hover { background: rgba(255, 255, 255, .055); }
+.yn-nav-sublink.active {
+    background: rgba(59, 130, 246, .16);
+    color: #b9d8ff;
+}
+
+.yn-sidebar-footer {
+    margin: .35rem .68rem .72rem;
+    padding: .7rem .66rem;
+    border: 1px solid rgba(148, 163, 184, .12);
+    border-radius: 13px;
+    background: linear-gradient(120deg, rgba(255, 255, 255, .065), rgba(255, 255, 255, .025));
+}
+.yn-avatar {
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 255, 255, .12);
+    border-radius: 11px;
+    background: linear-gradient(145deg, #167a55, #1268b8);
+    box-shadow: 0 3px 10px rgba(4, 31, 48, .24);
+}
+.yn-sidebar-user-name { font-size: .77rem; }
+.yn-sidebar-user-role { margin-top: .04rem; font-size: .67rem; }
+
+.yn-nav-link:focus-visible,
+.yn-nav-group-btn:focus-visible,
+.yn-nav-sublink:focus-visible,
+.yn-brand-link:focus-visible {
+    outline: 2px solid #70b5ff;
+    outline-offset: 2px;
+}
+
+body.yn-sidebar-collapsed .yn-sidebar-school,
+body.yn-sidebar-collapsed .yn-sidebar-footer { margin-left: .55rem; margin-right: .55rem; }
+body.yn-sidebar-collapsed .yn-sidebar-nav { padding-left: .55rem; padding-right: .55rem; }
+body.yn-sidebar-collapsed .yn-brand-badge { width: 42px; height: 42px; }
+body.yn-sidebar-collapsed .yn-nav-link.active::before { left: -1px; }
+
+[data-theme="dark"] .yn-sidebar {
+    background:
+        radial-gradient(ellipse at 0% 0%, rgba(23, 126, 85, .13), transparent 34%),
+        radial-gradient(ellipse at 100% 30%, rgba(40, 113, 210, .10), transparent 32%),
+        linear-gradient(180deg, #0c1625 0%, #080f1b 100%);
+}
+
+@media (max-width: 991.98px) {
+    .yn-sidebar { width: min(300px, calc(100vw - 42px)) !important; }
+    .yn-sidebar-header { min-height: 76px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yn-sidebar,
+    .yn-brand-badge,
+    .yn-nav-link,
+    .yn-nav-group-btn,
+    .yn-nav-link > .yn-icon,
+    .yn-nav-group-btn > .yn-icon { transition: none !important; }
+}

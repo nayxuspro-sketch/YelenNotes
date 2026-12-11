@@ -76,6 +76,10 @@ def test_design_system_offline_inter_fonts_zero_emojis_and_theme_tokens(client):
     assert "@media print" in css_text
     assert "yn_theme_preference" in js_text
     assert "yn_sidebar_collapsed" in js_text
+    assert ".yn-brand-badge img" in css_text
+    assert 'images/ovicloud-mark.png' in (REPO_ROOT / "resources" / "templates" / "base.html").read_text(encoding="utf-8")
+    assert "aria-expanded" in js_text
+    assert "closeMobileSidebar" in js_text
 
     # Zéro emoji dans l'ensemble des templates HTML (§3)
     templates_dir = REPO_ROOT / "resources" / "templates"
