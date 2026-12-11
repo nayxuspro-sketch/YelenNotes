@@ -35,7 +35,7 @@
 
 ## 1. Découvrir et ouvrir une session
 
-En mode Monoposte, après le premier lancement par le lanceur sur un disque local fixe, le serveur démarre automatiquement à chaque ouverture de session Windows. Il n'ouvre pas le navigateur : l'utilisateur peut simplement saisir `http://127.0.0.1:5000/`. Pour le réseau local Multiposte, utilisez l'adresse IP du serveur, par exemple `http://192.168.1.10:5000`.
+Sur le poste serveur, après le premier lancement du lanceur choisi depuis un disque local fixe, le serveur démarre automatiquement à chaque ouverture de session Windows sans ouvrir le navigateur. En mode Monoposte, ouvrez `http://127.0.0.1:5000/`. En mode Multiposte Réseau, ouvrez depuis chaque poste client l'adresse IP du serveur, par exemple `http://192.168.1.10:5000`. Le dernier lanceur utilisé sur le serveur choisit le mode du prochain démarrage; un seul mode démarre à la fois. Le pare-feu du profil privé doit être autorisé pour le Multiposte.
 
 ![Connexion à OviCloud Notes — écran de démonstration](images/01-connexion.png)
 

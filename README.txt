@@ -28,11 +28,16 @@ Aucune connexion Internet ni installation de Python n'est requise.
    - Sur l'ordinateur serveur de l'école uniquement :
      a) Exécutez une première fois "Autoriser_PareFeu_Reseau_Prive.bat"
         (clic droit -> Exécuter en tant qu'administrateur).
-     b) Lancez "Lancer_Multiposte_Reseau.bat".
+     b) Lancez "Lancer_Multiposte_Reseau.bat" depuis un disque local fixe.
+        Le lanceur configure le démarrage Multiposte à chaque ouverture de
+        session de l'utilisateur courant, sans ouvrir le navigateur.
    - La fenêtre affiche l'adresse IP locale du serveur (ex. http://192.168.1.10:5000).
+     Après chaque connexion Windows, ouvrez cette adresse dans le navigateur.
    - Sur les autres postes de l'école, ouvrez simplement le navigateur et tapez
      cette adresse. N'installez rien sur les postes clients et ne partagez jamais
      directement le fichier ecole.db sur le réseau.
+   - Le raccourci Windows est unique : le dernier lanceur (Monoposte ou
+     Multiposte) utilisé détermine le mode qui démarrera à la prochaine session.
 
 3. EMPLACEMENT DES DONNÉES SCOLAIRES (SÉPARÉES DU PROGRAMME)
    - Par défaut : C:\ProgramData\YelenNotes\ (ou %LOCALAPPDATA%\YelenNotes\)

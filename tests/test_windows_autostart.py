@@ -34,6 +34,24 @@ def test_portable_monoposte_launcher_and_build_include_autostart_controls():
     assert 'DeleteFile startupLink' in disable
 
 
+def test_multiposte_launcher_configures_the_shared_startup_entry_for_network_mode():
+    vbs = (ROOT / "packaging" / "Lancer_Multiposte_Reseau.vbs").read_text(encoding="utf-8")
+    bat = (ROOT / "packaging" / "Lancer_Multiposte_Reseau.bat").read_text(encoding="utf-8")
+    monoposte = (ROOT / "packaging" / "Lancer_Monoposte.vbs").read_text(encoding="utf-8")
+    build = (ROOT / "packaging" / "bootstrap_windows.ps1").read_text(encoding="utf-8")
+
+    assert 'SpecialFolders("Startup")' in vbs
+    assert 'OviCloud Notes.lnk' in vbs
+    assert 'drive.DriveType <> 2' in vbs
+    assert 'serverArgs = " --mode multiposte"' in vbs
+    assert '--no-browser' in vbs
+    assert "wscript.exe //B //NoLogo" in bat
+    assert "Lancer_Multiposte_Reseau.vbs" in bat
+    assert 'OviCloud Notes.lnk' in monoposte
+    assert 'Lancer_Multiposte_Reseau.vbs' in build
+    assert 'Lancer_Multiposte_Reseau.bat' in build
+
+
 def test_user_guides_explain_logon_startup_and_how_to_disable_it():
     readme = (ROOT / "README.txt").read_text(encoding="utf-8")
     guide = (ROOT / "docs" / "GUIDE_INSTALLATION_DEPLOIEMENT_FR.md").read_text(encoding="utf-8")
@@ -41,3 +59,6 @@ def test_user_guides_explain_logon_startup_and_how_to_disable_it():
     assert "Desactiver_Demarrage_Automatique.vbs" in readme
     assert "session Windows" in guide
     assert "Desactiver_Demarrage_Automatique.vbs" in guide
+    assert "Multiposte_Reseau.bat" in readme
+    assert "dernier lanceur" in readme
+    assert "pare-feu" in guide

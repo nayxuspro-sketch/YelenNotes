@@ -78,9 +78,10 @@ Le dossier du programme et les données métier sont séparés. Sous Windows, le
 
 1. Extrayez la distribution complète sur le poste serveur. Il héberge la seule instance de production; avec SQLite, la base est un fichier local, et avec PostgreSQL le serveur YelenNotes se connecte au service PostgreSQL configuré.
 2. Reliez le serveur au routeur/switch de l'école, de préférence en Ethernet. Configurez le réseau Windows comme réseau privé et, si possible, réservez une adresse IP stable, par exemple `192.168.1.10`.
-3. Lancez **Lancer_Multiposte_Reseau.bat** (ou l'entrée équivalente fournie). Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`.
-4. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet.
-5. Laissez le poste serveur allumé et connecté au LAN durant les heures d'utilisation. L'application doit rester active pour que les clients s'y connectent.
+3. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet. Cette règle de pare-feu n'est pas créée par le lanceur.
+4. Lancez **Lancer_Multiposte_Reseau.bat** depuis le disque local fixe du serveur. Le lanceur ajoute/remplace le raccourci unique **OviCloud Notes** dans le dossier Démarrage de l'utilisateur courant; à chaque ouverture de session, le serveur Multiposte démarrera en arrière-plan sans ouvrir le navigateur.
+5. Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`, puis utilisez-la depuis les postes clients. Le raccourci ne démarre le serveur qu'après connexion à Windows; le poste doit rester allumé et connecté au LAN pendant l'utilisation.
+6. Le raccourci Démarrage est partagé entre les modes : le dernier lanceur (Monoposte ou Multiposte) utilisé choisit le mode de la prochaine session. N'exécutez le lanceur Multiposte que sur le poste serveur de l'école.
 
 ### 4.2 Postes clients
 
