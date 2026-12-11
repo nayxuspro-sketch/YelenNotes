@@ -1,5 +1,23 @@
 # Communication familiale adaptée au faible réseau — OviCloud Notes
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE FONCTIONNEL · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Périmètre et état](#périmètre-et-état)
+- [Consentement et contenu](#consentement-et-contenu)
+- [Configuration SMSGate local](#configuration-smsgate-local)
+- [File et statuts](#file-et-statuts)
+- [Déclenchement et périmètre](#déclenchement-et-périmètre)
+
 ## Périmètre et état
 
 OviCloud Notes prépare les notifications dans une file locale hors ligne. Leur envoi est une action manuelle : après lecture de l'aperçu, un opérateur confirme l'envoi à SMSGate Local Server sur Android. Il n'y a ni envoi automatique quand un appareil réapparaît, ni recours au cloud SMSGate.

@@ -1,5 +1,24 @@
 # Bibliothèque pédagogique locale partageable
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE FONCTIONNEL · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Objectif et périmètre](#objectif-et-périmètre)
+- [Ajouter et retrouver une ressource](#ajouter-et-retrouver-une-ressource)
+- [Échange hors ligne](#échange-hors-ligne)
+- [Stockage et sauvegarde](#stockage-et-sauvegarde)
+- [Migration et disponibilité](#migration-et-disponibilité)
+- [Version](#version)
+
 ## Objectif et périmètre
 
 La bibliothèque conserve des fiches, exercices, images et audios liés à une notion, avec un classement libre par niveau et matière. Les fichiers sont stockés dans le répertoire de données de YelenNotes, séparé du programme et de la base SQLite : ils restent consultables hors Internet sur le poste ou le serveur qui héberge les données.

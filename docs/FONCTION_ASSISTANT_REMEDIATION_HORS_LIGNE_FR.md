@@ -1,5 +1,25 @@
 # Assistant de remédiation pédagogique hors ligne
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE FONCTIONNEL · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Disponibilité et accès](#disponibilité-et-accès)
+- [Règles explicites](#règles-explicites)
+- [Pistes proposées](#pistes-proposées)
+- [Impression de la fiche](#impression-de-la-fiche)
+- [Contrôle humain et confidentialité](#contrôle-humain-et-confidentialité)
+- [Limites MVP](#limites-mvp)
+- [Recette](#recette)
+
 ## Disponibilité et accès
 
 Cette fonction est réservée à une licence **Multiposte Réseau valide**; les surcharges de matrice ne peuvent pas l'activer en Monoposte. Elle est visible aux comptes qui ont déjà le droit `grades.view`, et les classes/matières restent limitées par le RBAC et les affectations de l'utilisateur. Les enseignants réseau voient seulement les classes et matières qui leur sont attribuées.

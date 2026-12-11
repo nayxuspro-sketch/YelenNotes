@@ -1,5 +1,23 @@
 # Procédure de signature des mises à jour — OviCloud Notes
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE ADMINISTRATION · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [État de compatibilité](#état-de-compatibilité)
+- [1. Générer et protéger la clé (une seule fois)](#1-générer-et-protéger-la-clé-une-seule-fois)
+- [2. Créer et diffuser l'asset commun](#2-créer-et-diffuser-lasset-commun)
+- [3. Contrôles avant publication](#3-contrôles-avant-publication)
+- [4. Publication automatisée approuvée par GitHub Actions](#4-publication-automatisée-approuvée-par-github-actions)
+
 Cette procédure est destinée au **Super Admin**, responsable de la publication et de la garde hors ligne de la clé. La signature de mise à jour est indépendante des clés de licence et d’édition Super Admin. **Ne réutilisez jamais `yelen_deployment_edition.json` ni `yelen_publisher_pub.json`.**
 
 ## État de compatibilité

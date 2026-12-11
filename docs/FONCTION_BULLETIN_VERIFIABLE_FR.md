@@ -1,5 +1,23 @@
 # Bulletins vérifiables hors ligne — OviCloud Notes
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE FONCTIONNEL · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Fonctionnement](#fonctionnement)
+- [Clé propre à l’établissement](#clé-propre-à-létablissement)
+- [Vérifier dans OviCloud Notes](#vérifier-dans-ovicloud-notes)
+- [Vérificateur en ligne de commande (toujours hors réseau)](#vérificateur-en-ligne-de-commande-toujours-hors-réseau)
+- [Limites et précautions](#limites-et-précautions)
+
 ## Fonctionnement
 
 Chaque bulletin périodique ou annuel PDF est produit séparément, puis assemblé au besoin en un PDF de classe. Chaque page reçoit un QR de vérification et un libellé « Vérification hors ligne ». L’enveloppe QR contient un manifeste compact signé Ed25519; elle ne contient ni nom d’élève ni notes en clair. La signature couvre le texte et le rendu de chaque page. Le vérificateur contrôle toutes les pages, leur ordre/complétude, la signature, l’identité de la clé et l’absence de modification du contenu visible.

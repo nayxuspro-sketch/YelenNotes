@@ -1,5 +1,23 @@
 # Saisie d'évaluations papier par photo — MVP QCM
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE FONCTIONNEL · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Principe](#principe)
+- [Vérifier avant d'enregistrer](#vérifier-avant-denregistrer)
+- [Limites et qualité attendue](#limites-et-qualité-attendue)
+- [Parcours dans l'application](#parcours-dans-lapplication)
+- [Données](#données)
+
 ## Principe
 
 L'enseignant crée un QCM de 5 à 30 questions, choisit une bonne réponse parmi A, B, C et D pour chaque question, puis imprime une grille nominative pour chaque élève actif de la classe. Chaque page A4 porte quatre repères QR de recalage, dont le contenu est opaque et ne révèle ni nom ni matricule.

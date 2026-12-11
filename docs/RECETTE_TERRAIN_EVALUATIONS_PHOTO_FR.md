@@ -1,5 +1,26 @@
 # Recette terrain — évaluations papier par photo
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>PROTOCOLE DE RECETTE · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [1. But et périmètre](#1-but-et-périmètre)
+- [2. Conditions préalables](#2-conditions-préalables)
+- [3. Feuille de référence](#3-feuille-de-référence)
+- [4. Matrice d'essais](#4-matrice-dessais)
+- [5. Étapes pour chaque photo](#5-étapes-pour-chaque-photo)
+- [6. Fiche de résultats à recopier](#6-fiche-de-résultats-à-recopier)
+- [7. Critères bloquants avant diffusion](#7-critères-bloquants-avant-diffusion)
+- [8. Rapport et décision](#8-rapport-et-décision)
+
 **Statut : protocole prêt, essais matériels à exécuter.** Ce document ne prétend pas valider des imprimantes, téléphones ou feuilles auxquels l'équipe de développement n'a pas accès. Ne pas déclarer la saisie photo prête à diffusion générale avant d'avoir consigné les essais réels ci-dessous.
 
 ## 1. But et périmètre

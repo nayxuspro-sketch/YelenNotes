@@ -1,0 +1,54 @@
+<p align="center">
+  <img src="../resources/static/images/ovicloud-mark.png" alt="" width="64">
+</p>
+
+# Bibliothèque des guides OviCloud Notes
+
+> **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
+>
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. La documentation v1.8.2 décrit le code candidat; la page des releases indique quelle version possède effectivement un paquet signé installable.
+
+---
+
+## Bien démarrer
+
+| Guide | À quoi il sert |
+|---|---|
+| [Guide utilisateur](GUIDE_UTILISATEUR_FR.md) | Parcours quotidien : navigation, élèves, notes, bulletins, remédiation et sauvegardes. |
+| [Installation et déploiement](GUIDE_INSTALLATION_DEPLOIEMENT_FR.md) | Installation Windows, monoposte, serveur réseau local et configuration initiale. |
+| [README Windows](../README.txt) | Mémo rapide fourni avec le logiciel et commandes de lancement. |
+
+## Fonctions pédagogiques et résultats
+
+| Guide | À quoi il sert |
+|---|---|
+| [Assistant de remédiation hors ligne](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md) | Seuils explicites, pistes d’activités, ressources locales et fiche A4 imprimable. |
+| [Évaluations papier par photo](FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md) | Grilles QCM, lecture optique locale et confirmation humaine avant enregistrement. |
+| [Recette terrain des évaluations par photo](RECETTE_TERRAIN_EVALUATIONS_PHOTO_FR.md) | Protocole d’essais réels sur imprimantes, feuilles et téléphones; les tests automatisés ne valent pas recette matérielle. |
+| [Bibliothèque pédagogique](FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md) | Ressources locales, import/export hors ligne et contrôles d’accès. |
+| [Couverture du programme](FONCTION_COUVERTURE_PROGRAMME_FR.md) | Suivi local des notions par année, classe et matière. |
+| [Planificateur multigrade](FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md) | Préparation et impression d’une journée en classe multigrade. |
+| [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) | Signature et vérification hors ligne des PDF de bulletins. |
+| [Résumé vocal des bulletins](FONCTION_BULLETIN_VOCAL_FR.md) | Génération locale d’un résumé audio et limites d’utilisation. |
+| [Communication familiale en faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) | Consentement, file locale et envoi manuel via SMSGate; limites de recette matérielle. |
+
+## Administration et maintenance
+
+| Guide | À quoi il sert |
+|---|---|
+| [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
+| [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
+| [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |
+
+## Conception et documentation technique
+
+| Document | À quoi il sert |
+|---|---|
+| [Architecture technique](references/Architecture_technique_Yelen_Notes.md) | Modules, composants et fonctionnement interne. |
+| [Cahier des charges](references/Cahier_des_charges_Yelen_Notes.md) | Besoins et périmètre du logiciel. |
+| [Modèle de données, calculs et sécurité](conception/01_modele_donnees_calculs_securite_maquettes.md) | Référence détaillée des règles et du modèle. |
+| [Plan de sécurité](PLAN_SECURITE_IMPLEMENTATION_FR.md) | Historique du renforcement et des validations de sécurité. |
+
+---
+
+**Conseil de lecture :** commencez par le guide utilisateur pour les opérations quotidiennes, puis ouvrez le guide fonctionnel correspondant au module utilisé. Pour l’installation et les mises à jour, suivez les procédures d’administration; ne remplacez jamais un paquet signé par un ZIP de sources.

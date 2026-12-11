@@ -1,6 +1,27 @@
-<p align="center"><img src="../resources/static/images/ovicloud-logo.png" alt="Logo OviCloud" width="160"></p>
-
 # Guide utilisateur — OviCloud Notes v1.8.2
+
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE UTILISATEUR · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [1. Découvrir et ouvrir une session](#1-découvrir-et-ouvrir-une-session)
+- [2. Préparer l'année et l'établissement](#2-préparer-lannée-et-létablissement)
+- [3. Comptes et permissions](#3-comptes-et-permissions)
+- [4. Gérer les élèves](#4-gérer-les-élèves)
+- [5. Saisir les notes](#5-saisir-les-notes)
+- [6. Bulletins, relevés et décisions annuelles](#6-bulletins-relevés-et-décisions-annuelles)
+- [7. Communication familiale par SMS — file locale et SMSGate](#7-communication-familiale-par-sms-file-locale-et-smsgate)
+- [8. Sauvegarder, choisir et protéger le moteur de base de données](#8-sauvegarder-choisir-et-protéger-le-moteur-de-base-de-données)
+- [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
+- [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
 > Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Utilisez uniquement une version présente dans les releases officielles.
 
