@@ -1,6 +1,8 @@
 <p align="center"><img src="../resources/static/images/ovicloud-logo.png" alt="Logo OviCloud" width="160"></p>
 
-# Guide utilisateur — OviCloud Notes v1.5.0
+# Guide utilisateur — OviCloud Notes v1.8.2
+
+> Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Utilisez uniquement une version présente dans les releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -22,7 +24,7 @@ Après connexion, le tableau de bord présente l'école et l'année sélectionn�
 
 ![Tableau de bord OviCloud Notes — données fictives](images/02-tableau-de-bord.png)
 
-La navigation latérale donne accès aux années et périodes, aux élèves, à l'organisation pédagogique, aux évaluations, aux résultats, aux finances et aux outils d'administration. Les menus et les actions visibles dépendent des permissions de votre compte. Le sélecteur d'année en haut de page permet de travailler sur l'année active souhaitée.
+La navigation latérale porte le logo OviCloud et regroupe les outils par domaines : pilotage, administration scolaire, scolarité, organisation pédagogique, ressources, évaluations et résultats, finances, gouvernance et paramètres. Les menus et les actions visibles dépendent des permissions de votre compte. Sur ordinateur, utilisez le bouton en haut de page pour réduire ou développer le menu; le groupe correspondant à la page courante s'ouvre automatiquement. Sur téléphone ou tablette, le bouton menu ouvre un panneau latéral que l'on peut fermer en touchant l'arrière-plan, en choisissant une page ou avec la touche Échap. Le sélecteur d'année en haut de page permet de travailler sur l'année active souhaitée.
 
 ## 2. Préparer l'année et l'établissement
 
@@ -68,6 +70,16 @@ Ouvrez **Évaluations et notes → Saisie des notes**, puis choisissez la classe
 
 Saisissez uniquement les résultats vérifiés. Après la saisie, contrôlez les notes manquantes, les valeurs hors barème et les moyennes provisoires. L'historique des saisies aide à auditer les modifications.
 
+### 5.1. Évaluations papier par photo — validation humaine obligatoire
+
+Si votre compte et votre licence autorisent **Évaluations papier par photo**, choisissez d'abord la classe, la période, la matière et la grille QCM, puis importez la photo lisible de la feuille remplie. Vérifiez soigneusement les réponses détectées dans l'aperçu. **Aucune note n'est enregistrée à partir de la détection seule : vous devez vérifier et confirmer explicitement les réponses et les résultats avant l'enregistrement.** Corrigez toute lecture incertaine à la main. Les photos ne sont pas conservées après le traitement. Cette aide optique hors ligne ne remplace pas la correction ni la validation du personnel enseignant. Consultez [le guide détaillé des évaluations par photo](FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md).
+
+### 5.2. Assistant de remédiation — licence Multiposte Réseau
+
+L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes** lorsque la licence Multiposte Réseau et vos permissions l'autorisent. Après avoir choisi la classe et la période, il signale les notes inférieures à 50 % du barème de référence ou une baisse d'au moins 15 points de pourcentage par rapport à la période précédente. Les absences, dispenses et notes non saisies ne déclenchent pas ces repères. Il propose des pistes et des ressources locales concordantes : ce sont des repères pédagogiques à vérifier, pas un diagnostic ni une décision automatique.
+
+Le bouton **Imprimer la fiche** ouvre l'impression du navigateur. Vérifiez le choix de classe/période avant impression et conservez la fiche dans un espace réservé aux personnes autorisées. Même si aucun seuil n'est franchi, une synthèse peut être imprimée. Les notes ne sont pas modifiées par l'assistant. Voir [le guide détaillé de l'assistant de remédiation](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md).
+
 ## 6. Bulletins, relevés et décisions annuelles
 
 Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe.
@@ -77,6 +89,8 @@ Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la c
 Les **Relevés de notes**, le **Classement de mérite** et le **Tableau synoptique** proposent les synthèses correspondant aux filtres choisis. Vérifiez l'année, la période, la classe, les effectifs et les matières avant tout export PDF ou Excel. Les résultats incomplets ne doivent pas être interprétés comme des décisions définitives.
 
 Dans un build qui intègre les bulletins vérifiables, chaque page de bulletin comporte un QR signé. Le Super Admin peut exporter la clé publique à remettre à la CEB par un canal de confiance et ouvrir le vérificateur hors ligne. Consultez [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) avant de diffuser ces PDF.
+
+Si l'option **Résumé vocal du bulletin** est présente et autorisée pour votre rôle/licence, relisez le texte proposé, corrigez-le si nécessaire puis demandez la génération du WAV. La synthèse se fait localement sur Windows et nécessite une voix française installée. Le fichier est remis au navigateur et n'est pas archivé par OviCloud Notes. Consultez [le guide du résumé vocal](FONCTION_BULLETIN_VOCAL_FR.md) pour les détails et limites.
 
 La **Proposition de fin d'année** récapitule les résultats annuels et peut afficher des propositions automatiques. Elles sont des aides à la décision pédagogique : l'autorité compétente doit examiner et valider les décisions définitives avant leur diffusion ou le passage d'année.
 
@@ -179,4 +193,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.5.0**
+**Fin du guide utilisateur · OviCloud Notes v1.8.2 (guide mis à jour; vérifier la disponibilité du paquet signé)**

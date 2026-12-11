@@ -1,6 +1,8 @@
 <p align="center"><img src="../resources/static/images/ovicloud-logo.png" alt="Logo OviCloud" width="160"></p>
 
-# Guide d'installation et de déploiement — OviCloud Notes v1.5.0
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.2
+
+> Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -23,7 +25,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet OviCloud Notes v1.5.0 depuis la source de distribution officielle de votre établissement.
+1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. Lorsque la release v1.8.2 sera publiée, utilisez son asset `ovicloud-update-v1.8.2.zip`; avant cela, v1.8.2 reste un candidat de code, pas un installateur disponible.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -171,6 +173,10 @@ Après le premier démarrage, connectez-vous avec le compte administrateur initi
 
 Une base de production neuve doit être paramétrée par l'établissement. N'utilisez pas la base de démonstration comme base réelle.
 
+### 6.1. Navigation et identité visuelle OviCloud
+
+Le menu latéral affiche le logo OviCloud et les rubriques autorisées selon le compte connecté. Sur un grand écran, le bouton de la barre supérieure réduit ou développe le menu; sur mobile, le bouton menu ouvre un panneau qui se ferme après le choix d'une page, au toucher de l'arrière-plan ou avec Échap. Le groupe de la page courante s'ouvre automatiquement. Si une rubrique attendue manque, vérifiez d'abord le rôle, les permissions, la licence et l'établissement actif avant de modifier la configuration.
+
 ## 7. Vérification de fonctionnement et diagnostic
 
 - Depuis le serveur, vérifiez que l'interface répond à l'adresse locale.
@@ -207,4 +213,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.5.0**
+**Fin du guide de déploiement · OviCloud Notes v1.8.2 (guide mis à jour; vérifier la disponibilité du paquet signé)**
