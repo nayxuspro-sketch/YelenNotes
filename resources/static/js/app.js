@@ -60,6 +60,21 @@
         });
     }
 
+    function setupPasswordVisibility() {
+        Array.prototype.slice.call(document.querySelectorAll("[data-password-toggle]")).forEach(function (button) {
+            var inputId = button.getAttribute("aria-controls");
+            var input = inputId ? document.getElementById(inputId) : null;
+            if (!input) return;
+            button.addEventListener("click", function () {
+                var showing = input.type === "password";
+                input.type = showing ? "text" : "password";
+                button.textContent = showing ? "Masquer" : "Afficher";
+                button.setAttribute("aria-pressed", showing ? "true" : "false");
+                button.setAttribute("aria-label", showing ? "Masquer le mot de passe" : "Afficher le mot de passe");
+            });
+        });
+    }
+
     /* ----------------------------------------------------------------------
        2. SIDEBAR RÉDUCTIBLE, TIROIR MOBILE & SOUS-MENUS (§4.A & §10)
        ---------------------------------------------------------------------- */
@@ -509,6 +524,7 @@
 
     document.addEventListener("DOMContentLoaded", function () {
         setupThemeToggle();
+        setupPasswordVisibility();
         setupSidebarAndNavigation();
         setupInteractiveTables();
         setupFormFeedback();

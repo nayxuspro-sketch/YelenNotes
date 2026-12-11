@@ -528,7 +528,7 @@
 
     {% else %}
     <!-- Interface invitée (Connexion / Initialisation) avec bascule de thème -->
-    <div class="yn-auth-shell">
+    <div class="yn-auth-shell {% if request.endpoint == 'auth.login' %}yn-auth-shell--login{% endif %}">
         <div class="position-fixed top-0 end-0 p-3 no-print">
             <button type="button" class="yn-icon-btn" data-yn-theme-toggle aria-label="Changer le thème">
                 <span class="yn-theme-moon">{{ icon('moon', 16) }}</span>
