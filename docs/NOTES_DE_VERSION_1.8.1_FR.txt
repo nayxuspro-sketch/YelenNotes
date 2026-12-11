@@ -4,4 +4,4 @@ OviCloud Notes v1.8.1 — version candidate
 - Ajoute l'impression A4 de la fiche de remédiation de l'assistant Multiposte Réseau : seuils lisibles, situations par élève, activités et ressources suggérées, zones de suivi et rappel de confidentialité.
 - Conserve le calcul local et les règles transparentes; l'impression n'enregistre aucune donnée ni ne modifie les notes.
 
-Suite automatisée complète : 241 tests réussis. Aucun changement de schéma de base de données n'est requis. La candidate v1.8.1 n'est pas encore publiée et son paquet Windows ONEDIR signé reste à produire après fusion sur `main` et recette de prépublication.
+Suite automatisée complète : 241 tests réussis. Aucun changement de schéma de base de données n'est requis. La version v1.8.1 a été publiée sur GitHub avec le paquet de mise à jour signé `ovicloud-update-v1.8.1.zip`.
