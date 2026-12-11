@@ -1,6 +1,25 @@
-<p align="center"><img src="../resources/static/images/ovicloud-logo.png" alt="Logo OviCloud" width="160"></p>
-
 # Guide d'installation et de déploiement — OviCloud Notes v1.8.2
+
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>INSTALLATION & DÉPLOIEMENT · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [1. Choisir le déploiement](#1-choisir-le-déploiement)
+- [2. Installation Windows à partir du paquet portable](#2-installation-windows-à-partir-du-paquet-portable)
+- [3. Déployer en mode monoposte](#3-déployer-en-mode-monoposte)
+- [4. Déployer en multiposte sur le réseau local](#4-déployer-en-multiposte-sur-le-réseau-local)
+- [5. Installation depuis le code source (Windows)](#5-installation-depuis-le-code-source-windows)
+- [6. Première configuration de l'établissement](#6-première-configuration-de-létablissement)
+- [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
+- [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
 > Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
 

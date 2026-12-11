@@ -1,5 +1,23 @@
 # Publication et déploiement des mises à jour OviCloud Notes
 
+<table>
+  <tr>
+    <td width="62" valign="middle"><img src="../resources/static/images/ovicloud-mark.png" alt="" width="48"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GUIDE ADMINISTRATION · FRANÇAIS</sub></td>
+    <td align="right" valign="middle"><a href="GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
+## Sommaire
+
+- [Principe : un seul paquet signé, deux canaux](#principe-un-seul-paquet-signé-deux-canaux)
+- [Effet sur les licences et les données](#effet-sur-les-licences-et-les-données)
+- [Compatibilité des versions historiques](#compatibilité-des-versions-historiques)
+- [Publication d'une version (poste Windows du responsable)](#publication-dune-version-poste-windows-du-responsable)
+- [Contrôles de recette à chaque version](#contrôles-de-recette-à-chaque-version)
+
 ## Principe : un seul paquet signé, deux canaux
 
 La mise à jour **en ligne** et la mise à jour **manuelle hors ligne** utilisent exactement le même fichier :

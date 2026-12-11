@@ -54,7 +54,7 @@ Aucune connexion Internet ni installation de Python n'est requise.
    - Pour les évaluations papier par photo, vérifiez et confirmez vous-même chaque lecture
      avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
 
-Consultez le dossier docs/ pour les guides complets d'utilisation, d'installation,
-de sauvegarde et de maintenance. La version candidate 1.8.2 n'est pas installable
-avant la publication de son paquet Windows signé.
+Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
+d'installation, des fonctions et de la maintenance. La version candidate 1.8.2
+n'est pas installable avant la publication de son paquet Windows signé.
 ================================================================================

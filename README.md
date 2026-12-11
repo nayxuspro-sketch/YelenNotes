@@ -1,5 +1,15 @@
 # OviCloud Notes
 
+<table>
+  <tr>
+    <td width="66" valign="middle"><img src="resources/static/images/ovicloud-mark.png" alt="" width="52"></td>
+    <td valign="middle"><strong>OVICLOUD NOTES</strong><br><sub>GESTION SCOLAIRE · BURKINA FASO · HORS LIGNE</sub></td>
+    <td align="right" valign="middle"><a href="docs/GUIDES_OVICLOUD_FR.md">Tous les guides</a></td>
+  </tr>
+</table>
+
+---
+
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
 Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.2**; au moment de cette révision, la dernière release installable est **v1.8.1**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
@@ -87,6 +97,7 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 
 ## Documentation complète en français
 
+- [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)
