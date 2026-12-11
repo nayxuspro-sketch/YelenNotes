@@ -2,7 +2,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes.
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.2**; au moment de cette révision, la dernière release installable est **v1.8.1**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -17,6 +17,9 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
   - **Multiposte réseau local :** `http://<IP-SERVEUR>:5000` via le serveur HTTP **Waitress** et **SQLite en mode WAL** local au serveur (détection des conflits simultanés HTTP `409` sans perte silencieuse).
 - **Moteur mathématique exact (`decimal.Decimal`) :** conversions de barème explicites, distinction stricte entre note numérique (y compris `0`), absence (`ABS`), dispense (`DISP`) et note non saisie (jamais transformée en `0`), arrondi `ROUND_HALF_UP` paramétrable, gestion des ex æquo (`1er`/`1re`, `1er ex`/`1re ex`, `3e`), moyennes périodiques et annuelles.
 - **États officiels imprimables (ReportLab PDF A4 & OpenPyXL Excel) :** relevés de notes, classements par ordre de mérite (périodiques et annuels), bulletins scolaires périodiques et annuels (individuels, par sélection ou classe entière) avec aperçu avant impression et historisation pluriannuelle de la direction et du titulariat.
+- **Assistant de remédiation (licence Multiposte Réseau) :** repères explicites basés sur les seuils de notes, ressources locales concordantes et fiche A4 imprimable; aucun diagnostic automatique ni modification des notes.
+- **Évaluations papier par photo :** lecture optique locale des grilles QCM avec correction et confirmation humaines obligatoires avant tout enregistrement; les photos de feuilles ne sont pas conservées.
+- **Navigation OviCloud :** menu latéral responsive intégrant le logo, catégories hiérarchisées, réduction sur ordinateur et panneau mobile; les rubriques restent filtrées selon les permissions et la licence.
 - **Couverture du programme (licence Multiposte Réseau) :** suivi hors ligne des notions par année, classe et matière, avec états « non abordée », « abordée » et « à reprendre », réservé aux classes accessibles et sans classement des enseignants.
 - **Sécurité et fiabilité :** RBAC contrôlé côté serveur (`ADMIN`, `DIRECTEUR`, `ENSEIGNANT`, `CONSULTATION`), hachage `scrypt`, protection CSRF (formulaires & AJAX), verrouillage anti-force brute, expiration d'inactivité, journaux d'audit (`audit_logs`), sauvegardes SQLite à chaud vérifiées (`sqlite3.backup()` + `PRAGMA integrity_check` + `SHA-256`) et restauration sécurisée.
 
@@ -85,9 +88,16 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 ## Documentation complète en français
 
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
-- [Couverture du programme](docs/FONCTION_COUVERTURE_PROGRAMME_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
+- [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)
+- [Évaluations papier par photo — fonctionnement et validation](docs/FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md)
+- [Bibliothèque pédagogique hors ligne](docs/FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md)
+- [Couverture du programme](docs/FONCTION_COUVERTURE_PROGRAMME_FR.md)
+- [Planificateur multigrade](docs/FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md)
+- [Communication familiale en faible réseau](docs/FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md)
+- [Bulletins vérifiables hors ligne](docs/FONCTION_BULLETIN_VERIFIABLE_FR.md)
+- [Résumés vocaux des bulletins](docs/FONCTION_BULLETIN_VOCAL_FR.md)
 - [Procédure de sauvegarde, restauration, récupération admin et mise à jour](docs/PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md)
-- [Plan d’implémentation priorisé du renforcement de la sécurité](docs/PLAN_SECURITE_IMPLEMENTATION_FR.md)
-- [Procédure de signature des mises à jour (responsables de publication)](docs/PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md)
+- [Publication et déploiement des paquets signés](docs/PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md)
+- [Signature des mises à jour — responsables de publication](docs/PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md)
 - [Dossier de conception et règles de calcul validées](docs/conception/01_modele_donnees_calculs_securite_maquettes.md)

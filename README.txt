@@ -1,9 +1,13 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.5.3
+Écoles primaires du Burkina Faso — Version 1.8.2
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
+Le guide est préparé pour la candidate v1.8.2; au moment de sa rédaction, la dernière
+release installable est v1.8.1. Utilisez uniquement un paquet de mise à jour signé publié
+officiellement. Tant que la release v1.8.2 n'est pas disponible, conservez la version
+installée et n'installez aucun ZIP de sources.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -30,8 +34,8 @@ Aucune connexion Internet ni installation de Python n'est requise.
    - Par défaut : C:\ProgramData\YelenNotes\ (ou %LOCALAPPDATA%\YelenNotes\)
    - Remplacer le dossier YELEN-NOTES lors d'une mise à jour ne supprime jamais
      vos données scolaires.
-   - Effectuez régulièrement des sauvegardes sur une clé USB via le menu
-     "Sauvegardes & Restauration".
+   - Effectuez régulièrement des sauvegardes via "Administration & Sécurité"
+     puis "Sauvegardes SQLite". Pour le transport USB, utilisez l'export chiffré.
 
 4. BASE DE DÉMONSTRATION SÉPARÉE
    - Pour découvrir le logiciel avec des données fictives sans toucher à la base
@@ -41,5 +45,16 @@ Aucune connexion Internet ni installation de Python n'est requise.
    - Ouvrez une invite de commandes dans ce dossier et exécutez :
      YelenNotes.exe --reset-admin admin
 
-Consultez le dossier docs/ pour les guides complets d'utilisation et de maintenance.
+6. NAVIGATION ET FONCTIONS PÉDAGOGIQUES
+   - Le menu latéral affiche la marque OviCloud et les rubriques accordées à votre compte.
+     Sur ordinateur, le bouton de la barre supérieure réduit ou développe le menu;
+     sur mobile, le bouton menu ouvre un panneau latéral.
+   - L'Assistant de remédiation est réservé à une licence Multiposte Réseau et fournit
+     des repères explicites, des pistes et une fiche imprimable; il ne modifie aucune note.
+   - Pour les évaluations papier par photo, vérifiez et confirmez vous-même chaque lecture
+     avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
+
+Consultez le dossier docs/ pour les guides complets d'utilisation, d'installation,
+de sauvegarde et de maintenance. La version candidate 1.8.2 n'est pas installable
+avant la publication de son paquet Windows signé.
 ================================================================================
