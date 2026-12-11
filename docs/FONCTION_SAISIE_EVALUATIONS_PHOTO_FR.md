@@ -16,7 +16,7 @@ Si une note existe déjà pour cet élève, cette matière et cette période, le
 
 Ce MVP reconnaît uniquement les cases A-D des grilles qu'il génère. Il ne lit pas le texte manuscrit, les réponses courtes, les autres formats de feuilles, ni les coches faites en dehors des cases. Il ne corrige pas un QCM : le corrigé est préparé par l'enseignant. Toute réponse incertaine doit être vérifiée.
 
-La fiabilité réelle dépend de l'impression, du crayon, de l'éclairage, du cadrage et de l'appareil photo. Le test automatisé utilise des feuilles générées puis photographiées/simulées par rotation; une recette métier sur des imprimantes, téléphones et copies réelles reste nécessaire avant diffusion générale. Pour de meilleurs résultats : imprimez à 100 %, noircissez une seule case avec un crayon foncé, posez la feuille à plat, photographiez toute la page sans ombre et gardez au moins trois QR lisibles.
+La fiabilité réelle dépend de l'impression, du crayon, de l'éclairage, du cadrage et de l'appareil photo. Le test automatisé utilise des feuilles générées puis photographiées/simulées par rotation; il ne remplace pas la recette sur matériel réel. Le protocole et la fiche de résultats sont dans `docs/RECETTE_TERRAIN_EVALUATIONS_PHOTO_FR.md`. Des imprimantes, téléphones et copies réels sont nécessaires avant diffusion générale; consignez les essais et bloquez la diffusion en cas d'association erronée ou de note non confirmée. Pour de meilleurs résultats : imprimez à 100 %, noircissez une seule case avec un crayon foncé, posez la feuille à plat, photographiez toute la page sans ombre et gardez au moins trois QR lisibles.
 
 ## Parcours dans l'application
 
