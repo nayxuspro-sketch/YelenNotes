@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.2 — version candidate
+
+- Modernise le menu latéral avec la marque OviCloud, une hiérarchie de navigation plus claire et des états actifs mieux visibles.
+- Raffine les surfaces d'identité de l'établissement et de profil utilisateur, avec une palette bleu nuit et des accents verts/bleus.
+- Améliore l'expérience mobile, l'ouverture automatique du groupe de navigation courant, les états clavier et les annonces d'accessibilité.
+- Préserve les thèmes clair/sombre, le fonctionnement hors ligne et les règles d'accès existantes.
+
+Aucun changement de schéma de base de données n'est requis. La candidate v1.8.2 n'est pas encore publiée : son paquet Windows ONEDIR signé devra être produit depuis un checkout propre de `main`, après validation de la suite complète et recette de prépublication sur Windows.
