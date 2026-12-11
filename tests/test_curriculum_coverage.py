@@ -308,6 +308,8 @@ def test_secondary_coverage_print_is_by_subject_with_teacher_and_cycle_director(
     assert "Titulaire CM2" in content
     assert "Responsable du cycle" in content
     assert "M. Directeur Cycle" in content
+    assert "coverage-signatory coverage-cycle-director" in content
+    assert "coverage-cycle-director{grid-column:3}" in content
     assert "Titulaire de la classe" not in content
     assert "Lecture des fractions" in content
     assert "Calcul mental" not in content
