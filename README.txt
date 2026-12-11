@@ -55,6 +55,7 @@ Aucune connexion Internet ni installation de Python n'est requise.
      avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
-d'installation, des fonctions et de la maintenance. La version candidate 1.8.2
+d'installation, des fonctions et de la maintenance. Le pack téléchargeable est
+sous docs/downloads/OviCloud_Guides_v1.8.2_FR.zip. La version candidate 1.8.2
 n'est pas installable avant la publication de son paquet Windows signé.
 ================================================================================

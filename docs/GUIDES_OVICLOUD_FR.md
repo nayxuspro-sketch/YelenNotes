@@ -10,6 +10,8 @@
 
 ---
 
+> **Téléchargement direct :** [Pack complet des guides OviCloud Notes (ZIP)](downloads/OviCloud_Guides_v1.8.2_FR.zip)
+
 ## Bien démarrer
 
 | Guide | À quoi il sert |
