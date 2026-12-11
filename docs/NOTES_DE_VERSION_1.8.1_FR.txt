@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.1 — version candidate
+
+- Modernise la fenêtre de connexion avec l'identité OviCloud, une mise en page responsive, des états clavier accessibles et l'affichage facultatif du mot de passe.
+- Ajoute l'impression A4 de la fiche de remédiation de l'assistant Multiposte Réseau : seuils lisibles, situations par élève, activités et ressources suggérées, zones de suivi et rappel de confidentialité.
+- Conserve le calcul local et les règles transparentes; l'impression n'enregistre aucune donnée ni ne modifie les notes.
+
+Suite automatisée complète : 241 tests réussis. Aucun changement de schéma de base de données n'est requis. La candidate v1.8.1 n'est pas encore publiée et son paquet Windows ONEDIR signé reste à produire après fusion sur `main` et recette de prépublication.
