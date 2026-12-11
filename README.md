@@ -98,7 +98,9 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 ## Documentation complète en français
 
 - [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
-- [Télécharger le pack des guides v1.8.2 (ZIP)](docs/downloads/OviCloud_Guides_v1.8.2_FR.zip)
+- [Télécharger le volume complet des guides en PDF](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
+- [Télécharger le pack des PDF individuels (ZIP)](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
+- [Télécharger les sources des guides (ZIP)](docs/downloads/OviCloud_Guides_v1.8.2_FR.zip)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)

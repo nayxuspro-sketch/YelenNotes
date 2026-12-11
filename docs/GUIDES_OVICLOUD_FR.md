@@ -10,7 +10,7 @@
 
 ---
 
-> **Téléchargement direct :** [Pack complet des guides OviCloud Notes (ZIP)](downloads/OviCloud_Guides_v1.8.2_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels — pack ZIP](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides (Markdown)](downloads/OviCloud_Guides_v1.8.2_FR.zip)
 
 ## Bien démarrer
 
