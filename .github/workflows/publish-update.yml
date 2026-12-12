@@ -115,10 +115,10 @@ jobs:
           $bundlePath = Join-Path $env:RUNNER_TEMP "ovicloud-update-$($env:RELEASE_TAG).zip"
           try {
             if ([string]::IsNullOrWhiteSpace($env:UPDATE_PRIVATE_KEY_B64)) {
-              throw 'Secret d’environnement OVICLOUD_UPDATE_PRIVATE_KEY_B64 manquant.'
+              throw 'Secret manquant : OVICLOUD_UPDATE_PRIVATE_KEY_B64.'
             }
             if ([string]::IsNullOrWhiteSpace($env:OVICLOUD_UPDATE_KEY_PASSPHRASE)) {
-              throw 'Secret d’environnement OVICLOUD_UPDATE_KEY_PASSPHRASE manquant.'
+              throw 'Secret manquant : OVICLOUD_UPDATE_KEY_PASSPHRASE.'
             }
             try {
               $bytes = [Convert]::FromBase64String($env:UPDATE_PRIVATE_KEY_B64)
