@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.2
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.3
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
+> Guide mis à jour pour la candidate v1.8.3. La dernière release installable publiée est v1.8.2; le paquet Windows signé v1.8.3 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. Lorsque la release v1.8.2 sera publiée, utilisez son asset `ovicloud-update-v1.8.2.zip`; avant cela, v1.8.2 reste un candidat de code, pas un installateur disponible.
+1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.2 est publiée; la candidate v1.8.3 n'est pas encore un installateur disponible. Après publication, son asset attendu sera `ovicloud-update-v1.8.3.zip`.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -61,10 +61,12 @@ Le dossier du programme et les données métier sont séparés. Sous Windows, le
 ## 3. Déployer en mode monoposte
 
 1. Installez le dossier portable sur le disque local, dans un emplacement où le compte exploitant a les droits nécessaires.
-2. Lancez **Lancer_Monoposte.bat** (ou l'entrée prévue dans le paquet). Si le lanceur n'est pas fourni, consultez le `README.txt` livré avec cette distribution.
-3. Vérifiez l'adresse locale (habituellement `127.0.0.1:5000`) et connectez-vous en tant qu'administrateur d'établissement.
-4. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
-5. Fermez l'application proprement à la fin de la session; ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
+2. Lancez **Lancer_Monoposte.bat** (ou **Lancer_Monoposte.vbs**) pour configurer l'autodémarrage. Si vous lancez directement `YelenNotes.exe`, le raccourci automatique ne sera pas installé.
+3. Lors de ce premier lancement depuis un disque local fixe, le lanceur ajoute un raccourci **OviCloud Notes** au démarrage de la session Windows de l'utilisateur courant (sans privilèges administrateur). Le serveur redémarrera ensuite silencieusement à chaque ouverture de session, sans ouvrir automatiquement le navigateur.
+4. Ouvrez `http://127.0.0.1:5000/` dans le navigateur et connectez-vous en tant qu'administrateur d'établissement.
+5. Terminez l'assistant de configuration : établissement, année/périodes, classes, matières/barèmes, utilisateurs et élèves.
+6. Pour désactiver l'autodémarrage, lancez **Desactiver_Demarrage_Automatique.vbs** depuis le dossier du programme ou supprimez le raccourci OviCloud Notes du dossier Démarrage de Windows. **Arreter_Yelen_Notes.vbs** arrête seulement le serveur pour la session en cours; le prochain démarrage de Windows le relancera.
+7. Ne débranchez pas le poste et ne coupez pas l'alimentation pendant une écriture ou une sauvegarde.
 
 ![Capture du tableau de bord en mode démonstration — données fictives](images/02-tableau-de-bord.png)
 
@@ -76,9 +78,10 @@ Le dossier du programme et les données métier sont séparés. Sous Windows, le
 
 1. Extrayez la distribution complète sur le poste serveur. Il héberge la seule instance de production; avec SQLite, la base est un fichier local, et avec PostgreSQL le serveur YelenNotes se connecte au service PostgreSQL configuré.
 2. Reliez le serveur au routeur/switch de l'école, de préférence en Ethernet. Configurez le réseau Windows comme réseau privé et, si possible, réservez une adresse IP stable, par exemple `192.168.1.10`.
-3. Lancez **Lancer_Multiposte_Reseau.bat** (ou l'entrée équivalente fournie). Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`.
-4. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet.
-5. Laissez le poste serveur allumé et connecté au LAN durant les heures d'utilisation. L'application doit rester active pour que les clients s'y connectent.
+3. Si nécessaire, exécutez **Autoriser_PareFeu_Reseau_Prive.bat** en tant qu'administrateur Windows. Autorisez seulement le réseau privé et le port de l'application; ne publiez pas le service sur Internet. Cette règle de pare-feu n'est pas créée par le lanceur.
+4. Lancez **Lancer_Multiposte_Reseau.bat** depuis le disque local fixe du serveur. Le lanceur ajoute/remplace le raccourci unique **OviCloud Notes** dans le dossier Démarrage de l'utilisateur courant; à chaque ouverture de session, le serveur Multiposte démarrera en arrière-plan sans ouvrir le navigateur.
+5. Vérifiez l'adresse LAN affichée, par exemple `http://192.168.1.10:5000`, puis utilisez-la depuis les postes clients. Le raccourci ne démarre le serveur qu'après connexion à Windows; le poste doit rester allumé et connecté au LAN pendant l'utilisation.
+6. Le raccourci Démarrage est partagé entre les modes : le dernier lanceur (Monoposte ou Multiposte) utilisé choisit le mode de la prochaine session. N'exécutez le lanceur Multiposte que sur le poste serveur de l'école.
 
 ### 4.2 Postes clients
 
@@ -232,4 +235,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.2 (guide mis à jour; vérifier la disponibilité du paquet signé)**
+**Fin du guide de déploiement · OviCloud Notes v1.8.3 candidate (vérifier la disponibilité du paquet signé)**

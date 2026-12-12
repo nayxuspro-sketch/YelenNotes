@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.2**; au moment de cette révision, la dernière release installable est **v1.8.1**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.3**; la dernière release installable publiée est **v1.8.2**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -25,6 +25,7 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **Deux modes d'exploitation avec un seul exécutable :**
   - **Monoposte :** `http://127.0.0.1:5000` (un seul PC).
   - **Multiposte réseau local :** `http://<IP-SERVEUR>:5000` via le serveur HTTP **Waitress** et **SQLite en mode WAL** local au serveur (détection des conflits simultanés HTTP `409` sans perte silencieuse).
+- **Démarrage Windows sans clic quotidien :** le lanceur Monoposte ou Multiposte ajoute un raccourci au dossier Démarrage de l'utilisateur courant sur le poste serveur. Au prochain login, le serveur démarre en arrière-plan sans ouvrir le navigateur. Le dernier mode lancé sélectionne le mode qui sera relancé (un seul mode à la fois); pour le Multiposte, le pare-feu privé doit être autorisé séparément.
 - **Moteur mathématique exact (`decimal.Decimal`) :** conversions de barème explicites, distinction stricte entre note numérique (y compris `0`), absence (`ABS`), dispense (`DISP`) et note non saisie (jamais transformée en `0`), arrondi `ROUND_HALF_UP` paramétrable, gestion des ex æquo (`1er`/`1re`, `1er ex`/`1re ex`, `3e`), moyennes périodiques et annuelles.
 - **États officiels imprimables (ReportLab PDF A4 & OpenPyXL Excel) :** relevés de notes, classements par ordre de mérite (périodiques et annuels), bulletins scolaires périodiques et annuels (individuels, par sélection ou classe entière) avec aperçu avant impression et historisation pluriannuelle de la direction et du titulariat.
 - **Assistant de remédiation (licence Multiposte Réseau) :** repères explicites basés sur les seuils de notes, ressources locales concordantes et fiche A4 imprimable; aucun diagnostic automatique ni modification des notes.
@@ -98,6 +99,9 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 ## Documentation complète en français
 
 - [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
+- [Télécharger le volume PDF des guides — archive v1.8.2](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
+- [Télécharger les PDF individuels — archive v1.8.2](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
+- [Télécharger les sources actualisées des guides v1.8.3 candidate (ZIP)](docs/downloads/OviCloud_Guides_v1.8.3_FR.zip)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)

@@ -1,4 +1,4 @@
-OviCloud Notes v1.8.1 — version candidate
+OviCloud Notes v1.8.1 — version publiée
 
 - Modernise la fenêtre de connexion avec l'identité OviCloud, une mise en page responsive, des états clavier accessibles et l'affichage facultatif du mot de passe.
 - Ajoute l'impression A4 de la fiche de remédiation de l'assistant Multiposte Réseau : seuils lisibles, situations par élève, activités et ressources suggérées, zones de suivi et rappel de confidentialité.

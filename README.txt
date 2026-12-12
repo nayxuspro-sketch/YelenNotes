@@ -1,34 +1,43 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.2
+Écoles primaires du Burkina Faso — Version 1.8.3 candidate
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-Le guide est préparé pour la candidate v1.8.2; au moment de sa rédaction, la dernière
-release installable est v1.8.1. Utilisez uniquement un paquet de mise à jour signé publié
-officiellement. Tant que la release v1.8.2 n'est pas disponible, conservez la version
-installée et n'installez aucun ZIP de sources.
+Le guide est préparé pour la candidate v1.8.3; la dernière release installable publiée
+est v1.8.2. Utilisez uniquement un paquet de mise à jour signé publié officiellement.
+Tant que la release v1.8.3 n'est pas disponible, conservez la version installée et
+n'installez aucun ZIP de sources.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
 Aucune connexion Internet ni installation de Python n'est requise.
 
 1. DÉMARRAGE EN MODE MONOPOSTE (UN SEUL ORDINATEUR)
-   - Double-cliquez sur "YelenNotes.exe" (ou "Lancer_Monoposte.bat").
+   - Pour la première installation, double-cliquez sur "Lancer_Monoposte.bat"
+     (ou "Lancer_Monoposte.vbs") : ce lanceur configure l'autodémarrage Windows.
    - Votre navigateur s'ouvre automatiquement sur : http://127.0.0.1:5000
-   - Lors du tout premier lancement, créez le compte Administrateur de l'école,
-     puis suivez le guide en 5 étapes affiché sur le tableau de bord.
-   - Ne fermez la fenêtre noire du serveur qu'une fois votre travail terminé.
+   - Lors du premier lancement par le lanceur, OviCloud Notes ajoute un raccourci
+     au démarrage de la session Windows de l'utilisateur courant (sur disque fixe).
+     Aux connexions suivantes, le serveur démarre silencieusement sans ouvrir le navigateur.
+   - Ouvrez ensuite http://127.0.0.1:5000/ dans votre navigateur.
+   - Pour retirer l'autodémarrage, lancez "Desactiver_Demarrage_Automatique.vbs".
+     "Arreter_Yelen_Notes.vbs" arrête seulement le serveur jusqu'à la prochaine connexion.
 
 2. DÉMARRAGE EN MODE MULTIPOSTE (RÉSEAU LOCAL WI-FI OU ETHERNET)
    - Sur l'ordinateur serveur de l'école uniquement :
      a) Exécutez une première fois "Autoriser_PareFeu_Reseau_Prive.bat"
         (clic droit -> Exécuter en tant qu'administrateur).
-     b) Lancez "Lancer_Multiposte_Reseau.bat".
+     b) Lancez "Lancer_Multiposte_Reseau.bat" depuis un disque local fixe.
+        Le lanceur configure le démarrage Multiposte à chaque ouverture de
+        session de l'utilisateur courant, sans ouvrir le navigateur.
    - La fenêtre affiche l'adresse IP locale du serveur (ex. http://192.168.1.10:5000).
+     Après chaque connexion Windows, ouvrez cette adresse dans le navigateur.
    - Sur les autres postes de l'école, ouvrez simplement le navigateur et tapez
      cette adresse. N'installez rien sur les postes clients et ne partagez jamais
      directement le fichier ecole.db sur le réseau.
+   - Le raccourci Windows est unique : le dernier lanceur (Monoposte ou
+     Multiposte) utilisé détermine le mode qui démarrera à la prochaine session.
 
 3. EMPLACEMENT DES DONNÉES SCOLAIRES (SÉPARÉES DU PROGRAMME)
    - Par défaut : C:\ProgramData\YelenNotes\ (ou %LOCALAPPDATA%\YelenNotes\)
@@ -55,6 +64,9 @@ Aucune connexion Internet ni installation de Python n'est requise.
      avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
-d'installation, des fonctions et de la maintenance. La version candidate 1.8.2
-n'est pas installable avant la publication de son paquet Windows signé.
+d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
+v1.8.2 sont conservés comme archives; les sources Markdown actualisées pour la
+candidate sont dans `docs/downloads/OviCloud_Guides_v1.8.3_FR.zip`.
+La version candidate 1.8.3 n'est pas installable avant la publication de son
+paquet Windows signé.
 ================================================================================
