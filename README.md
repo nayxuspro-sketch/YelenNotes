@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.2**; au moment de cette révision, la dernière release installable est **v1.8.1**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.3**; la dernière release installable publiée est **v1.8.2**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -99,9 +99,9 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 ## Documentation complète en français
 
 - [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
-- [Télécharger le volume complet des guides en PDF](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
-- [Télécharger le pack des PDF individuels (ZIP)](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
-- [Télécharger les sources des guides (ZIP)](docs/downloads/OviCloud_Guides_v1.8.2_FR.zip)
+- [Télécharger le volume PDF des guides — archive v1.8.2](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
+- [Télécharger les PDF individuels — archive v1.8.2](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
+- [Télécharger les sources actualisées des guides v1.8.3 candidate (ZIP)](docs/downloads/OviCloud_Guides_v1.8.3_FR.zip)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)

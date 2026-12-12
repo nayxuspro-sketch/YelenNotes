@@ -57,14 +57,14 @@ Prérequis : Windows 10/11 x64, checkout complet du dépôt sur `main`, checkout
 
    ```powershell
    .\tools\publish_update_windows.ps1 `
-     -Tag "v1.8.2" `
+     -Tag "v1.8.3" `
      -PrivateKey "D:\CoffreHorsLigne\ovicloud-update-ed25519.pem" `
-     -ReleaseNotesFile "D:\OviCloudNotes-Releases\notes-v1.8.2.txt"
+     -ReleaseNotesFile "D:\OviCloudNotes-Releases\notes-v1.8.3.txt"
    ```
 
-   Ici, `v1.8.2` est l'exemple de candidate préparée; avant l'exécution, vérifiez que `VERSION.txt` contient exactement la version finale et que son tag n'existe pas déjà. Les notes locales doivent être finalisées (ne reprenez pas tel quel le statut « candidate » du fichier documentaire). Le script refuse une branche autre que `main`, un checkout sale, une clé dans le dépôt, une différence entre tag et version, ou un livrable déjà existant. Le payload intermédiaire et le paquet signé sont créés dans `%USERPROFILE%\OviCloudNotes-Releases\`, hors du dépôt.
+   Ici, `v1.8.3` est l'exemple de candidate préparée; avant l'exécution, vérifiez que `VERSION.txt` contient exactement la version finale et que son tag n'existe pas déjà. Les notes locales doivent être finalisées (ne reprenez pas tel quel le statut « candidate » du fichier documentaire). Le script refuse une branche autre que `main`, un checkout sale, une clé dans le dépôt, une différence entre tag et version, ou un livrable déjà existant. Le payload intermédiaire et le paquet signé sont créés dans `%USERPROFILE%\OviCloudNotes-Releases\`, hors du dépôt.
 
-4. Le fichier final destiné aux clients est `ovicloud-update-v1.8.2.zip`. Vérifiez l'identifiant de clé affiché par le signataire; il doit correspondre à la clé publique déjà présente chez les clients. Conservez l'empreinte et une copie de l'asset de façon contrôlée.
+4. Le fichier final destiné aux clients est `ovicloud-update-v1.8.3.zip`. Vérifiez l'identifiant de clé affiché par le signataire; il doit correspondre à la clé publique déjà provisionnée chez les clients. Conservez l'empreinte et une copie de l'asset de façon contrôlée.
 5. Pour publier également en ligne, relancez la commande avec `-PublishOnline`. Le script crée la GitHub Release à partir du commit validé et joint ce même asset signé. Il refuse d'écraser une release existante. La release ne doit pas être annoncée comme prête tant que la recette pilote Windows n'est pas terminée.
 6. Pour chaque installation hors ligne, copiez **le même asset signé** sur USB puis importez-le dans l'application. Vérifiez l'état de la mise à jour et la nouvelle version après redémarrage.
 

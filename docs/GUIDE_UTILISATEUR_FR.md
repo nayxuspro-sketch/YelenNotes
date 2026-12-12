@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.2
+# Guide utilisateur — OviCloud Notes v1.8.3
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Utilisez uniquement une version présente dans les releases officielles.
+> Guide mis à jour pour la candidate v1.8.3. La dernière release installable publiée est v1.8.2; le paquet Windows signé v1.8.3 n'est pas encore publié. Utilisez uniquement une version présente dans les releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -214,4 +214,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.2 (guide mis à jour; vérifier la disponibilité du paquet signé)**
+**Fin du guide utilisateur · OviCloud Notes v1.8.3 candidate (vérifier la disponibilité du paquet signé)**

@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.2
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.3
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide mis à jour pour le code v1.8.2. Au moment de cette révision, la dernière release installable est v1.8.1; le paquet Windows signé v1.8.2 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
+> Guide mis à jour pour la candidate v1.8.3. La dernière release installable publiée est v1.8.2; le paquet Windows signé v1.8.3 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. Lorsque la release v1.8.2 sera publiée, utilisez son asset `ovicloud-update-v1.8.2.zip`; avant cela, v1.8.2 reste un candidat de code, pas un installateur disponible.
+1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.2 est publiée; la candidate v1.8.3 n'est pas encore un installateur disponible. Après publication, son asset attendu sera `ovicloud-update-v1.8.3.zip`.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -235,4 +235,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.2 (guide mis à jour; vérifier la disponibilité du paquet signé)**
+**Fin du guide de déploiement · OviCloud Notes v1.8.3 candidate (vérifier la disponibilité du paquet signé)**
