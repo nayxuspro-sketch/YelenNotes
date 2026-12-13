@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.6** est publiée avec un paquet Windows signé; utilisez uniquement une release officielle pour l'installation.
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. Le code de `VERSION.txt` suit actuellement la candidate **v1.8.7**; la dernière release installable publiée est **v1.8.6**. La candidate ne devient installable qu'après publication de son paquet Windows signé.
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -34,6 +34,7 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **Couverture du programme (licence Multiposte Réseau) :** suivi hors ligne des notions par année, classe et matière, avec états « non abordée », « abordée » et « à reprendre », réservé aux classes accessibles et sans classement des enseignants.
 - **Sécurité et fiabilité :** RBAC contrôlé côté serveur (`ADMIN`, `DIRECTEUR`, `ENSEIGNANT`, `CONSULTATION`), hachage `scrypt`, protection CSRF (formulaires & AJAX), verrouillage anti-force brute, expiration d'inactivité, journaux d'audit (`audit_logs`), sauvegardes SQLite à chaud vérifiées (`sqlite3.backup()` + `PRAGMA integrity_check` + `SHA-256`) et restauration sécurisée.
 - **Suspension temporaire d'établissement :** le Super administrateur peut suspendre les accès jusqu'à une date avec motif audité; les sessions et nouvelles connexions des utilisateurs concernés sont bloquées, l'accès des autres périmètres autorisés est maintenu et la suspension expire automatiquement.
+- **Matrice RBAC plus lisible :** les en-têtes d'action restent visibles au défilement vertical et la colonne des modules reste fixe au défilement horizontal pour faciliter le réglage des permissions.
 
 ---
 
@@ -102,7 +103,7 @@ Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils
 - [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
 - [Télécharger le volume PDF des guides — archive v1.8.2](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
 - [Télécharger les PDF individuels — archive v1.8.2](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
-- [Télécharger les sources actualisées des guides v1.8.6 (ZIP)](docs/downloads/OviCloud_Guides_v1.8.6_FR.zip)
+- [Télécharger les sources actualisées des guides v1.8.7 candidate (ZIP)](docs/downloads/OviCloud_Guides_v1.8.7_FR.zip)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)
