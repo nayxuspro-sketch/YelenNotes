@@ -107,3 +107,5 @@ Parce que les données scolaires (`C:\ProgramData\YelenNotes\`) sont strictement
 5. Lancez le nouveau `YelenNotes.exe` :
    - Au démarrage, OviCloud Notes détecte la base existante, crée automatiquement une sauvegarde préalable `PRE_MIGRATION`, applique les migrations de schéma Alembic éventuelles sans écraser les données, puis ouvre l'application à jour.
    - Vérifiez la nouvelle version affichée en haut à gauche de l'écran et dans **Journaux & Diagnostic**.
+
+La candidate v1.8.6 ajoute une migration Alembic additive avec deux champs nullable pour les suspensions temporaires d'établissement. Elle ne remplace ni ne supprime les données scolaires. Ne créez pas ces colonnes à la main; laissez l'application appliquer la migration après la sauvegarde préalable. Après une suspension, les connexions des établissements concernés sont refusées, les sessions actives sont bloquées à leur prochaine requête et les droits reviennent automatiquement à l'échéance. Le Super administrateur et les périmètres non suspendus d'un compte multi-établissements restent utilisables.

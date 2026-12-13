@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.5
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.6
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide mis à jour pour la candidate v1.8.5. La dernière release installable publiée est v1.8.4; le paquet Windows signé v1.8.5 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
+> Guide préparé pour la candidate v1.8.6. La dernière release installable publiée est v1.8.5; le paquet Windows signé v1.8.6 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.4 est publiée; la candidate v1.8.5 n'est pas encore un installateur disponible. Après publication, son asset attendu sera `ovicloud-update-v1.8.5.zip`.
+1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.5 est publiée; la candidate v1.8.6 n'est pas encore un installateur disponible. Après publication, son asset attendu sera `ovicloud-update-v1.8.6.zip`.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -214,6 +214,8 @@ Ne supprimez pas la base pour résoudre un problème de démarrage. Faites inter
 
 Avant le passage en production, définissez un responsable des sauvegardes et testez une restauration sur un environnement de test. Créez des sauvegardes périodiques du moteur actif avec les outils intégrés, exportez une copie hors serveur et protégez-la contre l'accès non autorisé. Avant chaque mise à jour, effectuez et vérifiez une sauvegarde.
 
+La version qui introduit la suspension temporaire des établissements ajoute les champs de suspension au schéma par migration Alembic. Comme pour les autres évolutions, laissez l'application appliquer la migration au démarrage selon la procédure de mise à jour; ne modifiez pas ces colonnes manuellement. Sur un serveur multi-postes, arrêtez l'instance avant la mise à jour et ne redémarrez qu'après application du paquet complet. Le Super administrateur peut ensuite suspendre un établissement avec une date de fin et un motif depuis **Administration & Sécurité → Rôles & Permissions → Établissements**; l'expiration est automatique et la levée anticipée reste disponible dans cette page. Sauvegardez avant le déploiement et vérifiez l'accès des établissements autorisés après la reprise.
+
 ![Capture de référence de la page Sauvegardes en mode démonstration — données fictives](images/07-sauvegardes.png)
 
 *Capture d'une ancienne vue SQLite : elle illustre l'historique et la politique de sauvegarde, mais ne montre pas la nouvelle carte moteur. Pour le formulaire PostgreSQL, voir le schéma documentaire ci-dessus.*
@@ -235,4 +237,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.5 candidate (vérifier la disponibilité du paquet signé)**
+**Fin du guide de déploiement · OviCloud Notes v1.8.6 candidate (vérifier la disponibilité du paquet signé)**

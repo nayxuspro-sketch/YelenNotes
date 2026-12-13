@@ -20,6 +20,7 @@ from yelen_notes.models import (
     AcademicClass,
     AuditLog,
     ClassEnrollment,
+    Establishment,
     EstablishmentSettings,
     EvaluationPeriod,
     Role,
@@ -42,6 +43,7 @@ from yelen_notes.security.rbac_service import (
     get_effective_permissions,
     get_parent_linked_student_ids,
     get_user_accessible_establishment_ids,
+    is_establishment_suspended,
     has_any_permission,
     has_permission,
     invalidate_rbac_cache,
@@ -728,6 +730,41 @@ def enforce_session_security() -> Any:
             return jsonify({"ok": False, "error": "Accès temporairement suspendu."}), 403
         flash(f"Votre accès est temporairement suspendu jusqu'au {until_str}.", "warning")
         return redirect(url_for("auth.login"))
+
+    if not is_super_admin(current_user):
+        accessible_establishments = get_user_accessible_establishment_ids(current_user) or set()
+        selected_establishment_id = session.get("selected_establishment_id")
+        try:
+            selected_establishment_id = int(selected_establishment_id) if selected_establishment_id else None
+        except (TypeError, ValueError):
+            selected_establishment_id = None
+        if selected_establishment_id and selected_establishment_id not in accessible_establishments:
+            session.pop("selected_establishment_id", None)
+        if not accessible_establishments:
+            establishment_id = current_user.establishment_id or 1
+            establishment = db.session.get(Establishment, establishment_id)
+            until_str = (
+                establishment.suspended_until.strftime("%d/%m/%Y")
+                if establishment and establishment.suspended_until
+                else ""
+            )
+            record_audit_log(
+                "AUTH_ESTABLISHMENT_SUSPENDED",
+                f"Session fermée : suspension active de l'établissement #{establishment_id}",
+                module="auth",
+                status="DENIED",
+                establishment_id=establishment_id,
+                commit=True,
+            )
+            logout_user()
+            session.clear()
+            if is_ajax_or_json_request():
+                return jsonify({"ok": False, "error": "L'accès de cet établissement est temporairement suspendu."}), 403
+            flash(
+                f"L'accès de votre établissement est suspendu jusqu'au {until_str}. Contactez le Super administrateur.",
+                "warning",
+            )
+            return redirect(url_for("auth.login"))
 
     # Les cookies de session Flask sont signés, pas stockés côté serveur. Cette
     # empreinte d'état invalide les anciennes sessions après une mise à jour du

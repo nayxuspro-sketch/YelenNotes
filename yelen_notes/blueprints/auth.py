@@ -27,6 +27,8 @@ from yelen_notes.security import (
     invalidate_rbac_cache,
     is_multipostes_network_teacher,
     is_strictly_scoped_parent,
+    is_establishment_suspended,
+    is_super_admin,
     has_permission,
     record_audit_log,
 )
@@ -270,6 +272,30 @@ def login():
             )
             flash("Identifiant ou mot de passe incorrect, ou compte inactif.", "danger")
             return render_template("auth/login.html", next_url=next_url), 401
+
+        primary_establishment_id = user.establishment_id or 1
+        has_available_secondary_scope = any(
+            scope.establishment
+            and scope.establishment.is_active
+            and not is_establishment_suspended(scope.establishment_id, now)
+            for scope in user.extra_establishments
+        )
+        if (
+            not is_super_admin(user)
+            and is_establishment_suspended(primary_establishment_id, now)
+            and not has_available_secondary_scope
+        ):
+            record_audit_log(
+                "AUTH_ESTABLISHMENT_SUSPENDED",
+                f"Tentative de connexion sur le compte '{username}' : établissement temporairement suspendu",
+                user=user,
+                module="auth",
+                status="DENIED",
+                establishment_id=primary_establishment_id,
+                commit=True,
+            )
+            flash("L'accès de votre établissement est temporairement suspendu. Contactez le Super administrateur.", "warning")
+            return render_template("auth/login.html", next_url=next_url), 403
 
         user.failed_login_count = 0
         user.locked_until = None
