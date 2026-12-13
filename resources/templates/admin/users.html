@@ -391,8 +391,20 @@
         const cycle = (value || '').toLowerCase();
         return (cycle.includes('primaire') || cycle.includes('primary')) && !cycle.includes('post');
     };
-    const syncSubjectPickers = () => {
-        const selectedRestrictedRole = roleInputs.find(input => input.checked && ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(input.dataset.newRoleCode));
+    const restrictedNetworkRoleCodes = ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'];
+    const syncSubjectPickers = changedRole => {
+        if (changedRole?.checked) {
+            if (restrictedNetworkRoleCodes.includes(changedRole.dataset.newRoleCode)) {
+                // Choosing a restricted role replaces every previous role.
+                roleInputs.forEach(input => { if (input !== changedRole) input.checked = false; });
+            } else {
+                // Choosing a normal role while a restricted one is selected replaces it.
+                roleInputs.forEach(input => {
+                    if (restrictedNetworkRoleCodes.includes(input.dataset.newRoleCode)) input.checked = false;
+                });
+            }
+        }
+        const selectedRestrictedRole = roleInputs.find(input => input.checked && restrictedNetworkRoleCodes.includes(input.dataset.newRoleCode));
         if (selectedRestrictedRole) roleInputs.forEach(input => { if (input !== selectedRestrictedRole) input.checked = false; });
         const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.newRoleCode);
         const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(code));
@@ -412,7 +424,8 @@
             }
         });
     };
-    [...roleInputs, ...classInputs].forEach(input => input.addEventListener('change', syncSubjectPickers));
+    roleInputs.forEach(input => input.addEventListener('change', () => syncSubjectPickers(input)));
+    classInputs.forEach(input => input.addEventListener('change', () => syncSubjectPickers()));
     syncSubjectPickers();
 })();
 </script>
@@ -429,8 +442,20 @@
             const cycle = (value || '').toLowerCase();
             return (cycle.includes('primaire') || cycle.includes('primary')) && !cycle.includes('post');
         };
-        const syncSubjectPickers = () => {
-            const selectedRestrictedRole = roleInputs.find(input => input.checked && ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(input.dataset.editRoleCode));
+        const restrictedNetworkRoleCodes = ['ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'];
+        const syncSubjectPickers = changedRole => {
+            if (changedRole?.checked) {
+                if (restrictedNetworkRoleCodes.includes(changedRole.dataset.editRoleCode)) {
+                    // Choosing a restricted role replaces every previous role.
+                    roleInputs.forEach(input => { if (input !== changedRole) input.checked = false; });
+                } else {
+                    // Choosing a normal role while a restricted one is selected replaces it.
+                    roleInputs.forEach(input => {
+                        if (restrictedNetworkRoleCodes.includes(input.dataset.editRoleCode)) input.checked = false;
+                    });
+                }
+            }
+            const selectedRestrictedRole = roleInputs.find(input => input.checked && restrictedNetworkRoleCodes.includes(input.dataset.editRoleCode));
             if (selectedRestrictedRole) roleInputs.forEach(input => { if (input !== selectedRestrictedRole) input.checked = false; });
             const selectedCodes = roleInputs.filter(input => input.checked).map(input => input.dataset.editRoleCode);
             const isTeacher = selectedCodes.some(code => ['ENSEIGNANT', 'ENS_SEC_RESEAU', 'ENS_PRI_RESEAU'].includes(code));
@@ -450,7 +475,8 @@
                 }
             });
         };
-        [...roleInputs, ...classInputs].forEach(input => input.addEventListener('change', syncSubjectPickers));
+        roleInputs.forEach(input => input.addEventListener('change', () => syncSubjectPickers(input)));
+        classInputs.forEach(input => input.addEventListener('change', () => syncSubjectPickers()));
         syncSubjectPickers();
     });
 })();
