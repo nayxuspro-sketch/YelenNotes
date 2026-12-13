@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.5 — version candidate
+
+- Met à jour la matrice RBAC pour afficher toutes les permissions des emplois du temps.
+- Ajoute des permissions de rôle distinctes pour consulter ou modifier la couverture du programme et pour utiliser l'assistant de remédiation hors ligne.
+- Rend explicite dans la matrice que les permissions de rôle se cumulent avec la licence et le périmètre des classes/établissements.
+- Maintient la validation humaine obligatoire des notes issues des évaluations papier par photo.
+- Précise que l'audio des bulletins suit la permission d'impression, tandis que la vérification de signatures et les mises à jour restent réservées au Super administrateur et que l'autodémarrage relève du poste Windows.
+
+Aucun changement de schéma de base de données n'est requis. La suite automatisée complète passe : 247 tests réussis dans l'environnement Linux de développement. Ce résultat ne constitue pas une recette matérielle Windows. La candidate v1.8.5 n'est pas publiée ni installable; la publication exige un build Windows, la vérification réelle des droits de matrice sur un poste de test, puis la signature de l'asset avec la clé de publication compatible déjà provisionnée.
