@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.4 — version candidate
+
+- Corrige la sélection des rôles dans la gestion des comptes : choisir un rôle standard remplace désormais le rôle Enseignant Multipostes Réseau restreint, sans que le choix soit annulé par le formulaire.
+- Préserve la règle de sécurité selon laquelle un rôle Enseignant Multipostes Réseau doit rester exclusif.
+
+Aucun changement de schéma de base de données n'est requis. La suite automatisée complète passe : 246 tests réussis dans l'environnement Linux de développement. Ce résultat ne constitue pas une recette matérielle Windows. La candidate v1.8.4 n'est pas publiée ni installable : avant diffusion, le paquet ONEDIR doit être construit et le changement de rôle vérifié sur Windows, puis l'asset doit être signé avec la clé de publication compatible déjà provisionnée. Ne modifiez pas directement les tables de rôles RBAC pour contourner l'interface.

@@ -1,8 +1,8 @@
-OviCloud Notes v1.8.3 — version candidate
+OviCloud Notes v1.8.3 — version publiée
 
 - Ajoute le démarrage automatique Windows du serveur Monoposte et Multiposte Réseau à l'ouverture de session de l'utilisateur courant, sans ouvrir le navigateur.
 - Le dernier lanceur utilisé choisit le mode unique relancé au prochain démarrage; l'autodémarrage n'est installé que depuis un disque local fixe.
 - Le démarrage Multiposte est destiné au poste serveur de l'école. La règle du pare-feu du profil privé doit toujours être configurée séparément par un administrateur.
 - Met à jour les guides d'installation et d'utilisation ainsi que les instructions livrées avec le paquet.
 
-Aucun changement de schéma de base de données n'est requis. La candidate v1.8.3 n'est pas encore publiée : elle nécessite la validation complète, une recette Windows réelle du démarrage Multiposte et de l'accès client LAN, puis la création du paquet Windows ONEDIR signé avec la clé de publication compatible déjà provisionnée.
+Aucun changement de schéma de base de données n'est requis. La release v1.8.3 a été publiée sur GitHub avec l'asset signé `ovicloud-update-v1.8.3.zip`. La disponibilité du canal de mise à jour en ligne ne remplace pas la recette Windows réelle du démarrage automatique Monoposte/Multiposte et de l'accès client LAN, à terminer avant toute diffusion générale.
