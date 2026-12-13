@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide préparé pour la candidate v1.8.7. La dernière release installable publiée est v1.8.6; le paquet Windows signé v1.8.7 n'est pas encore publié. Pour une installation réelle, téléchargez uniquement la dernière release officielle publiée; n'installez pas un ZIP source ou un paquet non signé.
+> Guide de déploiement OviCloud Notes v1.8.7. La release signée v1.8.7 est publiée. Pour une installation réelle, téléchargez uniquement la dernière release officielle; n'installez pas un ZIP source ou un paquet non signé.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.6 est publiée; la candidate v1.8.7 n'est pas encore un installateur disponible. Après publication, son asset attendu sera `ovicloud-update-v1.8.7.zip`.
+1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.7 est publiée avec l'asset `ovicloud-update-v1.8.7.zip`.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -237,4 +237,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.7 candidate (vérifier la disponibilité du paquet signé)**
+**Fin du guide de déploiement · OviCloud Notes v1.8.7 publiée**
