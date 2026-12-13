@@ -6,4 +6,4 @@ OviCloud Notes v1.8.2 — version publiée
 
 - Préserve les thèmes clair/sombre, le fonctionnement hors ligne et les règles d'accès existantes.
 
-Aucun changement de schéma de base de données n'est requis. La release v1.8.2 a été publiée sur GitHub avec l'asset signé `ovicloud-update-v1.8.2.zip`. Les améliorations d'autodémarrage Windows sont préparées pour la candidate v1.8.3.
+Aucun changement de schéma de base de données n'est requis. La release v1.8.2 a été publiée sur GitHub avec l'asset signé `ovicloud-update-v1.8.2.zip`. Les améliorations d'autodémarrage Windows ont ensuite été publiées dans la v1.8.3.
