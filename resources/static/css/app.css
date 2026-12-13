@@ -966,6 +966,35 @@ body.yn-sidebar-collapsed .yn-nav-group-btn {
     padding: 0.48rem 0.7rem;
 }
 
+/* Matrice RBAC : navigation bidimensionnelle avec en-têtes et module actifs visibles. */
+.yn-rbac-matrix-scroll {
+    max-height: min(68vh, 720px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+
+.yn-rbac-matrix-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: var(--yn-bg-subtle);
+    box-shadow: 0 1px 0 var(--yn-border);
+}
+
+.yn-rbac-matrix-table th:first-child,
+.yn-rbac-matrix-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: var(--yn-bg-surface);
+}
+
+.yn-rbac-matrix-table thead th:first-child {
+    z-index: 4;
+    background-color: var(--yn-bg-subtle);
+}
+
 .table thead th.yn-sortable {
     cursor: pointer;
     user-select: none;

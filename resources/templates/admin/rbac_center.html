@@ -298,8 +298,8 @@
 
     <form method="post" action="{{ url_for('rbac_admin.save_role_matrix', role_id=selected_role.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="table-responsive">
-            <table class="table table-bordered table-sm align-middle mb-0">
+        <div class="table-responsive yn-rbac-matrix-scroll">
+            <table class="table table-bordered table-sm align-middle mb-0 yn-rbac-matrix-table">
                 <thead class="table-light">
                     <tr>
                         <th style="min-width: 210px;">Module fonctionnel</th>

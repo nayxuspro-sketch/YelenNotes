@@ -33,6 +33,8 @@ def test_matrix_lists_all_modules_and_recent_feature_permissions(client, app, co
     assert page.status_code == 200
     html = page.get_data(as_text=True)
 
+    assert 'class="table-responsive yn-rbac-matrix-scroll"' in html
+    assert "yn-rbac-matrix-table" in html
     assert 'data-module-row="timetables"' in html
     assert 'data-module-row="curriculum_coverage"' in html
     assert "grades.remediation_assistant.view" in html

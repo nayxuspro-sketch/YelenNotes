@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.6
+# Guide utilisateur — OviCloud Notes v1.8.7
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.6. La release signée v1.8.6 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide mis à jour pour la candidate v1.8.7. La dernière release installable publiée est v1.8.6; le paquet Windows signé v1.8.7 n'est pas encore publié. Utilisez uniquement une version présente dans les releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -63,7 +63,7 @@ Une installation neuve peut proposer un assistant de première mise en service. 
 
 ## 3. Comptes et permissions
 
-Le Super administrateur/administre les paramètres globaux; le Directeur pilote l'établissement et les décisions pédagogiques; le Secrétaire gère notamment les inscriptions; l'Enseignant travaille sur les classes qui lui sont attribuées; le Comptable intervient dans les fonctions financières; le Surveillant suit les absences et la discipline; un compte Consultation ne dispose que des accès explicitement autorisés. Les rôles détaillés sont définis dans **Administration & Sécurité → Rôles & Permissions**. La matrice distingue maintenant les droits de consultation et de mise à jour de la couverture du programme, ainsi que l'accès à l'assistant de remédiation; elle affiche également les permissions des emplois du temps. Les évaluations papier par photo disposent de leur propre permission et exigent toujours une vérification humaine avant l'enregistrement. Le résumé audio d'un bulletin suit la permission d'impression; la vérification des signatures de bulletins et les mises à jour du programme restent réservées au Super administrateur. L'autodémarrage Windows se configure au niveau du poste, pas dans les rôles. Ces droits se cumulent avec la licence et le périmètre des classes/établissements. Les droits peuvent être personnalisés : respectez les règles de l'établissement et accordez uniquement les accès nécessaires.
+Le Super administrateur/administre les paramètres globaux; le Directeur pilote l'établissement et les décisions pédagogiques; le Secrétaire gère notamment les inscriptions; l'Enseignant travaille sur les classes qui lui sont attribuées; le Comptable intervient dans les fonctions financières; le Surveillant suit les absences et la discipline; un compte Consultation ne dispose que des accès explicitement autorisés. Les rôles détaillés sont définis dans **Administration & Sécurité → Rôles & Permissions**. La matrice distingue maintenant les droits de consultation et de mise à jour de la couverture du programme, ainsi que l'accès à l'assistant de remédiation; elle affiche également les permissions des emplois du temps. Depuis la v1.8.7, les intitulés d'action restent visibles pendant le défilement vertical de la matrice, et la colonne des modules reste fixée lors du défilement horizontal. Les évaluations papier par photo disposent de leur propre permission et exigent toujours une vérification humaine avant l'enregistrement. Le résumé audio d'un bulletin suit la permission d'impression; la vérification des signatures de bulletins et les mises à jour du programme restent réservées au Super administrateur. L'autodémarrage Windows se configure au niveau du poste, pas dans les rôles. Ces droits se cumulent avec la licence et le périmètre des classes/établissements. Les droits peuvent être personnalisés : respectez les règles de l'établissement et accordez uniquement les accès nécessaires.
 
 ### Suspendre temporairement un établissement
 
@@ -220,4 +220,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.6 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.7 candidate (vérifier la disponibilité du paquet signé)**

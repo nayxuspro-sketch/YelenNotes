@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.7 — version candidate
+
+- Améliore la lisibilité de la matrice RBAC : les intitulés des colonnes d'action restent visibles pendant le défilement vertical.
+- Garde la colonne des modules fonctionnels visible lors du défilement horizontal pour faciliter le repérage et la sélection des permissions.
+- Ne modifie pas les règles RBAC ni le schéma de base de données.
+
+Les tests ciblés de la matrice RBAC passent. Cette validation automatisée ne constitue pas une recette visuelle sur Windows. La candidate v1.8.7 n'est pas installable avant la publication du paquet Windows signé; celle-ci exige un build Windows et une suite complète réussis avec la clé de publication compatible déjà provisionnée. Vérifier le défilement vertical et horizontal, le thème clair/sombre et l'usage des cases à cocher sur un poste Windows avant diffusion générale.
