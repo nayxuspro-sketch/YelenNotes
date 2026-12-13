@@ -4,6 +4,7 @@ from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
     ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
     AcademicClass,
     Role,
     Subject,
@@ -86,3 +87,49 @@ def test_registered_user_account_can_be_edited(client, app, configured_school):
         assert user.username == "nouveau_compte"
         assert user.full_name == "Nom mis à jour"
         assert db.session.get(Subject, subject_id).teacher_id is None
+
+
+def test_editing_network_teacher_account_can_replace_restricted_role_with_regular_teacher(
+    client, app, configured_school
+):
+    assert _login_admin(client).status_code == 200
+    with app.app_context():
+        user = User(
+            username="enseignante_reseau",
+            full_name="Enseignante Réseau",
+            role=ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+            establishment_id=1,
+            is_active=True,
+        )
+        user.set_password("Enseignante2026!")
+        db.session.add(user)
+        db.session.commit()
+        user_id = user.id
+        teacher_role_id = Role.query.filter_by(code=ROLE_ENSEIGNANT).one().id
+
+    management_page = client.get("/administration/utilisateurs")
+    html = management_page.get_data(as_text=True)
+    assert "const syncSubjectPickers = changedRole =>" in html
+    assert "if (restrictedNetworkRoleCodes.includes(input.dataset.editRoleCode)) input.checked = false;" in html
+
+    updated = client.post(
+        f"/administration/utilisateurs/{user_id}/modifier",
+        data={
+            "csrf_token": extract_csrf_token(management_page.data),
+            "username": "enseignante_reseau",
+            "full_name": "Enseignante Réseau",
+            "role_ids[]": str(teacher_role_id),
+            "is_active": "1",
+            "student_ids_present": "1",
+            "subject_ids_present": "1",
+        },
+        follow_redirects=True,
+    )
+    assert updated.status_code == 200
+    assert "mis à jour" in updated.get_data(as_text=True)
+
+    with app.app_context():
+        db.session.expire_all()
+        user = db.session.get(User, user_id)
+        assert user.role == ROLE_ENSEIGNANT
+        assert [user_role.role.code for user_role in user.user_roles] == [ROLE_ENSEIGNANT]
