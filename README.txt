@@ -1,13 +1,11 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.6 candidate
+Écoles primaires du Burkina Faso — Version 1.8.6 publiée
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-Le guide est préparé pour la candidate v1.8.6; la dernière release installable publiée
-est v1.8.5. Utilisez uniquement un paquet de mise à jour signé publié officiellement.
-Tant que la release v1.8.6 n'est pas disponible, conservez la version installée et
-n'installez aucun ZIP de sources.
+La release v1.8.6 et son paquet de mise à jour signé sont publiés officiellement.
+Utilisez uniquement un paquet signé issu d'une release officielle; n'installez aucun ZIP de sources.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -69,8 +67,7 @@ Aucune connexion Internet ni installation de Python n'est requise.
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
 d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
-v1.8.2 sont conservés comme archives; les sources Markdown actualisées pour la
-candidate sont dans `docs/downloads/OviCloud_Guides_v1.8.6_FR.zip`.
-La version candidate 1.8.6 n'est pas installable avant la publication de son
-paquet Windows signé.
+v1.8.2 sont conservés comme archives; les sources Markdown actualisées des guides
+sont dans `docs/downloads/OviCloud_Guides_v1.8.6_FR.zip`. La version installable doit
+être obtenue depuis la release officielle et son asset Windows signé.
 ================================================================================
