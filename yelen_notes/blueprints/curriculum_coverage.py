@@ -25,6 +25,7 @@ from yelen_notes.security import (
     get_accessible_classes_query,
     get_accessible_years_query,
     has_any_permission,
+    has_permission,
     is_strictly_scoped_teacher,
     is_subject_limited_teacher_for_class,
     permission_required,
@@ -155,6 +156,9 @@ def _can_edit_coverage(academic_class: AcademicClass, subject: Subject) -> bool:
     ):
         return False
 
+    if not has_permission(current_user, "curriculum_coverage.update"):
+        return False
+
     if is_strictly_scoped_teacher(current_user):
         assignment = TeacherClassAssignment.query.filter_by(
             user_id=current_user.id,
@@ -214,6 +218,7 @@ def _topic_exists(class_id: int, subject_id: int, topic: str, *, exclude_id: int
 
 @curriculum_coverage_bp.route("/couverture-programme")
 @permission_required("classes.view", module="classes")
+@permission_required("curriculum_coverage.view", module="curriculum_coverage")
 def overview():
     years, selected_year, classes, selected_class = _selected_context()
     subjects = []
@@ -308,6 +313,7 @@ def overview():
 
 @curriculum_coverage_bp.route("/couverture-programme/ajouter", methods=["POST"])
 @permission_required("classes.view", module="classes")
+@permission_required("curriculum_coverage.view", module="curriculum_coverage")
 def add_entry():
     class_id = request.form.get("class_id", type=int)
     academic_class = db.session.get(AcademicClass, class_id) if class_id else None
@@ -365,6 +371,7 @@ def add_entry():
 
 @curriculum_coverage_bp.route("/couverture-programme/<int:entry_id>/modifier", methods=["POST"])
 @permission_required("classes.view", module="classes")
+@permission_required("curriculum_coverage.view", module="curriculum_coverage")
 def update_entry(entry_id: int):
     entry = _entry_or_404(entry_id)
     if not _can_edit_coverage(entry.academic_class, entry.subject):
@@ -419,6 +426,7 @@ def update_entry(entry_id: int):
 
 @curriculum_coverage_bp.route("/couverture-programme/<int:entry_id>/supprimer", methods=["POST"])
 @permission_required("classes.view", module="classes")
+@permission_required("curriculum_coverage.view", module="curriculum_coverage")
 def delete_entry(entry_id: int):
     entry = _entry_or_404(entry_id)
     if not _can_edit_coverage(entry.academic_class, entry.subject):

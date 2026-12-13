@@ -284,6 +284,10 @@
             <span class="badge text-bg-secondary">{{ role_users | length }} utilisateur(s) assigné(s)</span>
         </div>
 
+        <div class="alert alert-info py-2 small mb-3" role="note">
+            La matrice règle les droits du rôle; l'accès effectif dépend aussi de la licence active et du périmètre établissement/classe. Les lignes dédiées couvrent notamment les emplois du temps, la couverture du programme, l'assistant de remédiation et les évaluations papier par photo. Toute lecture photo doit être vérifiée et validée par une personne avant l'enregistrement des notes. L'audio des bulletins relève de l'impression des bulletins; la vérification des signatures de bulletins et les mises à jour du programme restent réservées au Super administrateur. L'autodémarrage Windows est une opération locale du poste, hors matrice RBAC.
+        </div>
+
         {% if selected_role.code == 'SUPER_ADMIN' %}
         <div class="alert alert-info py-2 small d-flex align-items-center gap-2">
             {{ icon('shield-check', 16) }}

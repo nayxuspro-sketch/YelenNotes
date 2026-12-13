@@ -575,6 +575,7 @@ def _remediation_assistant_context() -> dict:
 
 @grades_bp.route("/notes/assistant-remediation")
 @permission_required("grades.view", module="grades")
+@permission_required("grades.remediation_assistant.view", module="grades")
 def remediation_assistant():
     """Assistant local à règles explicites; les décisions et actions restent à l'enseignant."""
     context = _remediation_assistant_context()
@@ -583,6 +584,7 @@ def remediation_assistant():
 
 @grades_bp.route("/notes/assistant-remediation/ressource/<int:resource_id>")
 @permission_required("grades.view", module="grades")
+@permission_required("grades.remediation_assistant.view", module="grades")
 def remediation_assistant_resource(resource_id: int):
     """Télécharge seulement une ressource recommandée pour une classe accessible et sa période."""
     context = _remediation_assistant_context()
