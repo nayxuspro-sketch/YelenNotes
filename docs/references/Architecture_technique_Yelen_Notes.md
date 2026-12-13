@@ -109,6 +109,8 @@ Confirmation des suppressions et possibilité de désactiver un élève sans sup
 Prévoir une procédure documentée de récupération du compte administrateur.
 Le fonctionnement hors ligne ne dispense pas de sécuriser les postes Windows, de limiter les accès physiques au serveur et de conserver des sauvegardes hors de l'ordinateur principal.
 
+Depuis la version candidate v1.8.6, le modèle `Establishment` contient une échéance de suspension et un motif facultatif en base (le motif est requis par l'interface Super administrateur). Les routes de connexion, le contrôle de session à chaque requête et l'isolation RBAC appliquent cette échéance; l'expiration est calculée à la demande, sans tâche planifiée. Les suspensions et levées sont consignées au journal d'audit. Le Super administrateur reste exempté et l'utilisateur multi-établissements conserve uniquement ses autres périmètres non suspendus. La migration Alembic est additive et s'applique au démarrage après sauvegarde.
+
 ## 8. Sauvegarde, restauration et mises à jour
 
 Les données doivent survivre au remplacement du dossier du programme.

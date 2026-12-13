@@ -1,0 +1,10 @@
+OviCloud Notes v1.8.6 — version candidate
+
+- Permet au Super administrateur de suspendre temporairement l'accès à un établissement jusqu'à une date choisie, avec un motif obligatoire, puis de lever la suspension avant son échéance.
+- La suspension bloque les nouvelles connexions et ferme les sessions concernées à leur prochaine requête; elle expire automatiquement à la fin de la date indiquée.
+- Préserve l'accès du Super administrateur et les périmètres non suspendus des comptes multi-établissements.
+- Consigne dans le journal d'audit les suspensions et leurs levées, avec établissement, période et motif.
+- Ajoute la migration de schéma Alembic pour les informations de suspension; une sauvegarde préalable reste requise avant déploiement.
+- Actualise les guides utilisateur et de déploiement ainsi que le paquet de sources documentaires.
+
+La suite automatisée complète passe : 250 tests réussis dans l'environnement Linux de développement. Cette validation ne constitue pas une recette manuelle Windows. La candidate v1.8.6 n'est pas installable avant la publication de son paquet Windows signé; le workflow de publication doit effectuer le build Windows, la suite de tests et la signature avec la clé compatible déjà provisionnée. La recette pilote réelle d'installation, de maintien de licence et de retour arrière sous Windows reste à confirmer avant diffusion générale.

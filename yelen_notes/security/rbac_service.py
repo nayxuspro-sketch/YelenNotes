@@ -631,28 +631,42 @@ def is_strictly_scoped_parent(user: User) -> bool:
     return ROLE_PARENT in active_codes and not non_parent_roles
 
 
+def is_establishment_suspended(establishment_id: int | None, now: datetime | None = None) -> bool:
+    """Indique si la suspension temporaire de l'établissement est encore en cours."""
+    est_id = establishment_id if establishment_id is not None else 1
+    establishment = db.session.get(Establishment, est_id)
+    return bool(establishment and establishment.is_temporarily_suspended(now))
+
+
 def get_user_accessible_establishment_ids(user: User | None) -> set[int] | None:
-    """Retourne `None` si portée globale (Super Admin), sinon l'ensemble des `establishment_id` autorisés (§8)."""
+    """Retourne `None` si portée globale (Super Admin), sinon les établissements autorisés et non suspendus (§8)."""
     if user is None or not getattr(user, "is_authenticated", False):
         return set()
     if not user.is_active or user.is_locked() or user.is_suspended():
         return set()
     if is_super_admin(user):
         return None
+    primary_establishment_id = user.establishment_id if user.establishment_id is not None else 1
     allowed: set[int] = set()
-    if user.establishment_id is not None:
-        allowed.add(user.establishment_id)
+    if not is_establishment_suspended(primary_establishment_id):
+        allowed.add(primary_establishment_id)
     for scope_row in user.extra_establishments:
-        if scope_row.establishment and scope_row.establishment.is_active:
+        if (
+            scope_row.establishment
+            and scope_row.establishment.is_active
+            and not is_establishment_suspended(scope_row.establishment_id)
+        ):
             allowed.add(scope_row.establishment_id)
-    if not allowed:
-        allowed.add(1)
     return allowed
 
 
 def user_can_access_establishment(user: User | None, establishment_id: int | None) -> bool:
-    """Vérifie côté serveur l'isolation par établissement (§8)."""
+    """Vérifie côté serveur l'isolation et l'état de suspension par établissement (§8)."""
     eff_est_id = establishment_id if establishment_id is not None else 1
+    if user is not None and getattr(user, "is_authenticated", False) and is_super_admin(user):
+        return True
+    if is_establishment_suspended(eff_est_id):
+        return False
     allowed = get_user_accessible_establishment_ids(user)
     if allowed is None:
         return True
@@ -667,8 +681,13 @@ def get_current_establishment_id(user: User | None = None) -> int:
             est = db.session.get(Establishment, int(sess_est))
             if est is not None and est.is_active:
                 return est.id
-    if user is not None and getattr(user, "is_authenticated", False) and user.establishment_id:
-        return user.establishment_id
+    if user is not None and getattr(user, "is_authenticated", False):
+        primary_establishment_id = user.establishment_id if user.establishment_id is not None else 1
+        if user_can_access_establishment(user, primary_establishment_id):
+            return primary_establishment_id
+        allowed = get_user_accessible_establishment_ids(user)
+        if allowed:
+            return min(allowed)
     return 1
 
 

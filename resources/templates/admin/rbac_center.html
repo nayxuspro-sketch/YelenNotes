@@ -572,6 +572,7 @@ function toggleAllMatrix(checked) {
                             <th class="yn-sortable">Nom de l'établissement</th>
                             <th>CEB / Localité</th>
                             <th class="text-center">Statut</th>
+                            {% if user_is_super_admin %}<th>Suspension temporaire</th>{% endif %}
                         </tr>
                     </thead>
                     <tbody>
@@ -585,6 +586,34 @@ function toggleAllMatrix(checked) {
                                     {{ 'Actif' if est.is_active else 'Inactif' }}
                                 </span>
                             </td>
+                            {% if user_is_super_admin %}
+                            <td>
+                                {% if est.is_temporarily_suspended() %}
+                                <div class="mb-2">
+                                    <span class="badge text-bg-warning">Suspendu jusqu'au {{ est.suspended_until | datetime_fr }}</span>
+                                    <div class="small text-muted mt-1">Motif : {{ est.suspension_reason }}</div>
+                                </div>
+                                <form method="post" action="{{ url_for('rbac_admin.lift_establishment_suspension', establishment_id=est.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success">Lever la suspension</button>
+                                </form>
+                                {% else %}
+                                {% if est.suspended_until %}<div class="small text-muted mb-2">Suspension expirée le {{ est.suspended_until | datetime_fr }}</div>{% endif %}
+                                <form method="post" action="{{ url_for('rbac_admin.suspend_establishment', establishment_id=est.id) }}" class="d-flex flex-wrap gap-2 align-items-end">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <div>
+                                        <label class="form-label small mb-1">Jusqu'au</label>
+                                        <input type="date" name="until_date" class="form-control form-control-sm" min="{{ today_iso }}" required>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <label class="form-label small mb-1">Motif</label>
+                                        <input type="text" name="reason" maxlength="255" minlength="3" class="form-control form-control-sm" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Suspendre</button>
+                                </form>
+                                {% endif %}
+                            </td>
+                            {% endif %}
                         </tr>
                         {% endfor %}
                     </tbody>

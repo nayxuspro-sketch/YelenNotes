@@ -152,8 +152,14 @@ class Establishment(db.Model):
     phone = db.Column(String(60), nullable=True)
     email = db.Column(String(120), nullable=True)
     is_active = db.Column(Boolean, nullable=False, default=True)
+    suspended_until = db.Column(DateTime, nullable=True)
+    suspension_reason = db.Column(String(255), nullable=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    def is_temporarily_suspended(self, now: datetime | None = None) -> bool:
+        until = self.suspended_until
+        return bool(until is not None and until > (now or utcnow_naive()))
 
 
 class Role(db.Model):

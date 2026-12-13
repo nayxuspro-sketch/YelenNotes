@@ -42,6 +42,7 @@ from yelen_notes.models import (
     User,
     UserEstablishmentScope,
     UserRole,
+    utcnow_naive,
 )
 from yelen_notes.security import (
     RBACSecurityError,
@@ -167,6 +168,7 @@ def index():
         scoped_users=scoped_users,
         rbac_logs=rbac_logs,
         establishments=establishments,
+        today_iso=utcnow_naive().date().isoformat(),
         modules_order=MODULES_ORDER,
         can_create_rbac=has_permission(current_user, "rbac.create"),
         can_update_rbac=has_permission(current_user, "rbac.update"),
@@ -607,6 +609,75 @@ def create_establishment():
         commit=True,
     )
     flash(f"Établissement « {est.name} » créé avec isolation des données.", "success")
+    return redirect(url_for("rbac_admin.index", tab="establishments"))
+
+
+@rbac_bp.route("/etablissements/<int:establishment_id>/suspendre", methods=["POST"])
+@permission_required("settings.manage", module="settings")
+def suspend_establishment(establishment_id: int):
+    if not is_super_admin(current_user):
+        abort(403)
+    establishment = db.get_or_404(Establishment, establishment_id)
+    until_text = (request.form.get("until_date") or "").strip()
+    reason = (request.form.get("reason") or "").strip()
+    try:
+        until_date = datetime.strptime(until_text, "%Y-%m-%d")
+        suspended_until = until_date.replace(hour=23, minute=59, second=59)
+    except ValueError:
+        flash("Choisissez une date de fin valide pour la suspension.", "danger")
+        return redirect(url_for("rbac_admin.index", tab="establishments"))
+    if suspended_until <= utcnow_naive():
+        flash("La date de fin doit être aujourd'hui ou une date future.", "danger")
+        return redirect(url_for("rbac_admin.index", tab="establishments"))
+    if len(reason) < 3 or len(reason) > 255:
+        flash("Le motif doit comporter entre 3 et 255 caractères.", "danger")
+        return redirect(url_for("rbac_admin.index", tab="establishments"))
+
+    previous_until = establishment.suspended_until
+    establishment.suspended_until = suspended_until
+    establishment.suspension_reason = reason
+    record_audit_log(
+        "ESTABLISHMENT_SUSPEND",
+        f"Suspension temporaire de l'établissement « {establishment.name} » jusqu'au {suspended_until:%d/%m/%Y}",
+        module="settings",
+        establishment_id=establishment.id,
+        target_type="Establishment",
+        target_id=establishment.id,
+        details={
+            "previous_until": previous_until.isoformat() if previous_until else None,
+            "suspended_until": suspended_until.isoformat(),
+            "reason": reason,
+        },
+        commit=True,
+    )
+    flash(f"Accès à « {establishment.name} » suspendu jusqu'au {suspended_until:%d/%m/%Y}.", "warning")
+    return redirect(url_for("rbac_admin.index", tab="establishments"))
+
+
+@rbac_bp.route("/etablissements/<int:establishment_id>/lever-suspension", methods=["POST"])
+@permission_required("settings.manage", module="settings")
+def lift_establishment_suspension(establishment_id: int):
+    if not is_super_admin(current_user):
+        abort(403)
+    establishment = db.get_or_404(Establishment, establishment_id)
+    previous_until = establishment.suspended_until
+    previous_reason = establishment.suspension_reason
+    establishment.suspended_until = None
+    establishment.suspension_reason = None
+    record_audit_log(
+        "ESTABLISHMENT_SUSPENSION_LIFT",
+        f"Levée de la suspension de l'établissement « {establishment.name} »",
+        module="settings",
+        establishment_id=establishment.id,
+        target_type="Establishment",
+        target_id=establishment.id,
+        details={
+            "previous_until": previous_until.isoformat() if previous_until else None,
+            "previous_reason": previous_reason,
+        },
+        commit=True,
+    )
+    flash(f"Suspension levée pour « {establishment.name} ».", "success")
     return redirect(url_for("rbac_admin.index", tab="establishments"))
 
 
