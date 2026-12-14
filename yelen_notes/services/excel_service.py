@@ -400,6 +400,7 @@ def export_period_releve_to_excel(
         "Nom",
         "Prénoms",
         "Sexe",
+        "Total points",
         f"Moyenne /{format_compact_decimal_fr(results.general_scale)}",
         "Appréciation",
     ]
@@ -420,6 +421,7 @@ def export_period_releve_to_excel(
                 st.last_name,
                 st.first_names,
                 st.sex,
+                format_decimal_fr(row.total_weighted_points, results.decimal_places, results.rounding_mode),
                 row.display_average,
                 row.appreciation,
             ]
@@ -460,6 +462,7 @@ def export_period_ranking_to_excel(
         "Nom",
         "Prénoms",
         "Sexe",
+        "Total points",
         f"Moyenne /{format_compact_decimal_fr(results.general_scale)}",
         "Appréciation",
     ]
@@ -480,6 +483,7 @@ def export_period_ranking_to_excel(
                 st.last_name,
                 st.first_names,
                 st.sex,
+                format_decimal_fr(row.total_weighted_points, results.decimal_places, results.rounding_mode),
                 row.display_average,
                 row.appreciation,
             ]
@@ -516,6 +520,7 @@ def export_annual_ranking_to_excel(
         headers.append(f"Moy. {p.short_code}")
     headers.extend(
         [
+            "Total points",
             f"Moyenne annuelle /{format_compact_decimal_fr(annual_results.general_scale)}",
             "Appréciation annuelle",
         ]
@@ -533,7 +538,17 @@ def export_annual_ranking_to_excel(
         vals = [idx, row.rank_label, st.last_name, st.first_names, st.sex]
         for p in annual_results.periods:
             vals.append(row.period_displays.get(p.id, "—"))
-        vals.extend([row.display_annual_average, row.appreciation])
+        vals.extend(
+            [
+                format_decimal_fr(
+                    row.total_weighted_points,
+                    annual_results.decimal_places,
+                    annual_results.rounding_mode,
+                ),
+                row.display_annual_average,
+                row.appreciation,
+            ]
+        )
         ws.append(vals)
         r = ws.max_row
         for c_idx in range(1, len(headers) + 1):

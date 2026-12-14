@@ -791,6 +791,7 @@ class StudentAnnualComputed:
     period_ranks: dict[int, str]
     subject_summaries: dict[int, AnnualSubjectSummary]
     evaluated_periods_count: int
+    total_weighted_points: Decimal
     raw_annual_average: Decimal | None
     rounded_annual_average: Decimal | None
     display_annual_average: str
@@ -1002,6 +1003,18 @@ def compute_annual_class_results(
             else ""
         )
         obs = annual_obs_map.get(enrollment.id)
+        annual_total_points = Decimal("0")
+        for period, _average in valid_period_pairs:
+            period_row = period_results_map[period.id].all_rows_by_enrollment.get(enrollment.id)
+            if period_row is None:
+                continue
+            period_weight = (
+                to_decimal(period.annual_weight)
+                if annual_mode == ANNUAL_WEIGHTED
+                else Decimal("1")
+            )
+            annual_total_points += period_row.total_weighted_points * period_weight
+        annual_total_points = quantize_value(annual_total_points, decimal_places, rounding_mode)
 
         annual_row = StudentAnnualComputed(
             enrollment=enrollment,
@@ -1011,6 +1024,7 @@ def compute_annual_class_results(
             period_ranks=p_ranks,
             subject_summaries=subj_summaries,
             evaluated_periods_count=len(valid_period_pairs),
+            total_weighted_points=annual_total_points,
             raw_annual_average=raw_annual,
             rounded_annual_average=rounded_annual,
             display_annual_average=format_decimal_fr(rounded_annual, decimal_places, rounding_mode),

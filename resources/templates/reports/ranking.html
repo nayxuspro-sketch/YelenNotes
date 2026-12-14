@@ -106,6 +106,7 @@
                         <th class="text-center">{{ p.short_code }}</th>
                         {% endfor %}
                     {% endif %}
+                    <th class="text-center">Total points</th>
                     <th class="text-center">Moyenne /{{ res.general_scale | compact_fr }}</th>
                     <th class="text-center">Appréciation</th>
                 </tr>
@@ -122,15 +123,18 @@
                         {% for p in res.periods %}
                         <td class="text-center yn-tabular">{{ row.period_displays.get(p.id, '—') }}</td>
                         {% endfor %}
-                        <td class="text-center fw-bold yn-tabular">{{ row.display_annual_average }}</td>
+                    {% endif %}
+                    <td class="text-center fw-semibold yn-tabular">{{ row.total_weighted_points | dec_fr(res.decimal_places) }}</td>
+                    {% if scope == 'ANNUEL' %}
+                    <td class="text-center fw-bold yn-tabular">{{ row.display_annual_average }}</td>
                     {% else %}
-                        <td class="text-center fw-bold yn-tabular">{{ row.display_average }}</td>
+                    <td class="text-center fw-bold yn-tabular">{{ row.display_average }}</td>
                     {% endif %}
                     <td class="text-center">{{ row.appreciation }}</td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="10" class="text-center py-4 text-muted">
+                    <td colspan="{{ 8 + (res.periods | length if scope == 'ANNUEL' else 0) }}" class="text-center py-4 text-muted">
                         Aucun élève n'est encore classable (vérifiez que les notes sont complètes).
                     </td>
                 </tr>

@@ -1,0 +1,4 @@
+OviCloud Notes v1.8.18
+
+- Le classement par ordre de mérite affiche désormais le total des points de chaque élève dans une colonne placée avant la moyenne, pour les classements périodiques et annuels (écran, PDF et Excel).
+- Les élèves classables restent ordonnés du premier au dernier selon le classement calculé; les règles d’ex æquo et d’exclusion des dossiers incomplets restent inchangées.

@@ -1465,6 +1465,7 @@ def generate_merit_ranking_pdf(
         Paragraph("<b>Nom</b>", styles["cell_bold"]),
         Paragraph("<b>Prénoms</b>", styles["cell_bold"]),
         Paragraph("<b>Sexe</b>", styles["cell_bold_center"]),
+        Paragraph("<b>Total<br/>points</b>", styles["cell_bold_center"]),
         Paragraph(
             f"<b>Moyenne /{format_compact_decimal_fr(results.general_scale)}</b>",
             styles["cell_bold_center"],
@@ -1482,19 +1483,24 @@ def generate_merit_ranking_pdf(
                 Paragraph(_safe(st.last_name), styles["cell"]),
                 Paragraph(_safe(st.first_names), styles["cell"]),
                 Paragraph(st.sex, styles["cell_center"]),
+                Paragraph(
+                    f"<b>{format_decimal_fr(row.total_weighted_points, results.decimal_places, results.rounding_mode)}</b>",
+                    styles["cell_bold_center"],
+                ),
                 Paragraph(f"<b>{_safe(avg_disp)}</b>", styles["cell_bold_center"]),
                 Paragraph(_safe(row.appreciation), styles["cell_center"]),
             ]
         )
 
     col_widths = [
-        12 * mm,
-        20 * mm,
-        42 * mm,
-        50 * mm,
-        13 * mm,
-        24 * mm,
-        usable_width - (161 * mm),
+        10 * mm,
+        16 * mm,
+        34 * mm,
+        39 * mm,
+        10 * mm,
+        18 * mm,
+        22 * mm,
+        usable_width - (149 * mm),
     ]
     tbl = Table(data, colWidths=col_widths, repeatRows=1)
     tbl.setStyle(

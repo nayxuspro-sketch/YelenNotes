@@ -260,6 +260,20 @@ def test_complete_school_workflow_over_http(app, client):
         resp = client.get(url)
         assert resp.status_code == 200, f"Échec sur {url}"
 
+    ranking_page = client.get("/resultats/classement?class_id=1&period_id=1&scope=PERIODE")
+    ranking_html = ranking_page.data.decode("utf-8")
+    assert ranking_html.index("Total points</th>") < ranking_html.index("Moyenne /10</th>")
+    assert ranking_html.index("ZONGO") < ranking_html.index("SAWADOGO")
+    import fitz
+
+    ranking_pdf = client.get("/resultats/classement/pdf?class_id=1&period_id=1&scope=PERIODE")
+    ranking_pdf_text = " ".join(
+        " ".join(page.get_text().split())
+        for page in fitz.open(stream=ranking_pdf.data, filetype="pdf")
+    )
+    assert "Total points" in ranking_pdf_text
+    assert ranking_pdf_text.index("ZONGO") < ranking_pdf_text.index("SAWADOGO")
+
     for pdf_url in [
         "/resultats/releve/pdf?class_id=1&period_id=1",
         "/resultats/tableau-synoptique/pdf?class_id=1&period_id=1&orientation=landscape",
@@ -283,6 +297,9 @@ def test_complete_school_workflow_over_http(app, client):
     ws = wb.active
     assert ws.cell(row=3, column=1).value == "N°"
     assert ws.cell(row=3, column=2).value == "Rang"
+    assert ws.cell(row=3, column=6).value == "Total points"
+    assert "Moyenne /" in ws.cell(row=3, column=7).value
+    assert ws.cell(row=4, column=6).value not in (None, "")
     # ZONGO (roll_number=2 dans la classe) est 1er au mérite -> son N° dans le classement doit être 1
     assert ws.cell(row=4, column=1).value == 1
     assert ws.cell(row=4, column=2).value == "1er"
