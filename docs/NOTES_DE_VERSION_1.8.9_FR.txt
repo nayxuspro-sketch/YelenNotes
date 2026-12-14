@@ -5,4 +5,4 @@ OviCloud Notes v1.8.9
 - Les routes de vérification et d’installation appliquent les permissions côté serveur; les restrictions de licence, l’authentification Ed25519, les sauvegardes vérifiées et les contrôles anti-retour arrière sont conservés.
 - L’Administrateur d’établissement n’obtient pas ces permissions par défaut; les rôles personnalisés restent en refus par défaut pour les nouveaux droits.
 
-Validation Linux : 252 tests réussis. Une recette et un build Windows restent requis avant diffusion générale.
+Validation : 252 tests Linux réussis; le build Windows, ses tests et la signature Ed25519 ont réussi. La release signée v1.8.9 est publiée avec l’asset `ovicloud-update-v1.8.9.zip`. Une recette pilote manuelle sous Windows reste recommandée avant diffusion générale.

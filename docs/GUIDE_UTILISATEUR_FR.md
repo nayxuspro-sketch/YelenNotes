@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide préparé pour la candidate v1.8.9. La dernière release signée installable est v1.8.8; utilisez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.9. La release signée v1.8.9 est publiée; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -220,4 +220,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.9 candidate (vérifier la disponibilité du paquet signé)**
+**Fin du guide utilisateur · OviCloud Notes v1.8.9 publiée**
