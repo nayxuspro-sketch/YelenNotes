@@ -40,7 +40,10 @@ from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
     sign_bulletin_pdf,
 )
-from yelen_notes.services.educational_cycles import cycle_director_for
+from yelen_notes.services.offline_class_analysis import (
+    analyze_student_annual_work,
+    analyze_student_period_work,
+)
 from yelen_notes.version import APP_NAME
 from yelen_notes.services.calculation_service import (
     PROPOSITION_NON_DETERMINE,
@@ -259,15 +262,10 @@ def _is_post_primary_or_secondary_class(academic_class) -> bool:
     )
 
 
-def _cycle_signatory_for_bulletin(settings: EstablishmentSettings, academic_class) -> dict[str, str]:
-    cycle_name = academic_class.cycle_name or (
-        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
-    )
-    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
-    return cycle_director_for(settings, cycle_name, establishment_id) or {
-        "title": "Responsable de cycle",
-        "name": "",
-    }
+def _bulletin_print_place_date(settings: EstablishmentSettings) -> str:
+    today = datetime.now().strftime("%d/%m/%Y")
+    locality = (settings.locality or "").strip()
+    return f"Fait à {locality}, le {today}" if locality else f"Imprimé le {today}"
 
 
 def _build_signature_block(
@@ -1711,18 +1709,19 @@ def _build_single_periodic_bulletin_flowables(
     flow.append(sum_tbl)
     flow.append(Spacer(1, 3 * mm))
 
-    # Le titulaire et la direction signent au primaire; au secondaire/post-primaire, seul le responsable de cycle signe.
+    # Les signatures du primaire restent inchangées; au post-primaire/secondaire, le bloc indique le lieu et la date d’impression.
     t_obs = _safe(student_row.teacher_observation or enr.observations or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
     if _is_post_primary_or_secondary_class(ac):
-        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
+        analysis, recommendations = analyze_student_period_work(results, student_row)
         obs_left = Paragraph(
-            f"<b>Observations de l’enseignant :</b><br/>{t_obs}",
+            f"<b>Analyse du travail de l’élève :</b><br/>{_safe(analysis)}<br/><br/>"
+            f"<b>Recommandations pédagogiques :</b><br/>{_safe(recommendations)}<br/><br/>"
+            "<font size='7' color='#4B5563'>Analyse locale fondée sur les notes enregistrées; recommandations à valider par l’équipe pédagogique.</font>",
             styles["cell"],
         )
         obs_right = Paragraph(
-            f"<b>Décision et signature du responsable de cycle :</b><br/>{d_obs}<br/><br/>"
-            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><b>{_safe(cycle_signatory['name'])}</b>",
+            f"<b>{_safe(_bulletin_print_place_date(settings))}</b>",
             styles["cell"],
         )
     else:
@@ -2054,14 +2053,15 @@ def _build_single_annual_bulletin_flowables(
     t_obs = _safe(student_row.teacher_observation or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
     if _is_post_primary_or_secondary_class(ac):
-        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
+        analysis, recommendations = analyze_student_annual_work(annual_results, student_row)
         obs_left = Paragraph(
-            f"<b>Observations de l’enseignant :</b><br/>{t_obs}",
+            f"<b>Analyse du travail de l’élève :</b><br/>{_safe(analysis)}<br/><br/>"
+            f"<b>Recommandations pédagogiques :</b><br/>{_safe(recommendations)}<br/><br/>"
+            "<font size='7' color='#4B5563'>Analyse locale fondée sur les résultats enregistrés; recommandations à valider par l’équipe pédagogique.</font>",
             styles["cell"],
         )
         obs_right = Paragraph(
-            f"<b>Décision et signature du responsable de cycle :</b><br/>{d_obs}<br/><br/>"
-            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><b>{_safe(cycle_signatory['name'])}</b>",
+            f"<b>{_safe(_bulletin_print_place_date(settings))}</b>",
             styles["cell"],
         )
     else:

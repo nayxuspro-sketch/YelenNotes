@@ -9,7 +9,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 from yelen_notes.models import ABSENCE_ZERO, GRADE_ABSENT, GRADE_NUMERIQUE
-from yelen_notes.services.calculation_service import PeriodClassResults
+from yelen_notes.services.calculation_service import (
+    AnnualClassResults,
+    PeriodClassResults,
+    StudentAnnualComputed,
+    StudentPeriodComputed,
+)
 
 
 def _subject_review(results: PeriodClassResults) -> list[dict]:
@@ -164,3 +169,90 @@ def analyze_class_period(
             "Le calcul s’effectue dans l’application, sans connexion Internet; les recommandations sont des pistes à valider par l’équipe pédagogique."
         ),
     }
+
+
+def _student_review_text(
+    scores: list[tuple[str, Decimal]],
+    *,
+    missing_count: int = 0,
+    absent_count: int = 0,
+) -> tuple[str, str]:
+    """Summarize a student's normalized results using transparent local thresholds."""
+    if not scores:
+        analysis = "Les notes disponibles ne suffisent pas à analyser le travail de l’élève pour cette période."
+        recommendations = "Compléter les évaluations manquantes et réexaminer les acquis lorsque des résultats seront disponibles."
+    else:
+        average_percent = sum((score for _, score in scores), Decimal("0")) / Decimal(len(scores))
+        strong = [name for name, score in scores if score >= Decimal("75")]
+        needs_support = [name for name, score in scores if score < Decimal("50")]
+        details = [f"{len(scores)} matière(s) évaluée(s); moyenne descriptive normalisée : {average_percent:.0f} %."]
+        if strong:
+            details.append("Points d’appui : " + ", ".join(strong[:3]) + ".")
+        if needs_support:
+            details.append("À consolider : " + ", ".join(needs_support[:3]) + ".")
+        elif not strong:
+            details.append("Les résultats restent à consolider dans les matières évaluées.")
+        analysis = " ".join(details)
+
+        recommendations = []
+        if needs_support:
+            recommendations.append(
+                "Reprendre une notion à la fois en " + ", ".join(needs_support[:2])
+                + " avec un exemple guidé, des exercices progressifs et une vérification courte."
+            )
+        else:
+            recommendations.append("Consolider les acquis et vérifier leur réutilisation dans de nouvelles tâches.")
+        if strong:
+            recommendations.append("Encourager la poursuite des efforts dans " + ", ".join(strong[:2]) + ".")
+        if missing_count:
+            recommendations.append(f"Compléter les {missing_count} résultat(s) manquant(s) avant un bilan définitif.")
+        if absent_count:
+            recommendations.append(f"Prévoir, si nécessaire, un rattrapage pour les {absent_count} absence(s) évaluative(s).")
+        recommendations = " ".join(recommendations[:3])
+
+    if missing_count and not scores:
+        recommendations += f" {missing_count} résultat(s) restent à renseigner."
+    if absent_count and not scores:
+        recommendations += f" Vérifier le rattrapage des {absent_count} absence(s)."
+    return analysis, recommendations
+
+
+def analyze_student_period_work(
+    results: PeriodClassResults,
+    student_row: StudentPeriodComputed,
+) -> tuple[str, str]:
+    """Derive a student's period analysis and recommendations from the local grade matrix."""
+    scores: list[tuple[str, Decimal]] = []
+    for subject in results.subjects:
+        cell = student_row.subject_cells.get(subject.id)
+        reference_scale = Decimal(str(subject.reference_scale or 0))
+        if cell is None or cell.status != GRADE_NUMERIQUE or cell.on_subject_scale is None or reference_scale <= 0:
+            continue
+        percent = (Decimal(str(cell.on_subject_scale)) * Decimal("100")) / reference_scale
+        scores.append((subject.name, min(Decimal("100"), max(Decimal("0"), percent))))
+    return _student_review_text(
+        scores,
+        missing_count=student_row.missing_count,
+        absent_count=student_row.absent_count,
+    )
+
+
+def analyze_student_annual_work(
+    results: AnnualClassResults,
+    student_row: StudentAnnualComputed,
+) -> tuple[str, str]:
+    """Derive a student's annual analysis from the same local, normalized subject summaries."""
+    scores: list[tuple[str, Decimal]] = []
+    missing_count = 0
+    for subject in results.subjects:
+        summary = student_row.subject_summaries.get(subject.id)
+        if summary is None:
+            continue
+        missing_count += sum(value is None for value in summary.period_values_on_ref.values())
+        annual_score = summary.annual_subject_average
+        reference_scale = Decimal(str(subject.reference_scale or 0))
+        if annual_score is None or reference_scale <= 0:
+            continue
+        percent = (Decimal(str(annual_score)) * Decimal("100")) / reference_scale
+        scores.append((subject.name, min(Decimal("100"), max(Decimal("0"), percent))))
+    return _student_review_text(scores, missing_count=missing_count)
