@@ -111,6 +111,8 @@ Le fonctionnement hors ligne ne dispense pas de sécuriser les postes Windows, d
 
 Depuis la version 1.8.6, le modèle `Establishment` contient une échéance de suspension et un motif facultatif en base (le motif est requis par l'interface Super administrateur). Les routes de connexion, le contrôle de session à chaque requête et l'isolation RBAC appliquent cette échéance; l'expiration est calculée à la demande, sans tâche planifiée. Les suspensions et levées sont consignées au journal d'audit. Le Super administrateur reste exempté et l'utilisateur multi-établissements conserve uniquement ses autres périmètres non suspendus. La migration Alembic est additive et s'applique au démarrage après sauvegarde.
 
+La v1.8.8 ajoute le droit RBAC `grades.print_blank_sheet` (action `PRINT`) pour séparer l'impression d'une fiche vierge de la consultation/saisie des notes. Il protège à la fois l'affichage de l'action dans l'interface et la route d'impression. Il est ajouté au catalogue RBAC existant sans changement de schéma; les rôles personnalisés ne le reçoivent pas automatiquement. Les permissions standards des enseignants et directions peuvent être ajustées dans la matrice; les rôles réseau restent sans impression des résultats.
+
 ## 8. Sauvegarde, restauration et mises à jour
 
 Les données doivent survivre au remplacement du dossier du programme.

@@ -333,13 +333,13 @@
                                            name="permission_ids[]"
                                            value="{{ perm.id }}"
                                            id="perm_{{ perm.id }}"
+                                           aria-label="{{ perm.resource }} — {{ perm.description }}"
                                            {% if selected_role.code == 'SUPER_ADMIN' or perm.id in selected_role_perm_ids %}checked{% endif %}
                                            {% if lock_matrix %}disabled{% endif %}>
-                                    {% if (perms_in_cell | length) > 1 %}
-                                    <label class="form-check-label small d-block" style="font-size: 0.68rem;" for="perm_{{ perm.id }}">
+                                    <label class="form-check-label small d-block yn-rbac-perm-label"
+                                           title="{{ perm.description }}" for="perm_{{ perm.id }}">
                                         {{ perm.resource }}
                                     </label>
-                                    {% endif %}
                                 </div>
                                 {% endfor %}
                             {% else %}
