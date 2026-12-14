@@ -40,6 +40,7 @@ from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
     sign_bulletin_pdf,
 )
+from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.version import APP_NAME
 from yelen_notes.services.calculation_service import (
     PROPOSITION_NON_DETERMINE,
@@ -245,6 +246,28 @@ def _build_official_header(
     )
     elements.append(header_tbl)
     return elements
+
+
+def _is_post_primary_or_secondary_class(academic_class) -> bool:
+    cycle_name = (getattr(academic_class, "cycle_name", None) or "").casefold()
+    if not cycle_name and getattr(academic_class, "educational_cycle", None):
+        cycle_name = (academic_class.educational_cycle.name or "").casefold()
+    return (
+        "secondaire" in cycle_name
+        or "secondary" in cycle_name
+        or ("post" in cycle_name and ("primaire" in cycle_name or "primary" in cycle_name))
+    )
+
+
+def _cycle_signatory_for_bulletin(settings: EstablishmentSettings, academic_class) -> dict[str, str]:
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    return cycle_director_for(settings, cycle_name, establishment_id) or {
+        "title": "Responsable de cycle",
+        "name": "",
+    }
 
 
 def _build_signature_block(
@@ -1688,19 +1711,31 @@ def _build_single_periodic_bulletin_flowables(
     flow.append(sum_tbl)
     flow.append(Spacer(1, 3 * mm))
 
-    # Observations et signatures du titulaire et du directeur (§12.1 CdC)
+    # Le titulaire et la direction signent au primaire; au secondaire/post-primaire, seul le responsable de cycle signe.
     t_obs = _safe(student_row.teacher_observation or enr.observations or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
-    obs_left = Paragraph(
-        f"<b>Observations et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
-        f"<b>{_safe(ac.titulaire_name)}</b>",
-        styles["cell"],
-    )
-    obs_right = Paragraph(
-        f"<b>Visa, cachet et observations de la Direction :</b><br/>{d_obs}<br/><br/>"
-        f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
-        styles["cell"],
-    )
+    if _is_post_primary_or_secondary_class(ac):
+        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
+        obs_left = Paragraph(
+            f"<b>Observations de l’enseignant :</b><br/>{t_obs}",
+            styles["cell"],
+        )
+        obs_right = Paragraph(
+            f"<b>Décision et signature du responsable de cycle :</b><br/>{d_obs}<br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><b>{_safe(cycle_signatory['name'])}</b>",
+            styles["cell"],
+        )
+    else:
+        obs_left = Paragraph(
+            f"<b>Observations et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
+            f"<b>{_safe(ac.titulaire_name)}</b>",
+            styles["cell"],
+        )
+        obs_right = Paragraph(
+            f"<b>Visa, cachet et observations de la Direction :</b><br/>{d_obs}<br/><br/>"
+            f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
+            styles["cell"],
+        )
     obs_tbl = Table([[obs_left, obs_right]], colWidths=[usable_width * 0.50, usable_width * 0.50])
     obs_tbl.setStyle(
         TableStyle(
@@ -2018,16 +2053,28 @@ def _build_single_annual_bulletin_flowables(
 
     t_obs = _safe(student_row.teacher_observation or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
-    obs_left = Paragraph(
-        f"<b>Appréciation et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
-        f"<b>{_safe(ac.titulaire_name)}</b>",
-        styles["cell"],
-    )
-    obs_right = Paragraph(
-        f"<b>Décision, visa et cachet de la Direction :</b><br/>{d_obs}<br/><br/>"
-        f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
-        styles["cell"],
-    )
+    if _is_post_primary_or_secondary_class(ac):
+        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
+        obs_left = Paragraph(
+            f"<b>Observations de l’enseignant :</b><br/>{t_obs}",
+            styles["cell"],
+        )
+        obs_right = Paragraph(
+            f"<b>Décision et signature du responsable de cycle :</b><br/>{d_obs}<br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><b>{_safe(cycle_signatory['name'])}</b>",
+            styles["cell"],
+        )
+    else:
+        obs_left = Paragraph(
+            f"<b>Appréciation et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
+            f"<b>{_safe(ac.titulaire_name)}</b>",
+            styles["cell"],
+        )
+        obs_right = Paragraph(
+            f"<b>Décision, visa et cachet de la Direction :</b><br/>{d_obs}<br/><br/>"
+            f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
+            styles["cell"],
+        )
     obs_tbl = Table([[obs_left, obs_right]], colWidths=[usable_width * 0.50, usable_width * 0.50])
     obs_tbl.setStyle(
         TableStyle(
