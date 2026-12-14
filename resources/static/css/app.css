@@ -1053,6 +1053,32 @@ body.yn-sidebar-collapsed .yn-nav-group-btn {
 }
 
 /* Grille de saisie des notes */
+.grade-matrix-scroll {
+    max-height: min(72vh, 760px);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.grade-matrix-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background-color: var(--yn-bg-subtle);
+}
+
+.grade-matrix-scroll .grade-matrix-frozen-col {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background-color: var(--yn-bg-surface);
+    box-shadow: inset -1px 0 var(--yn-border);
+}
+
+.grade-matrix-scroll thead .grade-matrix-frozen-col {
+    z-index: 4;
+    background-color: var(--yn-bg-subtle);
+}
+
 .grade-input {
     width: 82px;
     text-align: center;

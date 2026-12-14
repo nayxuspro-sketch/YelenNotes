@@ -165,13 +165,13 @@
             </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="table-responsive grade-matrix-scroll" tabindex="0" role="region" aria-label="Matrice de saisie des notes">
             <table class="table table-bordered table-hover align-middle mb-0"
                    id="grades-matrix-table"
                    data-api-url="{{ url_for('grades.api_save_cell') }}">
                 <thead>
                     <tr>
-                        <th class="text-center" style="width: 48px;">N°</th>
+                        <th class="grade-matrix-frozen-col text-center" style="width: 48px;">N°</th>
                         <th style="min-width: 195px;">Nom et Prénoms</th>
                         {% if not subject_limited %}<th class="text-center" style="width: 38px;">S</th>{% endif %}
                         {% for subj in displayed_subjects %}
@@ -194,7 +194,7 @@
                     {% set row_idx = loop.index0 %}
                     {% set enr = row.enrollment %}
                     <tr>
-                        <td class="text-center fw-semibold yn-tabular">{{ enr.roll_number }}</td>
+                        <td class="grade-matrix-frozen-col text-center fw-semibold yn-tabular">{{ enr.roll_number }}</td>
                         <td class="fw-semibold">
                             {% if subject_limited %}
                                 {{ enr.student.full_name }}
