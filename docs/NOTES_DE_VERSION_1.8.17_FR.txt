@@ -1,0 +1,4 @@
+OviCloud Notes v1.8.17
+
+- La fiche imprimable « RELEVÉ DE NOTES » affiche maintenant la moyenne calculée de chaque élève dans une nouvelle colonne placée immédiatement après « TOTAL ».
+- La fiche vierge destinée au remplissage manuel reste inchangée.
