@@ -1692,13 +1692,13 @@ def _build_single_periodic_bulletin_flowables(
     t_obs = _safe(student_row.teacher_observation or enr.observations or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
     obs_left = Paragraph(
-        f"<b>Observations et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/>"
+        f"<b>Observations et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
         f"<b>{_safe(ac.titulaire_name)}</b>",
         styles["cell"],
     )
     obs_right = Paragraph(
         f"<b>Visa, cachet et observations de la Direction :</b><br/>{d_obs}<br/><br/>"
-        f"<b>{_safe(ac.director_title)}</b><br/><b>{_safe(ac.director_name)}</b>",
+        f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
         styles["cell"],
     )
     obs_tbl = Table([[obs_left, obs_right]], colWidths=[usable_width * 0.50, usable_width * 0.50])
@@ -2019,13 +2019,13 @@ def _build_single_annual_bulletin_flowables(
     t_obs = _safe(student_row.teacher_observation or "....................................................................................................")
     d_obs = _safe(student_row.director_observation or "....................................................................................................")
     obs_left = Paragraph(
-        f"<b>Appréciation et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/>"
+        f"<b>Appréciation et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
         f"<b>{_safe(ac.titulaire_name)}</b>",
         styles["cell"],
     )
     obs_right = Paragraph(
         f"<b>Décision, visa et cachet de la Direction :</b><br/>{d_obs}<br/><br/>"
-        f"<b>{_safe(ac.director_title)}</b><br/><b>{_safe(ac.director_name)}</b>",
+        f"<b>{_safe(ac.director_title)}</b><br/><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
         styles["cell"],
     )
     obs_tbl = Table([[obs_left, obs_right]], colWidths=[usable_width * 0.50, usable_width * 0.50])
