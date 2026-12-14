@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 import fitz
@@ -20,6 +21,15 @@ def test_post_primary_bulletins_show_local_analysis_print_place_date_and_signed_
         academic_class.director_name = "M. Ancien Directeur"
         settings = EstablishmentSettings.get_singleton()
         settings.locality = "Bobo-Dioulasso"
+        settings.cycle_directors_json = json.dumps(
+            {
+                academic_class.cycle_name: {
+                    "title": "Responsable du post-primaire et du secondaire",
+                    "name": "Mariam Aïcha Traoré",
+                }
+            },
+            ensure_ascii=False,
+        )
         period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
         subject = db.session.get(Subject, configured_school["s_lec_id"])
         teacher = db.session.get(User, configured_school["titulaire_id"])
@@ -57,6 +67,8 @@ def test_post_primary_bulletins_show_local_analysis_print_place_date_and_signed_
         assert "Consolider les acquis" in text
         assert "Observations de l’enseignant" not in text
         assert "Décision et signature du responsable de cycle" not in text
-        assert "Responsable de cycle" not in text
-        assert "Fait à Bobo-Dioulasso, le" in text
+        assert "Responsable du post-primaire et du secondaire" in text
+        assert "Mariam Aïcha Traoré" in text
+        assert text.index("Fait à Bobo-Dioulasso, le") < text.index("Responsable du post-primaire et du secondaire")
+        assert text.index("Responsable du post-primaire et du secondaire") < text.index("Mariam Aïcha Traoré")
         assert verify_bulletin_pdf(pdf_bytes, trusted_public_key_pem=trusted_public_key)["bulletin_count"] == 1

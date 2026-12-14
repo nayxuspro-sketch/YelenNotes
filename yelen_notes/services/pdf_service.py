@@ -40,6 +40,7 @@ from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
     sign_bulletin_pdf,
 )
+from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.services.offline_class_analysis import (
     analyze_student_annual_work,
     analyze_student_period_work,
@@ -266,6 +267,17 @@ def _bulletin_print_place_date(settings: EstablishmentSettings) -> str:
     today = datetime.now().strftime("%d/%m/%Y")
     locality = (settings.locality or "").strip()
     return f"Fait à {locality}, le {today}" if locality else f"Imprimé le {today}"
+
+
+def _cycle_signatory_for_bulletin(settings: EstablishmentSettings, academic_class) -> dict[str, str]:
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    return cycle_director_for(settings, cycle_name, establishment_id) or {
+        "title": "Responsable de cycle",
+        "name": "",
+    }
 
 
 def _build_signature_block(
@@ -1720,8 +1732,11 @@ def _build_single_periodic_bulletin_flowables(
             "<font size='7' color='#4B5563'>Analyse locale fondée sur les notes enregistrées; recommandations à valider par l’équipe pédagogique.</font>",
             styles["cell"],
         )
+        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
         obs_right = Paragraph(
-            f"<b>{_safe(_bulletin_print_place_date(settings))}</b>",
+            f"<b>{_safe(_bulletin_print_place_date(settings))}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['name'])}</b>",
             styles["cell"],
         )
     else:
@@ -2060,8 +2075,11 @@ def _build_single_annual_bulletin_flowables(
             "<font size='7' color='#4B5563'>Analyse locale fondée sur les résultats enregistrés; recommandations à valider par l’équipe pédagogique.</font>",
             styles["cell"],
         )
+        cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
         obs_right = Paragraph(
-            f"<b>{_safe(_bulletin_print_place_date(settings))}</b>",
+            f"<b>{_safe(_bulletin_print_place_date(settings))}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['name'])}</b>",
             styles["cell"],
         )
     else:
