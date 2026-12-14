@@ -313,6 +313,7 @@ def class_period_balance():
 
 @grades_bp.route("/notes/releve/imprimer")
 @permission_required("grades.view", module="grades")
+@permission_required("grades.print_results_sheet", module="grades")
 def print_subject_grade_sheet():
     """Fiche imprimable par matière, ou relevé complet signé au primaire."""
     class_id = request.args.get("class_id", type=int)
