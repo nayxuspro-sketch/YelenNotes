@@ -255,7 +255,7 @@
                 {% endif %}
 
                 <!-- 9. Administration et sécurité -->
-                {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'users.update', 'users.manage', 'settings.update', 'settings.manage', 'audit.view') %}
+                {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'users.update', 'users.manage', 'settings.update', 'settings.manage', 'audit.view', 'online_updates.check', 'online_updates.install') %}
                 {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') or ep == 'operations.family_sms_center' %}
                 <div class="yn-nav-category">Gouvernance & Système</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_sec_open %}has-active{% endif %}">
@@ -268,9 +268,9 @@
                         {% if is_super_admin_user %}
                         <a href="{{ url_for('licensing.manage_licenses') }}" class="yn-nav-sublink {% if ep.startswith('licensing.') and ep != 'licensing.manage_license_features' %}active{% endif %}">Licences d'utilisation</a>
                         <a href="{{ url_for('licensing.manage_license_features') }}" class="yn-nav-sublink {% if ep == 'licensing.manage_license_features' %}active{% endif %}">Fonctionnalités par licence</a>
-                        {% if (feature_enabled('online_updates.check') or feature_enabled('online_updates.install')) %}
-                        <a href="{{ url_for('admin.updates_manage') }}" class="yn-nav-sublink {% if ep.startswith('admin.updates_') or ep.startswith('admin.apply_') %}active{% endif %}">Mises à jour en ligne</a>
                         {% endif %}
+                        {% if (feature_enabled('online_updates.check') or feature_enabled('online_updates.install')) and has_any_perm('online_updates.check', 'online_updates.install') %}
+                        <a href="{{ url_for('admin.updates_manage') }}" class="yn-nav-sublink {% if ep.startswith('admin.updates_') or ep.startswith('admin.apply_') %}active{% endif %}">Mises à jour en ligne</a>
                         {% endif %}
                         {% if (feature_enabled('rbac_management.roles') or feature_enabled('rbac_management.user_scopes') or feature_enabled('rbac_management.establishments')) and can_perm('rbac.view') %}
                         <a href="{{ url_for('rbac_admin.index') }}" class="yn-nav-sublink {% if ep.startswith('rbac_admin.') %}active{% endif %}">Rôles & Permissions</a>

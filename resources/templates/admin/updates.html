@@ -29,9 +29,11 @@
             <div class="card-header d-flex align-items-center gap-2">{{ icon('refresh-cw', 16) }} Vérifier sur GitHub</div>
             <div class="card-body">
                 <p class="small text-muted">La vérification contacte le dépôt officiel <code>nayxuspro-sketch/YelenNotes</code>. Aucune donnée scolaire n'est envoyée.</p>
+                {% if can_check_updates and feature_enabled('online_updates.check') %}
                 <a class="btn btn-outline-primary" href="{{ url_for('admin.updates_manage', verifier=1) }}">
                     {{ icon('search', 14) }} Vérifier les mises à jour
                 </a>
+                {% endif %}
 
                 {% if update_result %}
                     {% if update_result.reachable %}
@@ -43,7 +45,7 @@
                                 <summary>Notes de version</summary>
                                 <pre class="mt-2 mb-0 text-wrap">{{ update_result.release_notes }}</pre>
                             </details>
-                            {% if not is_frozen or can_apply_frozen_updates %}
+                            {% if can_install_updates and feature_enabled('online_updates.install') and (not is_frozen or can_apply_frozen_updates) %}
                             <form method="post" action="{{ url_for('admin.apply_online_update_route') }}" onsubmit="return confirm('Installer v{{ update_result.latest_version }} maintenant ? Le serveur redémarrera après la sauvegarde.');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-success">{{ icon('download', 14) }} Télécharger et installer v{{ update_result.latest_version }}</button>
@@ -61,6 +63,7 @@
         </section>
     </div>
 
+    {% if can_install_updates and feature_enabled('online_updates.install') %}
     <div class="col-lg-6">
         <section class="card h-100">
             <div class="card-header d-flex align-items-center gap-2">{{ icon('file-up', 16) }} Installer un paquet hors ligne</div>
@@ -89,6 +92,7 @@
             </div>
         </section>
     </div>
+    {% endif %}
 </div>
 
 <div class="alert alert-secondary small" role="note">
