@@ -1,0 +1,4 @@
+OviCloud Notes v1.8.16
+
+- Sur les bulletins périodiques et annuels du post-primaire et du secondaire, le titre et le nom complet du responsable de cycle configuré dans les paramètres apparaissent après le lieu et la date d’impression.
+- Le QR signé de vérification, l’analyse individuelle et les recommandations locales sont conservés; les bulletins du primaire restent inchangés.
