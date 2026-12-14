@@ -194,3 +194,7 @@ SQLAlchemy : https://www.sqlalchemy.org/
 PyInstaller : https://pyinstaller.org/
 Python Windows : https://www.python.org/downloads/windows/
 Fin du document
+
+## Mises à jour applicatives et RBAC (candidate v1.8.9)
+
+La consultation et l’installation utilisent les permissions `online_updates.check` et `online_updates.install`. Le rôle Directeur prédéfini reçoit ces droits; le rôle Administrateur d’établissement en est exclu par défaut. Les routes de lecture, d’installation en ligne et d’import hors ligne vérifient les droits au serveur et les portes de licence. Les contrôles de signature Ed25519 et la sauvegarde vérifiée avant modification restent obligatoires.

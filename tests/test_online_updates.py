@@ -6,6 +6,7 @@ from dataclasses import replace
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import shutil
 import zipfile
 
@@ -18,7 +19,7 @@ from tools.build_frozen_update_zip import build_payload
 import yelen_notes.services.update_service as update_service
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import ROLE_ADMIN_ETAB, ROLE_SUPER_ADMIN, User
+from yelen_notes.models import ROLE_ADMIN_ETAB, ROLE_DIRECTEUR, ROLE_SUPER_ADMIN, User
 from yelen_notes.security import ensure_user_role_synced
 from yelen_notes.services.license_service import CLIENT_LICENSE_FILENAME
 from yelen_notes.services.update_signature import (
@@ -550,7 +551,7 @@ def test_signed_updates_require_trusted_key_and_reject_tampering(app, tmp_path):
     ) == protected_state
 
 
-def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_path):
+def test_update_routes_reject_roles_without_update_permissions(app, configured_school, tmp_path):
     isolated_config = tmp_path / "update-config"
     isolated_config.mkdir()
     app.config["RUNTIME_PATHS"] = replace(
@@ -583,6 +584,10 @@ def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_
         follow_redirects=True,
     ).status_code == 200
     assert admin.get("/administration/mises-a-jour").status_code == 403
+    assert admin.post(
+        "/administration/mises-a-jour/appliquer-en-ligne",
+        data={"csrf_token": csrf},
+    ).status_code == 403
 
     with app.app_context():
         super_admin = User(
@@ -634,6 +639,74 @@ def test_update_routes_are_exclusive_to_super_admin(app, configured_school, tmp_
         paths.db_path.read_bytes(),
         sorted(item.name for item in paths.backups_dir.glob("*")),
     ) == before_state
+
+
+def test_director_can_check_and_install_application_updates(app, configured_school, monkeypatch):
+    with app.app_context():
+        director = User(
+            username="updates_director",
+            full_name="Directrice de test",
+            role=ROLE_DIRECTEUR,
+            is_active=True,
+        )
+        director.set_password("DirectorPass2026!")
+        db.session.add(director)
+        db.session.flush()
+        ensure_user_role_synced(director)
+        db.session.commit()
+
+    check_calls = []
+    monkeypatch.setattr(
+        admin_blueprint,
+        "check_online_update",
+        lambda paths, version: check_calls.append((paths, version)) or SimpleNamespace(
+            reachable=False, error_message="réseau de test indisponible"
+        ),
+    )
+    client = app.test_client()
+    login_page = client.get("/connexion")
+    csrf = extract_csrf_token(login_page.data)
+    assert client.post(
+        "/connexion",
+        data={
+            "csrf_token": csrf,
+            "username": "updates_director",
+            "password": "DirectorPass2026!",
+        },
+        follow_redirects=True,
+    ).status_code == 200
+
+    page = client.get("/administration/mises-a-jour")
+    assert page.status_code == 200
+    html = page.data.decode("utf-8")
+    assert "Mises à jour en ligne" in html
+    assert "Vérifier les mises à jour" in html
+    assert "Installer un paquet hors ligne" in html
+
+    checked = client.get("/administration/mises-a-jour?verifier=1")
+    assert checked.status_code == 200
+    assert len(check_calls) == 1
+
+    online_install = client.post(
+        "/administration/mises-a-jour/appliquer-en-ligne",
+        data={"csrf_token": extract_csrf_token(page.data)},
+        follow_redirects=True,
+    )
+    assert online_install.status_code == 200
+    assert "Mise à jour en ligne annulée" in online_install.data.decode("utf-8")
+    assert len(check_calls) == 2
+
+    rejected_archive = client.post(
+        "/administration/mises-a-jour/importer",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "update_zip": (io.BytesIO(b"not a signed update bundle"), "update.zip"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert rejected_archive.status_code == 200
+    assert "Import de mise à jour annulé" in rejected_archive.data.decode("utf-8")
 
 
 def test_signed_frozen_bundle_is_available_for_manual_import_without_relicensing(

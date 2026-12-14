@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.9
+
+- Le rôle Directeur peut consulter les mises à jour officielles et installer les paquets signés, en ligne ou importés.
+- Les permissions RBAC `online_updates.check` et `online_updates.install` séparent la consultation de l’installation.
+- Les routes de vérification et d’installation appliquent les permissions côté serveur; les restrictions de licence, l’authentification Ed25519, les sauvegardes vérifiées et les contrôles anti-retour arrière sont conservés.
+- L’Administrateur d’établissement n’obtient pas ces permissions par défaut; les rôles personnalisés restent en refus par défaut pour les nouveaux droits.
+
+Validation Linux : 252 tests réussis. Une recette et un build Windows restent requis avant diffusion générale.

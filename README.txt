@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.8 publiée
+Écoles primaires du Burkina Faso — Version 1.8.9 candidate
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La release v1.8.8 et son paquet de mise à jour signé sont publiés officiellement.
+La dernière release installable publiée est v1.8.8. La candidate v1.8.9 n'est pas encore installable; attendez la publication de son paquet signé.
 Utilisez uniquement un paquet signé issu d'une release officielle; n'installez aucun ZIP de sources.
 
 
@@ -60,6 +60,8 @@ Aucune connexion Internet ni installation de Python n'est requise.
      vertical et la colonne des modules reste figée lors du défilement horizontal.
    - La permission « Fiches vierges » permet de dissocier l'impression d'une fiche vierge
      de la saisie des notes; l'accès est contrôlé au bouton et sur le serveur.
+   - Le Directeur peut vérifier et installer les mises à jour signées si la licence active
+     et ses permissions le permettent; consultation et installation sont des droits distincts.
    - L'Assistant de remédiation est réservé à une licence Multiposte Réseau et fournit
      des repères explicites, des pistes et une fiche imprimable; il ne modifie aucune note.
    - Pour les évaluations papier par photo, vérifiez et confirmez vous-même chaque lecture
@@ -72,6 +74,6 @@ Aucune connexion Internet ni installation de Python n'est requise.
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
 d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
 v1.8.2 sont conservés comme archives; les sources Markdown actualisées des guides
-sont dans `docs/downloads/OviCloud_Guides_v1.8.8_FR.zip`. La version installable doit
+sont dans `docs/downloads/OviCloud_Guides_v1.8.9_FR.zip`. La version installable doit
 être obtenue depuis la release officielle et son asset Windows signé.
 ================================================================================

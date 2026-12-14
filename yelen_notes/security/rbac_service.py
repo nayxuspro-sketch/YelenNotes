@@ -184,6 +184,9 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     # Journal d'audit
     ("audit.view", "audit", "Journal d'audit", PERM_VIEW, "Consulter le journal d'audit et des opérations sensibles"),
     ("audit.export", "audit", "Journal d'audit", PERM_EXPORT, "Exporter le journal d'audit"),
+    # Mises à jour de l'application
+    ("online_updates.check", "settings", "Mises à jour", PERM_VIEW, "Consulter les versions officielles disponibles"),
+    ("online_updates.install", "settings", "Mises à jour", PERM_MANAGE, "Installer une mise à jour signée en ligne ou importée"),
 ]
 
 ALL_PERMISSION_CODES: tuple[str, ...] = tuple(item[0] for item in PERMISSIONS_CATALOG)
@@ -205,7 +208,10 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         [
             c
             for c in ALL_PERMISSION_CODES
-            if c not in ("rbac.create", "rbac.update", "rbac.delete")
+            if c not in (
+                "rbac.create", "rbac.update", "rbac.delete",
+                "online_updates.check", "online_updates.install",
+            )
         ],
     ),
     (
@@ -215,6 +221,7 @@ PREDEFINED_ROLES: list[tuple[str, str, bool, str, list[str]]] = [
         "Supervision générale de l'établissement, gestion pédagogique, suivi de la couverture du programme, assistant de remédiation si la licence le permet, validation des résultats et production des rapports.",
         [
             "dashboard.view",
+            "online_updates.check", "online_updates.install",
             "students.view", "students.create", "students.update", "students.delete", "students.export",
             "student_cards.view", "student_cards.update", "student_cards.print",
             "enrollments.view", "enrollments.create", "enrollments.update", "enrollments.validate",

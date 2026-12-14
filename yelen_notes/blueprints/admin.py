@@ -560,8 +560,14 @@ def reset_user_password(user_id: int):
 
 
 @admin_bp.route("/mises-a-jour")
-@super_admin_only
+@any_permission_required("online_updates.check", "online_updates.install", module="updates")
 def updates_manage():
+    can_check_updates = has_permission(current_user, "online_updates.check")
+    can_install_updates = has_permission(current_user, "online_updates.install")
+    if request.args.get("verifier") == "1" and (
+        not can_check_updates or not is_feature_enabled("online_updates.check")
+    ):
+        abort(403)
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     current_version = str(current_app.config["APP_VERSION"])
     result = check_online_update(paths, current_version) if request.args.get("verifier") == "1" else None
@@ -573,11 +579,13 @@ def updates_manage():
         update_history=load_update_history(paths),
         is_frozen=bool(getattr(sys, "frozen", False)),
         can_apply_frozen_updates=(paths.program_root / "_internal" / "packaging" / "apply_frozen_update.ps1").is_file(),
+        can_check_updates=can_check_updates,
+        can_install_updates=can_install_updates,
     )
 
 
 @admin_bp.route("/mises-a-jour/appliquer-en-ligne", methods=["POST"])
-@super_admin_only
+@permission_required("online_updates.install", module="updates")
 def apply_online_update_route():
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     current_version = str(current_app.config["APP_VERSION"])
@@ -663,7 +671,7 @@ def apply_online_update_route():
 
 
 @admin_bp.route("/mises-a-jour/importer", methods=["POST"])
-@super_admin_only
+@permission_required("online_updates.install", module="updates")
 def apply_offline_update_route():
     is_frozen = bool(getattr(sys, "frozen", False))
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
