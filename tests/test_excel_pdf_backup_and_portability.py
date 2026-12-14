@@ -10,7 +10,7 @@ import zipfile
 
 import fitz
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from yelen_notes import create_app
 from yelen_notes.extensions import db
@@ -40,6 +40,7 @@ from yelen_notes.services.backup_service import (
 from yelen_notes.services.calculation_service import (
     compute_annual_class_results,
     compute_period_class_results,
+    format_decimal_fr,
 )
 from yelen_notes.services.demo_service import populate_demo_database
 from yelen_notes.services.excel_service import (
@@ -151,7 +152,54 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
             assert doc_bytes.startswith(b"%PDF-")
             assert len(doc_bytes) > 1500
 
-        assert export_period_releve_to_excel(settings, p_res)[:2] == b"PK"
+        for ranking_pdf, ranking_rows in (
+            (pdf_rank_p, p_res.ranked_rows),
+            (pdf_rank_a, ann_res.ranked_rows),
+        ):
+            ranking_text = " ".join(
+                " ".join(page.get_text().split())
+                for page in fitz.open(stream=ranking_pdf, filetype="pdf")
+            )
+            assert "Total points" in ranking_text
+            if ranking_rows:
+                first_name = ranking_rows[0].enrollment.student.last_name
+                expected_points = format_decimal_fr(
+                    ranking_rows[0].total_weighted_points,
+                    p_res.decimal_places,
+                    p_res.rounding_mode,
+                )
+                assert first_name in ranking_text
+                assert expected_points in ranking_text
+                if len(ranking_rows) > 1:
+                    second_name = ranking_rows[1].enrollment.student.last_name
+                    assert ranking_text.index(first_name) < ranking_text.index(second_name)
+
+        period_releve_book = load_workbook(io.BytesIO(export_period_releve_to_excel(settings, p_res)))
+        period_rank_sheet = period_releve_book["Ordre de mérite"]
+        period_headers = [cell.value for cell in period_rank_sheet[3]]
+        assert period_headers.index("Total points") < next(
+            idx for idx, value in enumerate(period_headers) if str(value).startswith("Moyenne /")
+        )
+        if p_res.ranked_rows:
+            assert period_rank_sheet.cell(row=4, column=period_headers.index("Total points") + 1).value == format_decimal_fr(
+                p_res.ranked_rows[0].total_weighted_points,
+                p_res.decimal_places,
+                p_res.rounding_mode,
+            )
+
+        annual_rank_book = load_workbook(io.BytesIO(export_annual_ranking_to_excel(settings, ann_res)))
+        annual_rank_sheet = annual_rank_book.active
+        annual_headers = [cell.value for cell in annual_rank_sheet[3]]
+        assert annual_headers.index("Total points") < next(
+            idx for idx, value in enumerate(annual_headers) if str(value).startswith("Moyenne annuelle /")
+        )
+        if ann_res.ranked_rows:
+            assert annual_rank_sheet.cell(row=4, column=annual_headers.index("Total points") + 1).value == format_decimal_fr(
+                ann_res.ranked_rows[0].total_weighted_points,
+                ann_res.decimal_places,
+                ann_res.rounding_mode,
+            )
+            assert annual_rank_sheet.cell(row=4, column=3).value == ann_res.ranked_rows[0].enrollment.student.last_name
         assert export_annual_ranking_to_excel(settings, ann_res)[:2] == b"PK"
 
         # Vérification du passage d'année, redoublement et conservation du directeur/titulaire historisés
