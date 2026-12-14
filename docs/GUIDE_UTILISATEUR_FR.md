@@ -83,6 +83,8 @@ Vous pouvez rechercher par nom, prénom ou matricule, filtrer les élèves, ouvr
 
 Si un élève quitte l'école, utilisez la fonction de désactivation prévue plutôt que de supprimer son historique pédagogique. Les procédures de passage d'année et de redoublement sont accessibles depuis le module élèves : vérifiez chaque décision avant validation.
 
+En cas d’erreur d’inscription dans une classe **pendant la même année scolaire**, ouvrez la fiche de l’élève puis cliquez sur **Corriger la classe**. Choisissez la classe d’accueil et le numéro d’ordre (ou laissez-le vide pour l’attribution automatique). Si des notes ou des absences par matière existent, associez chaque matière source à celle de la classe cible et vérifiez la compatibilité des barèmes. L’inscription existante est déplacée sans changer son identifiant, ce qui conserve les notes, leur historique, les observations et les paiements; l’opération est journalisée. Une inscription ayant déjà une grille d’évaluation papier doit être traitée par l’administration avant ce déplacement.
+
 ## 5. Saisir les notes
 
 Ouvrez **Évaluations et notes → Saisie des notes**, puis choisissez la classe, la période (elle doit être ouverte) et, si besoin, la matière. Les colonnes affichées dépendent de la matrice pédagogique de la classe.

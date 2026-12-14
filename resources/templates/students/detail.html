@@ -12,6 +12,11 @@
         </p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        {% if can_perm('enrollments.update') and can_edit and not academic_class.school_year.is_closed %}
+        <a href="{{ url_for('students.correct_enrollment_class', enrollment_id=enrollment.id) }}" class="btn btn-sm btn-outline-warning">
+            {{ icon('layers', 14) }} Corriger la classe
+        </a>
+        {% endif %}
         {% if prev_enrollment_id %}
         <a href="{{ url_for('students.student_detail', enrollment_id=prev_enrollment_id) }}" class="btn btn-sm btn-outline-secondary">
             {{ icon('chevron-left', 14) }} Élève précédent
