@@ -108,10 +108,24 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
         upsert_single_grade(
             enrollment=enrollment, period=period, subject=sport, raw_input="9", actor=teacher
         )
+        second_enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="TRAORÉ",
+            first_names="Issa",
+            sex="M",
+            birth_date=date(2015, 8, 8),
+        )
+        for subject, value in ((lecture, "6"), (calcul, "12"), (sport, "7")):
+            upsert_single_grade(
+                enrollment=second_enrollment, period=period, subject=subject, raw_input=value, actor=teacher
+            )
         results = compute_period_class_results(academic_class, period)
         row = results.all_rows_by_enrollment[enrollment.id]
+        second_row = results.all_rows_by_enrollment[second_enrollment.id]
         expected_total = format_compact_decimal_fr(row.total_weighted_points)
         expected_average = row.display_average
+        expected_rank = row.rank_label
+        expected_second_rank = second_row.rank_label
         enrollment_id = enrollment.id
         lecture_id = lecture.id
         lecture_grade = Grade.query.filter_by(
@@ -155,7 +169,11 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     assert "8,5" in html and "17" in html
     assert '<th class="score total-points">TOTAL</th>' in html
     assert '<th class="score student-average">MOYENNE</th>' in html
+    assert '<th class="score student-rank">RANG</th>' in html
     assert html.index('class="score total-points">TOTAL') < html.index('class="score student-average">MOYENNE')
+    assert html.index('class="score student-average">MOYENNE') < html.index('class="score student-rank">RANG')
+    assert html.index("DIALLO Fatou") < html.index("TRAORÉ Issa")
+    assert expected_rank in html and expected_second_rank in html
     assert ".grade-sheet-all .grade-sheet-table th.total-points{background:#173b52;color:#fff}" in html
     assert expected_total in html
     assert expected_average in html

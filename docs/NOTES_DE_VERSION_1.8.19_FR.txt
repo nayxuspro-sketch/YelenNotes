@@ -1,0 +1,5 @@
+OviCloud Notes v1.8.19
+
+- La fiche imprimable complète « RELEVÉ DE NOTES » ajoute une colonne RANG après MOYENNE.
+- Les élèves classables sont affichés du premier au dernier; les dossiers incomplets restent en fin de liste avec la mention « Non classé ».
+- La fiche vierge et les fiches imprimables par matière restent inchangées.
