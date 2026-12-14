@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources documentaires v1.8.8 décrivent une candidate; la dernière release signée installable est v1.8.7. Les PDF v1.8.2 ci-dessous restent des archives documentaires et ne remplacent pas les sources Markdown actualisées.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources documentaires v1.8.8 correspondent à la dernière release signée installable. Les PDF v1.8.2 ci-dessous restent des archives documentaires et ne remplacent pas les sources Markdown actualisées.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources actualisées des guides v1.8.8 candidate (Markdown)](downloads/OviCloud_Guides_v1.8.8_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources actualisées des guides v1.8.8 (Markdown)](downloads/OviCloud_Guides_v1.8.8_FR.zip)
 
 ## Bien démarrer
 

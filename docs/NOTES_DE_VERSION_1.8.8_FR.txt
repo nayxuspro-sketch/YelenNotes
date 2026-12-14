@@ -1,4 +1,4 @@
-OviCloud Notes v1.8.8 — version candidate
+OviCloud Notes v1.8.8 — version publiée
 
 - Rend visibles les intitulés et descriptions de chaque permission dans la matrice RBAC.
 - Ajoute la permission indépendante `grades.print_blank_sheet` (action Imprimer) pour autoriser ou refuser l'impression des fiches vierges sans retirer les droits de consultation ou de saisie des notes.
@@ -6,4 +6,4 @@ OviCloud Notes v1.8.8 — version candidate
 - Préserve les rôles réseau sans accès aux résultats imprimables; les rôles personnalisés restent en refus par défaut pour la nouvelle permission.
 - Ne modifie pas le schéma de la base de données; la permission est ajoutée au catalogue RBAC au démarrage.
 
-La suite complète locale passe : 251 tests réussis. Cela ne constitue pas une recette visuelle Windows. La candidate v1.8.8 n'est pas installable avant la publication du paquet Windows signé, qui doit inclure un build Windows et une nouvelle exécution des tests avec la clé de publication compatible déjà provisionnée. Vérifier manuellement la matrice, les droits distincts de saisie/impression et les rôles standards/personnalisés sur un poste Windows avant diffusion générale.
+La release signée `v1.8.8` a été publiée avec l'asset `ovicloud-update-v1.8.8.zip`. Le workflow Windows de publication a terminé avec succès, incluant le build, les tests et la signature. La suite complète Linux de développement passe également : 251 tests réussis. Ces validations automatisées ne remplacent pas une recette manuelle sous Windows des permissions de saisie/impression et de la matrice; cette vérification reste recommandée avant diffusion générale.
