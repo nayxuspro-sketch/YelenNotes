@@ -66,6 +66,9 @@ def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, 
     )
     assert entry.status_code == 200
     assert b"Imprimer le relev\xc3\xa9 de Lecture" in entry.data
+    entry_html = entry.get_data(as_text=True)
+    assert "grade-matrix-frozen-name" in entry_html
+    assert "grade-matrix-frozen-sex" in entry_html
 
     sheet = client.get(
         "/notes/releve/imprimer"

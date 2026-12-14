@@ -1066,15 +1066,43 @@ body.yn-sidebar-collapsed .yn-nav-group-btn {
     background-color: var(--yn-bg-subtle);
 }
 
-.grade-matrix-scroll .grade-matrix-frozen-col {
+.grade-matrix-scroll .grade-matrix-frozen-col,
+.grade-matrix-scroll .grade-matrix-frozen-name,
+.grade-matrix-scroll .grade-matrix-frozen-sex {
     position: sticky;
-    left: 0;
     z-index: 2;
     background-color: var(--yn-bg-surface);
     box-shadow: inset -1px 0 var(--yn-border);
 }
 
-.grade-matrix-scroll thead .grade-matrix-frozen-col {
+.grade-matrix-scroll .grade-matrix-frozen-col {
+    left: 0;
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.grade-matrix-scroll .grade-matrix-frozen-name {
+    left: 48px;
+    width: 195px;
+    min-width: 195px;
+    max-width: 195px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.grade-matrix-scroll .grade-matrix-frozen-sex {
+    left: 243px;
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+}
+
+.grade-matrix-scroll thead .grade-matrix-frozen-col,
+.grade-matrix-scroll thead .grade-matrix-frozen-name,
+.grade-matrix-scroll thead .grade-matrix-frozen-sex {
     z-index: 4;
     background-color: var(--yn-bg-subtle);
 }
