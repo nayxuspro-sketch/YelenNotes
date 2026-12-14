@@ -352,7 +352,12 @@ def print_subject_grade_sheet():
         )
 
     results = compute_period_class_results(academic_class, period)
-    rows = results.active_rows
+    # Le relevé complet suit le classement; les dossiers incomplets restent à la fin.
+    rows = (
+        [*results.ranked_rows, *results.unranked_active_rows]
+        if print_all
+        else results.active_rows
+    )
     recorded_count = sum(
         row.subject_cells[subj.id].status != "NON_SAISIE"
         for row in rows for subj in subjects
