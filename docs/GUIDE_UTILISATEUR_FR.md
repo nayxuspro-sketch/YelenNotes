@@ -111,7 +111,7 @@ Le bouton **Imprimer la fiche** ouvre l'impression du navigateur. Vérifiez le c
 
 ## 6. Bulletins, relevés et décisions annuelles
 
-Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe.
+Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe. Pour les classes du **post-primaire et du secondaire**, le seul signataire imprimé est le responsable du cycle configuré dans **Paramètres généraux de l’établissement**; au primaire, les signatures restent celles du titulaire et de la direction.
 
 ![Aperçu de bulletin scolaire fictif](images/05-bulletins-pdf.png)
 
