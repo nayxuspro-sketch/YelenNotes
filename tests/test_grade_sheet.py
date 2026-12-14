@@ -90,6 +90,7 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
         period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
         lecture = db.session.get(Subject, configured_school["s_lec_id"])
         calcul = db.session.get(Subject, configured_school["s_calc_id"])
+        sport = db.session.get(Subject, configured_school["s_sport_id"])
         teacher = db.session.get(User, configured_school["titulaire_id"])
         enrollment = create_and_enroll_student(
             academic_class=academic_class,
@@ -104,9 +105,13 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
         upsert_single_grade(
             enrollment=enrollment, period=period, subject=calcul, raw_input="17", actor=teacher
         )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=sport, raw_input="9", actor=teacher
+        )
         results = compute_period_class_results(academic_class, period)
         row = results.all_rows_by_enrollment[enrollment.id]
         expected_total = format_compact_decimal_fr(row.total_weighted_points)
+        expected_average = row.display_average
         enrollment_id = enrollment.id
         lecture_id = lecture.id
         lecture_grade = Grade.query.filter_by(
@@ -149,8 +154,11 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     assert "Lecture" in html and "Calcul" in html and "Sport" in html
     assert "8,5" in html and "17" in html
     assert '<th class="score total-points">TOTAL</th>' in html
+    assert '<th class="score student-average">MOYENNE</th>' in html
+    assert html.index('class="score total-points">TOTAL') < html.index('class="score student-average">MOYENNE')
     assert ".grade-sheet-all .grade-sheet-table th.total-points{background:#173b52;color:#fff}" in html
     assert expected_total in html
+    assert expected_average in html
     assert "Mme SAWADOGO Rasmata" in html
     assert html.index("Visa de l’enseignant(e)") < html.index("signature-line") < html.index("Mme SAWADOGO Rasmata")
     assert ".signature-line{height:24mm}" in html
