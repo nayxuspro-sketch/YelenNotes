@@ -373,6 +373,7 @@ def print_subject_grade_sheet():
 
 @grades_bp.route("/notes/releve-vierge/imprimer")
 @permission_required("grades.view", module="grades")
+@permission_required("grades.print_blank_sheet", module="grades")
 def print_blank_subject_grade_sheet():
     """Fiche vierge par matière au secondaire, ou toutes matières au primaire."""
     class_id = request.args.get("class_id", type=int)

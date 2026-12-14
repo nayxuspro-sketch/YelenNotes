@@ -995,6 +995,14 @@ body.yn-sidebar-collapsed .yn-nav-group-btn {
     background-color: var(--yn-bg-subtle);
 }
 
+.yn-rbac-perm-label {
+    max-width: 84px;
+    margin-inline: auto;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 .table thead th.yn-sortable {
     cursor: pointer;
     user-select: none;
