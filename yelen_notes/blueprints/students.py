@@ -19,9 +19,14 @@ from yelen_notes.models import (
     ClassEnrollment,
     Establishment,
     EstablishmentSettings,
+    Grade,
+    GradeHistory,
+    PaperAssessmentSheet,
     SchoolYear,
     Student,
+    StudentAbsenceRecord,
     StudentStatus,
+    Subject,
 )
 from yelen_notes.security import (
     any_permission_required,
@@ -672,6 +677,208 @@ def student_detail(enrollment_id: int):
         network_personal_data_enabled=network_personal_data_enabled,
         network_student_family_details_enabled=network_student_family_details_enabled,
         student_photo_file=photo_path(current_app.config["RUNTIME_PATHS"], student.id),
+    )
+
+
+@students_bp.route("/eleves/inscriptions/<int:enrollment_id>/corriger-classe", methods=["GET", "POST"])
+@permission_required("enrollments.update", module="enrollments")
+def correct_enrollment_class(enrollment_id: int):
+    """Déplace une inscription erronée dans une autre classe de la même année sans recréer son historique."""
+    enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
+    source_class = enrollment.academic_class
+    if not user_can_edit_class_students(current_user, source_class):
+        abort(403)
+    if source_class.school_year.is_closed:
+        flash("Impossible de corriger une inscription appartenant à une année scolaire clôturée.", "danger")
+        return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
+
+    # Les évaluations papier signées gardent une référence à leur classe d'origine et nécessitent un traitement dédié.
+    has_paper_assessment_sheet = PaperAssessmentSheet.query.filter_by(enrollment_id=enrollment.id).first() is not None
+    if has_paper_assessment_sheet:
+        flash(
+            "Cette inscription possède une grille d’évaluation papier. Traitez d’abord cette évaluation avant de corriger la classe.",
+            "warning",
+        )
+        return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
+
+    relevant_subject_ids = {
+        subject_id
+        for (subject_id,) in db.session.query(Grade.subject_id).filter_by(enrollment_id=enrollment.id).all()
+    }
+    relevant_subject_ids.update(
+        subject_id
+        for (subject_id,) in db.session.query(StudentAbsenceRecord.subject_id)
+        .filter(
+            StudentAbsenceRecord.enrollment_id == enrollment.id,
+            StudentAbsenceRecord.subject_id.is_not(None),
+        )
+        .all()
+    )
+    source_subjects = (
+        Subject.query.filter(
+            Subject.id.in_(relevant_subject_ids),
+            Subject.class_id == source_class.id,
+        ).order_by(Subject.display_order, Subject.name).all()
+        if relevant_subject_ids
+        else []
+    )
+    if len(source_subjects) != len(relevant_subject_ids):
+        flash("Les matières liées aux notes ou absences de cette inscription sont incohérentes. Demandez une vérification avant le transfert.", "danger")
+        return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
+
+    target_classes = [
+        cls
+        for cls in AcademicClass.query.filter_by(
+            school_year_id=source_class.school_year_id,
+            is_active=True,
+        ).order_by(AcademicClass.display_order, AcademicClass.name)
+        .all()
+        if cls.id != source_class.id and user_can_edit_class_students(current_user, cls)
+    ]
+    target_class = None
+    target_subjects = []
+    default_subject_mapping: dict[int, int] = {}
+    if request.method == "POST":
+        target_class_id = request.form.get("target_class_id", type=int)
+        target_class = next((cls for cls in target_classes if cls.id == target_class_id), None)
+        if target_class is None:
+            flash("Choisissez une classe d’accueil autorisée dans la même année scolaire.", "danger")
+            return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id))
+        target_subjects = Subject.query.filter_by(class_id=target_class.id).order_by(Subject.display_order, Subject.name).all()
+        target_subject_by_id = {subject.id: subject for subject in target_subjects}
+
+        subject_mapping: dict[int, Subject] = {}
+        for source_subject in source_subjects:
+            mapped_id = request.form.get(f"subject_map_{source_subject.id}", type=int)
+            mapped_subject = target_subject_by_id.get(mapped_id)
+            if mapped_subject is None:
+                flash(f"Associez la matière « {source_subject.name} » à une matière de la classe d’accueil.", "danger")
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+            subject_mapping[source_subject.id] = mapped_subject
+        if len({subject.id for subject in subject_mapping.values()}) != len(subject_mapping):
+            flash("Chaque matière source doit être associée à une matière différente de la classe d’accueil.", "danger")
+            return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+
+        source_subjects_by_id = {subject.id: subject for subject in source_subjects}
+        grade_rows = Grade.query.filter_by(enrollment_id=enrollment.id).all()
+        for grade in grade_rows:
+            mapped_subject = subject_mapping.get(grade.subject_id)
+            if mapped_subject is None:
+                flash("Une matière utilisée par une note n’est pas associée à la classe d’accueil.", "danger")
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+            if grade.numeric_value is not None and not (mapped_subject.min_score <= grade.numeric_value <= mapped_subject.max_score):
+                flash(
+                    f"La note {grade.numeric_value} de « {source_subjects_by_id[grade.subject_id].name} » "
+                    f"n’est pas compatible avec le barème de « {mapped_subject.name} ».",
+                    "danger",
+                )
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+            collision = Grade.query.filter(
+                Grade.enrollment_id == enrollment.id,
+                Grade.period_id == grade.period_id,
+                Grade.subject_id == mapped_subject.id,
+                Grade.id != grade.id,
+            ).first()
+            if collision is not None:
+                flash("Le transfert créerait deux notes pour la même matière et la même période. Vérifiez les notes avant de continuer.", "danger")
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+
+        raw_roll_number = (request.form.get("roll_number") or "").strip()
+        if raw_roll_number:
+            try:
+                new_roll_number = int(raw_roll_number)
+            except ValueError:
+                flash("Le numéro d’ordre doit être un entier positif.", "danger")
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+            if new_roll_number <= 0:
+                flash("Le numéro d’ordre doit être un entier positif.", "danger")
+                return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+        else:
+            new_roll_number = max(
+                (row.roll_number for row in ClassEnrollment.query.filter_by(class_id=target_class.id).all()),
+                default=0,
+            ) + 1
+
+        roll_in_use = ClassEnrollment.query.filter(
+            ClassEnrollment.class_id == target_class.id,
+            ClassEnrollment.roll_number == new_roll_number,
+            ClassEnrollment.id != enrollment.id,
+        ).first()
+        if roll_in_use is not None:
+            flash(f"Le numéro d’ordre {new_roll_number} est déjà utilisé dans {target_class.name}.", "danger")
+            return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id, target_class_id=target_class.id))
+
+        old_class_name = source_class.name
+        old_roll_number = enrollment.roll_number
+        try:
+            # Réaffecter les notes et leurs traces vers les matières explicitement choisies;
+            # l'identifiant d'inscription ne change pas, donc les observations et paiements restent attachés.
+            for grade in grade_rows:
+                grade.subject_id = subject_mapping[grade.subject_id].id
+            for source_subject_id, mapped_subject in subject_mapping.items():
+                GradeHistory.query.filter_by(
+                    enrollment_id=enrollment.id,
+                    subject_id=source_subject_id,
+                ).update({"subject_id": mapped_subject.id}, synchronize_session=False)
+                StudentAbsenceRecord.query.filter_by(
+                    enrollment_id=enrollment.id,
+                    subject_id=source_subject_id,
+                ).update({"subject_id": mapped_subject.id}, synchronize_session=False)
+            enrollment.class_id = target_class.id
+            enrollment.roll_number = new_roll_number
+            db.session.flush()
+            record_audit_log(
+                "ENROLLMENT_CLASS_CORRECTION",
+                f"Correction de classe de {enrollment.student.full_name} : {old_class_name} -> {target_class.name} ({source_class.school_year.label})",
+                target_type="ClassEnrollment",
+                target_id=enrollment.id,
+                details={
+                    "source_class_id": source_class.id,
+                    "target_class_id": target_class.id,
+                    "old_roll_number": old_roll_number,
+                    "new_roll_number": new_roll_number,
+                    "subject_mapping": {
+                        source_subjects_by_id[src_id].name: mapped.name
+                        for src_id, mapped in subject_mapping.items()
+                    },
+                    "enrollment_id_preserved": True,
+                },
+                commit=True,
+            )
+        except IntegrityError:
+            db.session.rollback()
+            flash("La correction n’a pas pu être enregistrée. Vérifiez le numéro d’ordre et les matières choisies.", "danger")
+            return redirect(url_for("students.correct_enrollment_class", enrollment_id=enrollment.id))
+
+        flash(
+            f"Inscription corrigée : {enrollment.student.full_name} est maintenant dans {target_class.name}. "
+            "Les notes, observations et historique de l’inscription ont été conservés.",
+            "success",
+        )
+        return redirect(url_for("students.student_detail", enrollment_id=enrollment.id))
+
+    selected_target_id = request.args.get("target_class_id", type=int)
+    target_class = next((cls for cls in target_classes if cls.id == selected_target_id), None)
+    if target_class is None and target_classes:
+        target_class = target_classes[0]
+    if target_class is not None:
+        target_subjects = Subject.query.filter_by(class_id=target_class.id).order_by(Subject.display_order, Subject.name).all()
+        targets_by_name = {subject.name.strip().casefold(): subject.id for subject in target_subjects}
+        default_subject_mapping = {
+            source_subject.id: targets_by_name[source_subject.name.strip().casefold()]
+            for source_subject in source_subjects
+            if source_subject.name.strip().casefold() in targets_by_name
+        }
+
+    return render_template(
+        "students/class_transfer.html",
+        enrollment=enrollment,
+        source_class=source_class,
+        target_classes=target_classes,
+        target_class=target_class,
+        source_subjects=source_subjects,
+        target_subjects=target_subjects,
+        default_subject_mapping=default_subject_mapping,
     )
 
 

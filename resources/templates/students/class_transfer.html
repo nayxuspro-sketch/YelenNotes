@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Corriger la classe — {{ enrollment.student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
+    <div>
+        <h1 class="yn-page-title mb-1">Corriger la classe de l’élève</h1>
+        <p class="text-muted small mb-0">Cette opération déplace l’inscription existante dans une autre classe de la même année scolaire.</p>
+    </div>
+    <a href="{{ url_for('students.student_detail', enrollment_id=enrollment.id) }}" class="btn btn-sm btn-outline-secondary">
+        {{ icon('chevron-left', 14) }} Retour à la fiche
+    </a>
+</div>
+
+<div class="alert alert-warning">
+    <strong>{{ enrollment.student.full_name }}</strong> · Matricule <code>{{ enrollment.student.unique_code }}</code><br>
+    Classe actuelle : <strong>{{ source_class.name }}</strong> — {{ source_class.school_year.label }}.
+    L’identifiant de l’inscription ne change pas : les observations, paiements et autres données liées restent rattachés à l’élève.
+    {% if source_subjects %}Les notes et leur historique seront associés aux matières choisies ci-dessous.{% else %}Aucune note ou absence liée à une matière n’a besoin d’être remappée.{% endif %}
+</div>
+
+{% if not target_classes %}
+<div class="alert alert-info">Aucune autre classe active et modifiable n’est disponible pour cette même année scolaire.</div>
+{% else %}
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('students.correct_enrollment_class', enrollment_id=enrollment.id) }}" class="row g-2 align-items-end">
+            <div class="col-md-8">
+                <label for="target-class-select" class="form-label">Classe de destination</label>
+                <select id="target-class-select" name="target_class_id" class="form-select" onchange="this.form.submit()" required>
+                    {% for cls in target_classes %}
+                    <option value="{{ cls.id }}" {% if target_class and cls.id == target_class.id %}selected{% endif %}>
+                        {{ cls.name }} — {{ cls.school_year.label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-outline-secondary">Charger la classe</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if target_class %}
+<form method="post" action="{{ url_for('students.correct_enrollment_class', enrollment_id=enrollment.id) }}"
+      onsubmit="return confirm('Confirmer le déplacement de l’inscription et le rattachement des notes aux matières choisies ?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="target_class_id" value="{{ target_class.id }}">
+    <div class="card">
+        <div class="card-header fw-semibold">Vérifier l’affectation</div>
+        <div class="card-body">
+            {% if source_subjects and not target_subjects %}
+            <div class="alert alert-danger">La classe d’accueil n’a aucune matière configurée. Configurez ses matières avant de déplacer cette inscription afin de conserver correctement les notes.</div>
+            {% endif %}
+            <div class="mb-4">
+                <label for="roll-number" class="form-label">Numéro d’ordre dans {{ target_class.name }}</label>
+                <input id="roll-number" type="number" class="form-control" name="roll_number" min="1" style="max-width: 260px" placeholder="Automatique (prochain numéro)">
+                <div class="form-text">Laissez vide pour attribuer automatiquement le prochain numéro disponible.</div>
+            </div>
+
+            {% if source_subjects %}
+            <h2 class="h6">Correspondance des matières</h2>
+            <p class="small text-muted">Les notes existantes doivent être associées aux matières de la classe cible. Les valeurs ne seront pas modifiées; vérifiez les barèmes.</p>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Matière actuelle</th><th>Matière de destination</th></tr></thead>
+                    <tbody>
+                    {% for subject in source_subjects %}
+                    <tr>
+                        <td class="fw-semibold">{{ subject.name }}</td>
+                        <td>
+                            <select class="form-select form-select-sm" name="subject_map_{{ subject.id }}" required>
+                                <option value="">— Choisir une matière —</option>
+                                {% for target_subject in target_subjects %}
+                                <option value="{{ target_subject.id }}" {% if default_subject_mapping.get(subject.id) == target_subject.id %}selected{% endif %}>
+                                    {{ target_subject.name }} · [{{ target_subject.min_score|compact_fr }}–{{ target_subject.max_score|compact_fr }}]
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+        </div>
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="small text-muted">La correction sera inscrite au journal d’audit.</span>
+            <button type="submit" class="btn btn-warning" {% if source_subjects and not target_subjects %}disabled{% endif %}>
+                {{ icon('layers', 15) }} Confirmer la correction
+            </button>
+        </div>
+    </div>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}
