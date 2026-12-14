@@ -1,0 +1,5 @@
+OviCloud Notes v1.8.15
+
+- Les bulletins périodiques et annuels du post-primaire et du secondaire affichent une analyse individuelle du travail de l’élève, accompagnée de recommandations pédagogiques générées localement à partir des résultats enregistrés.
+- Le bloc de décision/signature du bulletin est remplacé par le lieu et la date d’impression; le lieu reprend la valeur « Localité / Ville » des paramètres généraux de l’établissement.
+- Le QR signé de vérification demeure intégré aux bulletins. Le comportement des bulletins du primaire est conservé.
