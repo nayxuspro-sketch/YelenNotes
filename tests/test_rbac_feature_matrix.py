@@ -1,6 +1,7 @@
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import (
+    ROLE_ADMIN_ETAB,
     ROLE_DIRECTEUR,
     ROLE_ENSEIGNANT,
     ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
@@ -55,6 +56,7 @@ def test_matrix_lists_all_modules_and_recent_feature_permissions(client, app, co
             for role in Role.query.filter(
                 Role.code.in_(
                     [
+                        ROLE_ADMIN_ETAB,
                         ROLE_DIRECTEUR,
                         ROLE_ENSEIGNANT,
                         ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
@@ -76,6 +78,15 @@ def test_matrix_lists_all_modules_and_recent_feature_permissions(client, app, co
         assert "grades.print_blank_sheet" in role_codes[ROLE_CONSULTATION]
         assert "grades.print_blank_sheet" not in role_codes[ROLE_ENSEIGNANT_SECONDAIRE_RESEAU]
         assert "grades.print_blank_sheet" not in role_codes[ROLE_ENSEIGNANT_PRIMAIRE_RESEAU]
+        assert "grades.print_results_sheet" in role_codes[ROLE_ADMIN_ETAB]
+        assert "grades.print_results_sheet" in role_codes[ROLE_DIRECTEUR]
+        assert "grades.print_results_sheet" in role_codes[ROLE_ENSEIGNANT]
+        assert "grades.print_results_sheet" in role_codes[ROLE_CONSULTATION]
+        assert "grades.print_results_sheet" not in role_codes[ROLE_ENSEIGNANT_SECONDAIRE_RESEAU]
+        assert "grades.print_results_sheet" not in role_codes[ROLE_ENSEIGNANT_PRIMAIRE_RESEAU]
+        results_sheet_permission = Permission.query.filter_by(code="grades.print_results_sheet").one()
+        assert results_sheet_permission.action == "PRINT"
+        assert results_sheet_permission.resource == "Relevés remplis"
         blank_sheet_permission = Permission.query.filter_by(code="grades.print_blank_sheet").one()
         assert blank_sheet_permission.action == "PRINT"
         assert blank_sheet_permission.resource == "Fiches vierges"

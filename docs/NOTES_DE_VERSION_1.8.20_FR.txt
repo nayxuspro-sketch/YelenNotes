@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.20
+
+- La matrice des rôles distingue l'impression des relevés remplis de celle des fiches vierges.
+- Les permissions d'impression des relevés remplis sont attribuées aux rôles autorisés; les profils Enseignant Multipostes Réseau conservent leur restriction d'impression.
+- L'impression des relevés est contrôlée par une permission dédiée, dans l'interface comme sur la route serveur.
+- Les descriptions RBAC précisent les fonctionnalités récentes des relevés et bulletins : totaux, moyennes, rangs, analyses et signature selon le cycle.
