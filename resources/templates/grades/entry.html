@@ -172,8 +172,8 @@
                 <thead>
                     <tr>
                         <th class="grade-matrix-frozen-col text-center" style="width: 48px;">N°</th>
-                        <th style="min-width: 195px;">Nom et Prénoms</th>
-                        {% if not subject_limited %}<th class="text-center" style="width: 38px;">S</th>{% endif %}
+                        <th class="grade-matrix-frozen-name" style="width: 195px; min-width: 195px; max-width: 195px;">Nom et Prénoms</th>
+                        {% if not subject_limited %}<th class="grade-matrix-frozen-sex text-center" style="width: 38px; min-width: 38px; max-width: 38px;">S</th>{% endif %}
                         {% for subj in displayed_subjects %}
                         <th class="text-center" style="text-transform: none;">
                             <div class="fw-semibold" style="font-size: 0.80rem;">{{ subj.short_label or subj.name }}</div>
@@ -195,7 +195,7 @@
                     {% set enr = row.enrollment %}
                     <tr>
                         <td class="grade-matrix-frozen-col text-center fw-semibold yn-tabular">{{ enr.roll_number }}</td>
-                        <td class="fw-semibold">
+                        <td class="grade-matrix-frozen-name fw-semibold">
                             {% if subject_limited %}
                                 {{ enr.student.full_name }}
                             {% else %}
@@ -206,7 +206,7 @@
                             </a>
                             {% endif %}
                         </td>
-                        {% if not subject_limited %}<td class="text-center">{{ enr.student.sex }}</td>{% endif %}
+                        {% if not subject_limited %}<td class="grade-matrix-frozen-sex text-center">{{ enr.student.sex }}</td>{% endif %}
 
                         {% for subj in displayed_subjects %}
                         {% set col_idx = loop.index0 %}
