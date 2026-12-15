@@ -16,6 +16,9 @@ def test_monoposte_launchers_install_current_user_autostart_without_admin():
         assert 'shortcut.TargetPath' in text
         assert '"--autostart"' in text
         assert '--no-browser' in text
+        assert 'WScript.Sleep 10000' in text
+        assert 'autostart.log' in text
+        assert 'ERREUR lancement' in text
         # Do not pin the startup shortcut to removable USB media or network paths.
         assert "drive.DriveType <> 2" in text
 
@@ -44,6 +47,9 @@ def test_multiposte_launcher_configures_the_shared_startup_entry_for_network_mod
     assert 'OviCloud Notes.lnk' in vbs
     assert 'drive.DriveType <> 2' in vbs
     assert 'serverArgs = " --mode multiposte"' in vbs
+    assert 'WScript.Sleep 10000' in vbs
+    assert 'autostart.log' in vbs
+    assert 'ERREUR lancement' in vbs
     assert '--no-browser' in vbs
     assert "wscript.exe //B //NoLogo" in bat
     assert "Lancer_Multiposte_Reseau.vbs" in bat
