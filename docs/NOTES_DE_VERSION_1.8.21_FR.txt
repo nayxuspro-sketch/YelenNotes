@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.21
+
+- Fiabilise le démarrage automatique Windows avec une attente de 10 secondes après l'ouverture de session.
+- Journalise la création du raccourci et les erreurs de lancement dans `%LOCALAPPDATA%\YelenNotes\logs\autostart.log`.
+- Signale dans le journal les exécutables ou lanceurs de secours manquants.
+- Précise que le démarrage automatique s'effectue après connexion de l'utilisateur Windows, et non avant l'écran de connexion.
