@@ -42,6 +42,7 @@ def test_alphabetical_list_and_gender_age_statistics(app, client, configured_sch
     assert response.status_code == 200
     html = response.get_data(as_text=True)
     assert "Liste alphabétique des élèves" in html
+    assert "ENSEIGNANT TITULAIRE" in html
     assert "Liste alphabétique par classe" in html
     assert ".alphabetical-page .roster-paper{background:#fff!important;color:#173047!important}" in html
     assert ".alphabetical-page .roster-table tbody td{font-size:11px!important}" in html
@@ -59,6 +60,27 @@ def test_alphabetical_list_and_gender_age_statistics(app, client, configured_sch
     assert ".birth-date-cell{min-width:145px;text-align:center;white-space:nowrap;color:#415b6f!important;font-variant-numeric:tabular-nums}" in html
     assert "<td class=\"text-end\">1</td>" in html
     assert "Filles" in html and "Garçons" in html
+
+
+def test_alphabetical_list_hides_titular_for_post_primary_secondary(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Post-primaire et Secondaire"
+        admin = db.session.get(User, configured_school["admin_id"])
+        admin.set_password("AdminPass2026!")
+        admin.is_active = True
+        db.session.commit()
+        class_id = academic_class.id
+
+    _login_admin(client)
+    response = client.get(f"/eleves/liste-alphabetique?class_id={class_id}")
+
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "ENSEIGNANT TITULAIRE" not in html
+    assert "Mme SAWADOGO Rasmata" not in html
+    assert 'class="class-meta class-meta-without-titular"' in html
+    assert "DATE DE RÉFÉRENCE DES ÂGES" in html
 
 
 def test_alphabetical_list_refuses_an_unassigned_teacher_class(app, client, configured_school):

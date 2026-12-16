@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.23
+
+- La mention « Enseignant titulaire » et le nom associé ne sont plus affichés sur la liste alphabétique pour les classes du post-primaire et du secondaire, où aucun titulaire n’est affecté à une classe précise.
