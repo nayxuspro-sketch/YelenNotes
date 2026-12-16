@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.22
+
+- La date de naissance est désormais lisible dans la liste alphabétique des élèves, y compris sur les écrans étroits grâce au défilement horizontal du tableau.

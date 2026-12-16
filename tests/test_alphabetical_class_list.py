@@ -53,6 +53,10 @@ def test_alphabetical_list_and_gender_age_statistics(app, client, configured_sch
     assert "KABORE Fanta" not in html
     assert "Répartition par genre" in html
     assert "Répartition par âge et par genre" in html
+    assert '<td class="birth-date-cell">01/08/2014</td>' in html
+    assert '<td class="birth-date-cell">10/05/2015</td>' in html
+    assert ".roster-table-wrap{border:1px solid var(--line);border-radius:9px;overflow-x:auto;overflow-y:hidden}" in html
+    assert ".birth-date-cell{min-width:145px;text-align:center;white-space:nowrap;color:#415b6f!important;font-variant-numeric:tabular-nums}" in html
     assert "<td class=\"text-end\">1</td>" in html
     assert "Filles" in html and "Garçons" in html
 
