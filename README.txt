@@ -1,15 +1,23 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.9 publiée
+Écoles primaires du Burkina Faso — Version 1.8.24 publiée
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La release v1.8.9 et son paquet de mise à jour signé sont publiés officiellement.
-Asset Windows : ovicloud-update-v1.8.9.zip. Utilisez uniquement un paquet signé issu d'une release officielle; n'installez aucun ZIP de sources.
+La release v1.8.24 et son paquet de mise à jour signé sont publiés officiellement.
+Asset Windows : ovicloud-update-v1.8.24.zip. Cet asset sert à mettre à jour une installation existante compatible; ce n'est pas un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
-Aucune connexion Internet ni installation de Python n'est requise.
+Pour le dossier portable compilé, aucune connexion Internet ni installation de Python n’est requise sur le poste client. Le Kit Client source peut nécessiter Python et Internet lors de son premier démarrage sur le poste client.
+
+
+DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
+- Le Super administrateur peut fournir soit le dossier Windows compilé `dist/YELEN-NOTES/`, soit le Kit Client École ZIP. Le kit ne contient pas la clé privée du Super administrateur.
+- Pour le dossier compilé, copiez le dossier entier sur le disque local fixe du poste client; ne copiez pas seulement `YelenNotes.exe`.
+- Au premier démarrage, relevez l’empreinte matérielle affichée et transmettez-la au Super administrateur. Importez ensuite la licence `.ylic` émise pour ce poste.
+- La licence est liée à l’ordinateur : ne déplacez pas le dossier client après activation. Pour un poste qui accède à un serveur multiposte déjà installé, utilisez seulement le navigateur et l’adresse du serveur; n’installez pas une seconde copie de l’application.
+- N’utilisez jamais un paquet client pour remplacer ou réinstaller l’installation Super Admin.
 
 1. DÉMARRAGE EN MODE MONOPOSTE (UN SEUL ORDINATEUR)
    - Pour la première installation, double-cliquez sur "Lancer_Monoposte.bat"

@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.9** est publiée avec un paquet Windows signé; utilisez uniquement une release officielle pour l’installation.
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.24** est publiée avec un paquet Windows signé destiné à la mise à jour d’installations compatibles. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -93,10 +93,13 @@ python3 -m venv .venv
 
 ## Compilation et lancement 1-clic sous Windows 10/11 (Installation 100 % automatique)
 
-Deux lanceurs automatiques sont fournis directement à la racine du dossier (ils détectent ou installent automatiquement Python 64 bits, créent l'environnement virtuel et installent toutes les bibliothèques manquantes) :
+Les scripts de lancement, de compilation et de préparation client sont fournis à la racine du dépôt. Les deux premiers détectent ou installent automatiquement Python 64 bits, créent l'environnement virtuel et installent les bibliothèques manquantes :
 
 - **`1_Installer_et_Lancer_Directement.bat`** : installe automatiquement tout ce qui manque et ouvre immédiatement OviCloud Notes dans votre navigateur.
-- **`2_Compiler_Dossier_Portable_EXE.bat`** *(ou `packaging\build_windows_portable.bat`)* : installe automatiquement tout ce qui manque et produit le dossier autonome **`dist\YELEN-NOTES\`** (`YelenNotes.exe`) prêt à être copié-collé sur clé USB pour n'importe quel PC d'école sans Python ni connexion Internet.
+- **`2_Compiler_Dossier_Portable_EXE.bat`** *(ou `packaging/build_windows_portable.bat`)* : installe automatiquement ce qui manque et produit le dossier autonome **`dist/YELEN-NOTES/`** (`YelenNotes.exe`). Pour un déploiement dédié à une école cliente, copiez le dossier entier sur son PC; après activation par licence `.ylic`, il fonctionne sans Python ni Internet.
+- **`3_Generer_Kit_Client_Ecole.bat`** : depuis l’édition Super Admin de déploiement, produit `dist/YelenNotes-Client-Ecole.zip`, un kit source alternatif au dossier compilé. Il est destiné aux postes clients, n’inclut pas la clé privée Super Admin et nécessite Python/dépendances pour son premier démarrage.
+
+Pour une installation multiposte centralisée, installez le programme uniquement sur le serveur : les autres PC utilisent un navigateur et n’ont pas besoin de ces paquets.
 
 ---
 

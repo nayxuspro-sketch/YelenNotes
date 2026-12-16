@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.9
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.24
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide de déploiement OviCloud Notes v1.8.9. La release signée v1.8.9 est publiée. Pour une installation réelle, téléchargez uniquement la dernière release officielle; n'installez pas un ZIP source ou un paquet non signé.
+> Guide de déploiement OviCloud Notes v1.8.24. La release signée v1.8.24 est publiée. Son asset `ovicloud-update-v1.8.24.zip` est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Obtenez le paquet signé de la dernière version publiée depuis la source officielle de votre établissement. La release v1.8.9 est publiée avec l'asset `ovicloud-update-v1.8.9.zip`.
+1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.24.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -173,14 +173,23 @@ Pour utiliser ce module, activez une licence Réseau Multiposte valide, configur
 Le dépôt propose des scripts d'installation et de compilation à la racine. Une connexion Internet est requise pendant l'installation initiale des dépendances et, selon le script, pour récupérer Python; après préparation, l'application fonctionne hors ligne.
 
 - **Installer et lancer** : exécutez `1_Installer_et_Lancer_Directement.bat` depuis la racine du dépôt.
-- **Compiler le paquet Windows** : exécutez `2_Compiler_Dossier_Portable_EXE.bat`; le dossier produit est habituellement `dist\YELEN-NOTES\`.
-- **Préparer un Kit Client École** : exécutez `3_Generer_Kit_Client_Ecole.bat` puis distribuez le paquet client aux postes clients selon les instructions du kit.
+- **Compiler l’application Windows** : exécutez `2_Compiler_Dossier_Portable_EXE.bat`; le résultat est le dossier autonome `dist/YELEN-NOTES/`, contenant `YelenNotes.exe`. Pour une nouvelle école cliente qui n’a pas Python, c’est le format compilé à privilégier.
+- **Préparer un Kit Client École source** : exécutez `3_Generer_Kit_Client_Ecole.bat` depuis l’édition **Super Admin de déploiement**; le ZIP est créé dans `dist/YelenNotes-Client-Ecole.zip`. Il sert d’alternative au dossier compilé, pas d’étape obligatoire supplémentaire.
 
-Utilisez les scripts versionnés de la release; ne compilez pas le paquet de production directement depuis un arbre de travail non validé. Pour un lancement développeur manuel, consultez le README à la racine et installez les dépendances listées dans `requirements.txt`.
+Utilisez les scripts d’une version officielle validée; ne produisez pas de paquet de production depuis un arbre de travail non validé. La compilation exige Internet sur l’ordinateur de préparation pour installer Python ou les dépendances manquantes. Le dossier compilé fonctionne ensuite sur Windows 10/11 64 bits sans Python ni connexion Internet. Pour le kit source, le premier démarrage peut nécessiter Python et le téléchargement des dépendances.
 
-### Avertissement Super administrateur et Kit Client École
+### 5.1 Déployer une installation dédiée à une école cliente
 
-Le Kit Client École est destiné aux **postes clients**, pas au remplacement du serveur ou d'une installation complète. Il ne contient pas la clé privée du Super administrateur. **Ne l'utilisez jamais pour remplacer ou réinstaller l'installation Super Admin** : la clé privée manquante ne peut pas être recréée par ce kit et cela peut compromettre l'administration. Conservez et sauvegardez séparément les éléments d'administration complets conformément à la procédure officielle.
+1. Depuis la version de déploiement du Super administrateur, choisissez **un seul format** : lancez `2_Compiler_Dossier_Portable_EXE.bat` pour produire l’application prête à l’emploi, ou `3_Generer_Kit_Client_Ecole.bat` pour produire le kit source ZIP.
+2. Pour le format compilé, copiez **tout le dossier** `dist/YELEN-NOTES/` sur le disque local fixe de l’ordinateur de l’école; ne transmettez pas uniquement `YelenNotes.exe`. Pour le kit source, transmettez `dist/YelenNotes-Client-Ecole.zip`, puis extrayez-le sur le poste client.
+3. Au premier lancement, relevez l’empreinte matérielle affichée (ou téléchargez la demande d’activation) et transmettez-la au Super administrateur. Celui-ci émet la licence `.ylic` correspondant au poste et au mode choisi (monoposte ou multiposte réseau); importez cette licence sur le poste client pour le déverrouiller.
+4. La licence étant liée à l’ordinateur, ne déplacez pas le dossier client sur un autre PC après activation. Toute réinstallation ou migration matérielle doit être préparée avec le Super administrateur.
+
+Si l’école utilise déjà un serveur multiposte central, installez l’application uniquement sur le serveur : les autres ordinateurs se connectent par navigateur à l’adresse du serveur et n’ont pas besoin du Kit Client ni d’une copie de l’application.
+
+### Protection de l’installation Super Admin
+
+Le Kit Client et le dossier compilé destinés à une école cliente ne contiennent pas la clé privée du Super administrateur. Ils ne peuvent donc pas remplacer ou réinstaller l’installation Super Admin. Conservez une copie séparée et sauvegardée de l’installation maîtresse et de ses éléments de signature; ne distribuez jamais sa clé privée.
 
 ## 6. Première configuration de l'établissement
 
@@ -237,4 +246,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.9 publiée**
+**Fin du guide de déploiement · OviCloud Notes v1.8.24 publiée**

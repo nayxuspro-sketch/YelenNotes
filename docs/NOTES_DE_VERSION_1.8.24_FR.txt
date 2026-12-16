@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.24
+
+- Guides de déploiement clarifiés : choix entre le dossier Windows compilé et le Kit Client École source, étapes d’activation par licence et distinction entre nouvelle installation et mise à jour signée.
