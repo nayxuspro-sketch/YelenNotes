@@ -137,7 +137,7 @@
                 {% if secondary_class and not subject_limited and can_perm('grades.print_results_sheet') %}
                 <a href="{{ url_for('grades.print_secondary_subject_averages', class_id=selected_class.id, period_id=selected_period.id) }}"
                    target="_blank" rel="noopener" class="btn btn-sm btn-outline-success">
-                    {{ icon('clipboard-edit', 15) }} Fiche de contrôle des moyennes
+                    {{ icon('clipboard-edit', 15) }} Fiche de contrôle des notes pondérées
                 </a>
                 {% endif %}
                 {% if primary_class and all_subjects %}

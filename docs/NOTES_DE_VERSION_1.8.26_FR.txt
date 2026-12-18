@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.26
+
+- La fiche de contrôle du post-primaire et du secondaire affiche désormais les notes pondérées par discipline, leur total par élève, le lieu de signature et la date réelle d’impression.
