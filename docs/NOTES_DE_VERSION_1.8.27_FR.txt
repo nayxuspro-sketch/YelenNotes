@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.27
+
+- La fiche de contrôle des moyennes saisies est de nouveau disponible séparément de la fiche des notes pondérées. Les deux boutons et leurs documents distincts apparaissent dans Saisie et contrôle des notes pour le post-primaire et le secondaire.

@@ -244,27 +244,36 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
         f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
     )
     assert entry.status_code == 200
+    assert b"Fiche de contr\xc3\xb4le des moyennes" in entry.data
     assert b"Fiche de contr\xc3\xb4le des notes pond\xc3\xa9r\xc3\xa9es" in entry.data
 
-    response = client.get(
-        "/notes/fiche-controle-moyennes"
-        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
-    )
-    html = response.get_data(as_text=True)
-    assert response.status_code == 200
-    assert "Fiche de contrôle des notes pondérées" in html
-    assert "DIALLO Fatou" in html
-    assert "Barème / 10 · coef. 2" in html and "Barème / 20 · coef. 2" in html
-    assert "TOTAL<br><small>pondéré</small>" in html
-    assert "17,00" in html
-    assert 'class="weighted-total-value">34<' in html
-    assert "—" in html
-    assert "M. OUEDRAOGO Karim" in html
-    assert "Le Proviseur" in html
-    assert "Ouagadougou" in html
-    assert "DATE DE SIGNATURE" in html and "Date d’impression du document" in html
-    assert "setAverageCheckPrintDate" in html
-    assert "size:A4 landscape" in html
+    query = f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    average_response = client.get("/notes/fiche-controle-moyennes" + query)
+    average_html = average_response.get_data(as_text=True)
+    assert average_response.status_code == 200
+    assert "Fiche de contrôle des moyennes" in average_html
+    assert "DIALLO Fatou" in average_html
+    assert "Moyenne / 10" in average_html and "Moyenne / 20" in average_html
+    assert "8,5" in average_html and "17" in average_html
+    assert "TOTAL<br><small>pondéré</small>" not in average_html
+    assert "setAverageCheckPrintDate" in average_html
+
+    weighted_response = client.get("/notes/fiche-controle-notes-ponderees" + query)
+    weighted_html = weighted_response.get_data(as_text=True)
+    assert weighted_response.status_code == 200
+    assert "Fiche de contrôle des notes pondérées" in weighted_html
+    assert "DIALLO Fatou" in weighted_html
+    assert "Barème / 10 · coef. 2" in weighted_html and "Barème / 20 · coef. 2" in weighted_html
+    assert "TOTAL<br><small>pondéré</small>" in weighted_html
+    assert "17,00" in weighted_html
+    assert 'class="weighted-total-value">34<' in weighted_html
+    assert "—" in weighted_html
+    assert "M. OUEDRAOGO Karim" in weighted_html
+    assert "Le Proviseur" in weighted_html
+    assert "Ouagadougou" in weighted_html
+    assert "DATE DE SIGNATURE" in weighted_html and "Date d’impression du document" in weighted_html
+    assert "setAverageCheckPrintDate" in weighted_html
+    assert "size:A4 landscape" in weighted_html
 
 
 def test_secondary_average_check_sheet_is_forbidden_for_primary_classes(app, client, configured_school):
@@ -273,11 +282,10 @@ def test_secondary_average_check_sheet_is_forbidden_for_primary_classes(app, cli
         academic_class.cycle_name = "Primaire"
 
     _login(client, "admin", "AdminPass2026!")
-    response = client.get(
-        "/notes/fiche-controle-moyennes"
-        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
-    )
-    assert response.status_code == 403
+    query = f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    for path in ("/notes/fiche-controle-moyennes", "/notes/fiche-controle-notes-ponderees"):
+        response = client.get(path + query)
+        assert response.status_code == 403
 
 
 def test_grade_sheet_rejects_subject_from_another_class(app, client, configured_school):

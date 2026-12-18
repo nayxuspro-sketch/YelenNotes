@@ -209,11 +209,8 @@ def grade_entry():
     )
 
 
-@grades_bp.route("/notes/fiche-controle-moyennes")
-@permission_required("grades.view", module="grades")
-@permission_required("grades.print_results_sheet", module="grades")
-def print_secondary_subject_averages():
-    """Fiche de contrôle imprimable des moyennes saisies pour chaque matière au secondaire."""
+def _render_secondary_subject_check_sheet(*, weighted_mode: bool):
+    """Construit la fiche de vérification des moyennes ou des points pondérés."""
     class_id = request.args.get("class_id", type=int)
     period_id = request.args.get("period_id", type=int)
     if not class_id or not period_id:
@@ -235,15 +232,16 @@ def print_secondary_subject_averages():
         abort(404)
     rows = results.active_rows
     weighted_totals = {}
-    for row in rows:
-        weighted_points = [
-            row.subject_cells[subject.id].weighted_points
-            for subject in subjects
-            if row.subject_cells[subject.id].weighted_points is not None
-        ]
-        weighted_totals[row.enrollment.id] = (
-            format_compact_decimal_fr(sum(weighted_points)) if weighted_points else "—"
-        )
+    if weighted_mode:
+        for row in rows:
+            weighted_points = [
+                row.subject_cells[subject.id].weighted_points
+                for subject in subjects
+                if row.subject_cells[subject.id].weighted_points is not None
+            ]
+            weighted_totals[row.enrollment.id] = (
+                format_compact_decimal_fr(sum(weighted_points)) if weighted_points else "—"
+            )
     settings = EstablishmentSettings.get_singleton()
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
@@ -262,10 +260,27 @@ def print_secondary_subject_averages():
         subjects=subjects,
         rows=rows,
         weighted_totals=weighted_totals,
+        weighted_mode=weighted_mode,
         signatory=signatory,
         signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
         print_date=date.today(),
     )
+
+
+@grades_bp.route("/notes/fiche-controle-moyennes")
+@permission_required("grades.view", module="grades")
+@permission_required("grades.print_results_sheet", module="grades")
+def print_secondary_subject_averages():
+    """Fiche de contrôle des moyennes saisies par discipline."""
+    return _render_secondary_subject_check_sheet(weighted_mode=False)
+
+
+@grades_bp.route("/notes/fiche-controle-notes-ponderees")
+@permission_required("grades.view", module="grades")
+@permission_required("grades.print_results_sheet", module="grades")
+def print_secondary_weighted_scores():
+    """Fiche de contrôle des notes pondérées et de leur total par élève."""
+    return _render_secondary_subject_check_sheet(weighted_mode=True)
 
 
 @grades_bp.route("/notes/bilan-trimestriel")
