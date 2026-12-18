@@ -117,15 +117,14 @@
             </div>
         </div>
         <div class="signature-person">
-            <span class="signature-eyebrow">LE / LA RESPONSABLE DU CYCLE</span>
+            <strong class="signature-title">{{ signatory.title }}</strong>
+            <div class="signature-blank"></div>
             {% if signatory_configured %}
-            <strong>{{ signatory.title }}{% if signatory.name %} {{ signatory.name }}{% endif %}</strong>
+            <strong class="signature-name">{{ signatory.name }}</strong>
             {% else %}
-            <strong class="signature-unconfigured">Responsable du cycle non renseigné</strong>
+            <strong class="signature-unconfigured">Nom et prénom du responsable non renseignés</strong>
             <small class="no-print">À configurer dans les Paramètres généraux de l’établissement.</small>
             {% endif %}
-            <div class="signature-blank"></div>
-            <small>Nom, signature et cachet</small>
         </div>
     </footer>
 

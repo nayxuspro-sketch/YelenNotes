@@ -272,7 +272,17 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
     assert "—" in weighted_html
     assert "M. OUEDRAOGO Karim" in weighted_html
     assert "Le Proviseur" in weighted_html
+    assert (
+        weighted_html.index('<strong class="signature-title">Le Proviseur</strong>')
+        < weighted_html.index('<div class="signature-blank"></div>')
+        < weighted_html.index('<strong class="signature-name">M. OUEDRAOGO Karim</strong>')
+    )
     assert "Ouagadougou" in weighted_html
+    assert (
+        average_html.index('<strong class="signature-title">Le Proviseur</strong>')
+        < average_html.index('<div class="signature-blank"></div>')
+        < average_html.index('<strong class="signature-name">M. OUEDRAOGO Karim</strong>')
+    )
     assert "Fait à Ouagadougou le <span id=\"average-check-print-date\">" in weighted_html
     assert "Date d’impression du document" in weighted_html
     assert "setAverageCheckPrintDate" in weighted_html
