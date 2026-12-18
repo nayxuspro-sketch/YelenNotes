@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "components/ui.html" import icon %}
-{% block title %}Contrôle des notes pondérées — {{ academic_class.name }}{% endblock %}
+{% block title %}{{ 'Contrôle des notes pondérées' if weighted_mode else 'Contrôle des moyennes' }} — {{ academic_class.name }}{% endblock %}
 
 {% block content %}
 <div class="average-check-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -32,8 +32,8 @@
 
     <section class="average-check-title">
         <div class="title-overline"><span></span> Saisie et contrôle des notes <span></span></div>
-        <h1>Fiche de contrôle des notes pondérées</h1>
-        <p>Vérification des points pondérés par discipline et par élève</p>
+        <h1>{{ 'Fiche de contrôle des notes pondérées' if weighted_mode else 'Fiche de contrôle des moyennes' }}</h1>
+        <p>{{ 'Vérification des points pondérés et de leur total par élève' if weighted_mode else 'Vérification des moyennes saisies, discipline par discipline et élève par élève' }}</p>
     </section>
 
     <section class="average-check-meta" aria-label="Contexte de la fiche">
@@ -45,7 +45,11 @@
 
     <div class="average-check-note">
         <span class="note-icon">i</span>
+        {% if weighted_mode %}
         <span>La note pondérée correspond à la note ramenée au barème général, multipliée par le coefficient de la discipline. Le total additionne les notes pondérées affichées. « — » signifie non saisi ou non comptabilisé; les absences et dispenses restent identifiées séparément.</span>
+        {% else %}
+        <span>Les valeurs reproduisent les moyennes saisies par discipline, sur leur barème propre. « — » signifie non saisie; les absences et dispenses restent identifiées séparément. Cette fiche n’applique pas les coefficients et ne calcule pas le total pondéré.</span>
+        {% endif %}
     </div>
 
     <div class="average-check-table-wrap">
@@ -57,11 +61,15 @@
                     {% for subject in subjects %}
                     <th class="average-column">
                         <span class="subject-name">{{ subject.short_label or subject.name }}</span>
+                        {% if weighted_mode %}
                         <span class="subject-scale">Barème / {{ subject.max_score | compact_fr }} · coef. {{ subject.coefficient | compact_fr }}</span>
                         {% if not subject.include_in_average %}<span class="subject-excluded">Hors moyenne</span>{% endif %}
+                        {% else %}
+                        <span class="subject-scale">Moyenne / {{ subject.max_score | compact_fr }}</span>
+                        {% endif %}
                     </th>
                     {% endfor %}
-                    <th class="weighted-total-column">TOTAL<br><small>pondéré</small></th>
+                    {% if weighted_mode %}<th class="weighted-total-column">TOTAL<br><small>pondéré</small></th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -73,24 +81,32 @@
                         {% set cell = row.subject_cells[subject.id] %}
                         <td class="average-value {% if cell.status == 'NON_SAISIE' %}value-missing{% elif cell.status == 'ABSENT' %}value-absent{% elif cell.status == 'DISPENSE' %}value-exempt{% endif %}">
                             {% if cell.status == 'NON_SAISIE' %}<span class="status-dot"></span>—
-                            {% elif cell.status == 'DISPENSE' %}Disp.
-                            {% else %}{{ cell.display_points }}{% endif %}
+                            {% elif weighted_mode and cell.status == 'DISPENSE' %}Disp.
+                            {% elif weighted_mode %}{{ cell.display_points }}
+                            {% else %}{{ cell.display_raw }}{% endif %}
                         </td>
                     {% endfor %}
-                    <td class="weighted-total-value">{{ weighted_totals[row.enrollment.id] }}</td>
+                    {% if weighted_mode %}<td class="weighted-total-value">{{ weighted_totals[row.enrollment.id] }}</td>{% endif %}
                 </tr>
                 {% else %}
-                <tr><td colspan="{{ subjects|length + 3 }}" class="empty-state">Aucun élève actif dans cette classe pour cette période.</td></tr>
+                <tr><td colspan="{{ subjects|length + (3 if weighted_mode else 2) }}" class="empty-state">Aucun élève actif dans cette classe pour cette période.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
     <div class="average-check-legend" aria-label="Légende">
+        {% if weighted_mode %}
         <span><b class="legend-mark mark-entered"></b>Note pondérée calculée</span>
         <span><b class="legend-mark mark-missing"></b>Non saisie / sans poids</span>
         <span><b class="legend-mark mark-absent">A</b>Absent</span>
         <span><b class="legend-mark mark-exempt">D</b>Dispensé</span>
+        {% else %}
+        <span><b class="legend-mark mark-entered"></b>Moyenne saisie</span>
+        <span><b class="legend-mark mark-missing"></b>Non saisie</span>
+        <span><b class="legend-mark mark-absent">A</b>Absent</span>
+        <span><b class="legend-mark mark-exempt">D</b>Dispensé</span>
+        {% endif %}
     </div>
 
     <footer class="average-check-signature">
@@ -118,7 +134,7 @@
         </div>
     </footer>
 
-    <div class="average-check-footnote"><span>DOCUMENT DE CONTRÔLE</span><span>{{ academic_class.name }} · {{ period.name }} · {{ academic_class.school_year.label }}</span></div>
+    <div class="average-check-footnote"><span>{{ 'CONTRÔLE DES NOTES PONDÉRÉES' if weighted_mode else 'CONTRÔLE DES MOYENNES SAISIES' }}</span><span>{{ academic_class.name }} · {{ period.name }} · {{ academic_class.school_year.label }}</span></div>
 </main>
 
 <style>
