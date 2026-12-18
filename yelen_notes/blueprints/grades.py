@@ -234,6 +234,16 @@ def print_secondary_subject_averages():
     if not subjects:
         abort(404)
     rows = results.active_rows
+    weighted_totals = {}
+    for row in rows:
+        weighted_points = [
+            row.subject_cells[subject.id].weighted_points
+            for subject in subjects
+            if row.subject_cells[subject.id].weighted_points is not None
+        ]
+        weighted_totals[row.enrollment.id] = (
+            format_compact_decimal_fr(sum(weighted_points)) if weighted_points else "—"
+        )
     settings = EstablishmentSettings.get_singleton()
     cycle_name = academic_class.cycle_name or (
         academic_class.educational_cycle.name if academic_class.educational_cycle else ""
@@ -251,6 +261,7 @@ def print_secondary_subject_averages():
         period=period,
         subjects=subjects,
         rows=rows,
+        weighted_totals=weighted_totals,
         signatory=signatory,
         signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
         print_date=date.today(),

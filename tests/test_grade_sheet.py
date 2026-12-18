@@ -140,7 +140,7 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     )
     assert entry.status_code == 200
     assert b"Imprimer le relev\xc3\xa9 complet" in entry.data
-    assert b"Fiche de contr\xc3\xb4le des moyennes" not in entry.data
+    assert b"Fiche de contr\xc3\xb4le des notes pond\xc3\xa9r\xc3\xa9es" not in entry.data
     assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
     entry_html = entry.data.decode("utf-8")
     assert '<th class="text-center" style="min-width: 92px;">Total</th>' in entry_html
@@ -230,6 +230,7 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
             enrollment=enrollment, period=period, subject=calcul, raw_input="17", actor=teacher
         )
         settings = EstablishmentSettings.get_singleton()
+        settings.locality = "Ouagadougou"
         settings.cycle_directors_json = json.dumps({
             "Post-primaire et Secondaire": {
                 "title": "Le Proviseur",
@@ -243,7 +244,7 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
         f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
     )
     assert entry.status_code == 200
-    assert b"Fiche de contr\xc3\xb4le des moyennes" in entry.data
+    assert b"Fiche de contr\xc3\xb4le des notes pond\xc3\xa9r\xc3\xa9es" in entry.data
 
     response = client.get(
         "/notes/fiche-controle-moyennes"
@@ -251,14 +252,17 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
     )
     html = response.get_data(as_text=True)
     assert response.status_code == 200
-    assert "Fiche de contrôle des moyennes" in html
+    assert "Fiche de contrôle des notes pondérées" in html
     assert "DIALLO Fatou" in html
-    assert "8,5" in html and "17" in html
-    assert "Moy. / 10" in html and "Moy. / 20" in html
+    assert "Barème / 10 · coef. 2" in html and "Barème / 20 · coef. 2" in html
+    assert "TOTAL<br><small>pondéré</small>" in html
+    assert "17,00" in html
+    assert 'class="weighted-total-value">34<' in html
     assert "—" in html
     assert "M. OUEDRAOGO Karim" in html
     assert "Le Proviseur" in html
-    assert "Date d’impression du document" in html
+    assert "Ouagadougou" in html
+    assert "DATE DE SIGNATURE" in html and "Date d’impression du document" in html
     assert "setAverageCheckPrintDate" in html
     assert "size:A4 landscape" in html
 
