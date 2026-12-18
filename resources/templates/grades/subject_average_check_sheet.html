@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Contrôle des moyennes par discipline — {{ academic_class.name }}{% endblock %}
+
+{% block content %}
+<div class="average-check-actions d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('grades.grade_entry', class_id=academic_class.id, period_id=period.id) }}">
+        {{ icon('arrow-left', 15) }} Retour à Saisie et contrôle des notes
+    </a>
+    <button class="btn btn-sm btn-primary" type="button" onclick="setAverageCheckPrintDate(); window.print();">
+        {{ icon('printer', 15) }} Imprimer la fiche
+    </button>
+</div>
+
+<main class="average-check-sheet">
+    <header class="average-check-masthead">
+        <div class="institution-block">
+            <span class="institution-country">{{ settings.country or 'BURKINA FASO' }}</span>
+            {% if settings.ceb %}<span class="institution-detail">CEB · {{ settings.ceb }}</span>{% endif %}
+            {% if settings.locality %}<span class="institution-detail">{{ settings.locality }}</span>{% endif %}
+        </div>
+        <div class="institution-seal">
+            {% if settings.logo_filename %}
+            <img src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">
+            {% else %}<span>YN</span>{% endif %}
+        </div>
+        <div class="institution-school">
+            <strong>{{ settings.school_name or 'Établissement scolaire' }}</strong>
+            <span>Année scolaire {{ academic_class.school_year.label }}</span>
+        </div>
+    </header>
+
+    <section class="average-check-title">
+        <div class="title-overline"><span></span> Saisie et contrôle des notes <span></span></div>
+        <h1>Fiche de contrôle des moyennes</h1>
+        <p>Vérification des moyennes saisies dans chaque discipline, élève par élève</p>
+    </section>
+
+    <section class="average-check-meta" aria-label="Contexte de la fiche">
+        <div class="meta-card meta-class"><span>CLASSE</span><strong>{{ academic_class.name }}{% if academic_class.level_label %} · {{ academic_class.level_label }}{% endif %}</strong></div>
+        <div class="meta-card"><span>PÉRIODE</span><strong>{{ period.name }}</strong></div>
+        <div class="meta-card"><span>DISCIPLINES</span><strong>{{ subjects|length }}</strong></div>
+        <div class="meta-card"><span>ÉLÈVES ACTIFS</span><strong>{{ rows|length }}</strong></div>
+    </section>
+
+    <div class="average-check-note">
+        <span class="note-icon">i</span>
+        <span>Les valeurs affichées sont celles enregistrées dans la saisie, sur le barème propre à chaque discipline. « — » signifie non saisie. Les absences et dispenses restent identifiées séparément.</span>
+    </div>
+
+    <div class="average-check-table-wrap">
+        <table class="average-check-table">
+            <thead>
+                <tr>
+                    <th class="student-number">N°</th>
+                    <th class="student-column">ÉLÈVE</th>
+                    {% for subject in subjects %}
+                    <th class="average-column">
+                        <span class="subject-name">{{ subject.short_label or subject.name }}</span>
+                        <span class="subject-scale">Moy. / {{ subject.max_score | compact_fr }}</span>
+                        {% if not subject.include_in_average %}<span class="subject-excluded">Hors moyenne</span>{% endif %}
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td class="student-number">{{ row.enrollment.roll_number }}</td>
+                    <td class="student-column"><span class="student-full-name">{{ row.enrollment.student.full_name }}</span></td>
+                    {% for subject in subjects %}
+                        {% set cell = row.subject_cells[subject.id] %}
+                        <td class="average-value {% if cell.status == 'NON_SAISIE' %}value-missing{% elif cell.status == 'ABSENT' %}value-absent{% elif cell.status == 'DISPENSE' %}value-exempt{% endif %}">
+                            {% if cell.status == 'NON_SAISIE' %}<span class="status-dot"></span>—
+                            {% else %}{{ cell.display_raw }}{% endif %}
+                        </td>
+                    {% endfor %}
+                </tr>
+                {% else %}
+                <tr><td colspan="{{ subjects|length + 2 }}" class="empty-state">Aucun élève actif dans cette classe pour cette période.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="average-check-legend" aria-label="Légende">
+        <span><b class="legend-mark mark-entered"></b>Moyenne saisie</span>
+        <span><b class="legend-mark mark-missing"></b>Non saisie</span>
+        <span><b class="legend-mark mark-absent">A</b>Absent</span>
+        <span><b class="legend-mark mark-exempt">D</b>Dispensé</span>
+    </div>
+
+    <footer class="average-check-signature">
+        <div class="signature-date-block">
+            <span class="signature-eyebrow">ÉTABLI ET SIGNÉ LE</span>
+            <strong id="average-check-print-date">{{ print_date | date_fr }}</strong>
+            <small>Date d’impression du document</small>
+        </div>
+        <div class="signature-person">
+            <span class="signature-eyebrow">LE / LA RESPONSABLE DU CYCLE</span>
+            {% if signatory_configured %}
+            <strong>{{ signatory.title }}{% if signatory.name %} {{ signatory.name }}{% endif %}</strong>
+            {% else %}
+            <strong class="signature-unconfigured">Responsable du cycle non renseigné</strong>
+            <small class="no-print">À configurer dans les Paramètres généraux de l’établissement.</small>
+            {% endif %}
+            <div class="signature-blank"></div>
+            <small>Nom, signature et cachet</small>
+        </div>
+    </footer>
+
+    <div class="average-check-footnote"><span>DOCUMENT DE CONTRÔLE</span><span>{{ academic_class.name }} · {{ period.name }} · {{ academic_class.school_year.label }}</span></div>
+</main>
+
+<style>
+.average-check-sheet{--navy:#15394b;--ink:#233e4b;--teal:#147c78;--muted:#657b86;--line:#dce6e9;--paper:#fff;max-width:1180px;margin:0 auto;padding:34px 42px 28px;background:var(--paper);border:1px solid #e4ebed;border-radius:18px;box-shadow:0 18px 48px rgba(21,57,75,.09);color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+.average-check-masthead{display:grid;grid-template-columns:1fr 76px 1fr;align-items:center;gap:18px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.institution-block,.institution-school{display:flex;flex-direction:column;gap:5px}.institution-country{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--teal)}.institution-detail,.institution-school span{font-size:11px;color:var(--muted)}.institution-school{text-align:right}.institution-school strong{font-size:14px;color:var(--navy)}.institution-seal{display:grid;place-items:center;width:66px;height:66px;margin:auto;border-radius:20px;background:linear-gradient(145deg,#e8f4f2,#f4f8f8);border:1px solid #d7e8e5;color:var(--teal);font-size:20px;font-weight:900;letter-spacing:-.06em}.institution-seal img{max-width:54px;max-height:54px;object-fit:contain}
+.average-check-title{text-align:center;padding:28px 0 20px}.title-overline{display:flex;justify-content:center;align-items:center;gap:10px;color:var(--teal);font-size:9px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}.title-overline span{width:22px;height:1px;background:#91c8c1}.average-check-title h1{margin:10px 0 5px;color:var(--navy);font-size:25px;font-weight:850;letter-spacing:-.035em}.average-check-title p{margin:0;color:var(--muted);font-size:12px}
+.average-check-meta{display:grid;grid-template-columns:1.35fr 1fr .7fr .8fr;gap:9px}.meta-card{min-height:63px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:10px 14px;border:1px solid var(--line);border-radius:11px;background:#f8fbfb}.meta-card span{font-size:8px;font-weight:800;letter-spacing:.14em;color:#70848d}.meta-card strong{font-size:13px;color:var(--navy)}.meta-class{background:linear-gradient(115deg,#eef7f5,#f8fbfb);border-color:#d6e9e5}
+.average-check-note{display:flex;align-items:flex-start;gap:9px;margin:15px 0;padding:11px 13px;border:1px solid #d8ece8;border-radius:10px;background:#f2faf8;color:#48656d;font-size:10px;line-height:1.55}.note-icon{display:grid;place-items:center;flex:0 0 17px;height:17px;border-radius:50%;background:#d8eeea;color:#147c78;font-weight:800;font-size:11px}
+.average-check-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}.average-check-table{width:100%;border-collapse:separate;border-spacing:0;font-size:11px}.average-check-table thead th{padding:12px 9px;background:var(--navy);color:#fff;text-align:center;vertical-align:middle;border-right:1px solid rgba(255,255,255,.12)}.average-check-table thead th:first-child{border-radius:11px 0 0 0}.average-check-table thead th:last-child{border-radius:0 11px 0 0;border-right:0}.average-check-table tbody td{padding:9px 9px;border-top:1px solid #e7edef;border-right:1px solid #edf1f2}.average-check-table tbody tr:nth-child(even){background:#f8fbfb}.average-check-table tbody tr:hover{background:#f0f7f6}.student-number{width:42px;text-align:center;color:#71848b;font-variant-numeric:tabular-nums}.student-column{min-width:170px;text-align:left}.student-full-name{font-weight:700;color:#213f4e}.average-column{min-width:92px}.subject-name,.subject-scale,.subject-excluded{display:block}.subject-name{font-size:10px;font-weight:800;line-height:1.25}.subject-scale{margin-top:4px;font-size:9px;font-weight:500;color:#d2e5e8}.subject-excluded{margin-top:4px;color:#f4d28a;font-size:7px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.average-value{text-align:center;font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;color:#183f4c}.value-missing{color:#a7b3b7;font-weight:500}.value-absent{color:#a3464f}.value-exempt{color:#8763a0}.status-dot{display:inline-block;width:5px;height:5px;margin:0 5px 2px 0;border-radius:50%;background:#bac5c8}.empty-state{padding:30px!important;text-align:center;color:var(--muted)}
+.average-check-legend{display:flex;flex-wrap:wrap;gap:15px;padding:12px 2px 0;color:#617680;font-size:9px}.average-check-legend span{display:flex;align-items:center;gap:6px}.legend-mark{display:grid;place-items:center;width:15px;height:15px;border-radius:5px;background:#e2f1ee;color:#147c78;font-size:8px}.mark-missing{background:#eff2f3}.mark-absent{background:#fae9e9;color:#a3464f}.mark-exempt{background:#f0eaf5;color:#8763a0}
+.average-check-signature{display:flex;justify-content:space-between;align-items:flex-end;gap:36px;margin:34px 4px 12px;padding-top:20px;border-top:1px solid var(--line)}.signature-date-block,.signature-person{display:flex;flex-direction:column;gap:7px}.signature-date-block{min-width:190px}.signature-person{width:min(390px,52%);text-align:center}.signature-eyebrow{font-size:8px;font-weight:800;letter-spacing:.14em;color:#73858d}.signature-date-block strong{font-size:15px;color:var(--navy)}.signature-date-block small,.signature-person small{font-size:9px;color:var(--muted)}.signature-person>strong{font-size:13px;color:var(--navy)}.signature-unconfigured{color:#a3464f!important}.signature-blank{height:46px;border-bottom:1px solid #91a2a7}.average-check-footnote{display:flex;justify-content:space-between;gap:12px;margin-top:14px;padding-top:9px;border-top:1px solid #e9eeee;color:#83939a;font-size:8px}.average-check-footnote span:first-child{font-weight:800;letter-spacing:.1em}
+@page{size:A4 landscape;margin:11mm}
+@media print{html,body{background:#fff!important;color:#233e4b!important}.yn-sidebar,.yn-topbar,nav,aside,.average-check-actions,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;background:#fff!important}.average-check-sheet{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;print-color-adjust:exact;-webkit-print-color-adjust:exact}.average-check-masthead{padding-bottom:4mm;grid-template-columns:1fr 18mm 1fr}.institution-seal{width:16mm;height:16mm}.institution-seal img{max-width:13mm;max-height:13mm}.average-check-title{padding:5mm 0 4mm}.average-check-title h1{font-size:17pt}.average-check-title p{font-size:8pt}.average-check-meta{gap:2mm}.meta-card{min-height:14mm;padding:2mm 3mm;border-radius:2mm}.meta-card span{font-size:6.5pt}.meta-card strong{font-size:8.5pt}.average-check-note{margin:3mm 0;padding:2mm 3mm;font-size:7pt;border-radius:2mm}.average-check-table-wrap{overflow:visible;border-radius:2mm}.average-check-table{font-size:8pt}.average-check-table thead{display:table-header-group}.average-check-table thead th{padding:2mm 1.5mm;background:#15394b!important;color:#fff!important}.average-check-table tbody tr{break-inside:avoid;page-break-inside:avoid}.average-check-table tbody td{padding:1.5mm 1.5mm}.student-column{min-width:40mm}.average-column{min-width:18mm}.subject-name{font-size:7.5pt}.subject-scale{font-size:6.5pt}.subject-excluded{font-size:5.5pt}.average-value{font-size:8.5pt}.average-check-legend{gap:4mm;padding-top:2mm;font-size:7pt}.average-check-signature{margin:7mm 1mm 2mm;padding-top:4mm;break-inside:avoid;page-break-inside:avoid}.signature-person{width:85mm}.signature-blank{height:12mm}.signature-eyebrow{font-size:6.5pt}.signature-date-block strong,.signature-person>strong{font-size:9pt}.signature-date-block small,.signature-person small{font-size:7pt}.average-check-footnote{margin-top:3mm;padding-top:2mm;font-size:6.5pt}}
+@media(max-width:700px){.average-check-sheet{padding:22px 14px;border-radius:12px}.average-check-masthead{grid-template-columns:1fr 54px 1fr;gap:7px}.institution-seal{width:48px;height:48px;border-radius:14px}.institution-school strong{font-size:11px}.institution-detail,.institution-school span{font-size:9px}.average-check-title h1{font-size:21px}.average-check-meta{grid-template-columns:1fr 1fr}.meta-card{min-height:56px}.average-check-signature{align-items:stretch;flex-direction:column;gap:20px}.signature-person{width:100%}.average-check-footnote{flex-direction:column}}
+</style>
+<script>
+function setAverageCheckPrintDate(){
+    const dateNode=document.getElementById('average-check-print-date');
+    if(dateNode) dateNode.textContent=new Intl.DateTimeFormat('fr-FR').format(new Date());
+}
+window.addEventListener('beforeprint',setAverageCheckPrintDate);
+</script>
+{% endblock %}
