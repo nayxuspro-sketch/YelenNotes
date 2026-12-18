@@ -106,7 +106,7 @@ Dans **Saisie et contrôle des notes**, pour une classe du **post-primaire et se
 - **Fiche de contrôle des moyennes** reprend les valeurs saisies élève par élève, dans chaque discipline et sur son barème. Elle n’applique pas les coefficients et ne calcule pas de total pondéré.
 - **Fiche de contrôle des notes pondérées** affiche pour chaque matière la note ramenée au barème général et multipliée par son coefficient. La colonne **Total pondéré** additionne ces valeurs pour chaque élève. Les barèmes et coefficients figurent dans les en-têtes; les disciplines exclues de la moyenne générale, les cellules non saisies, absences et dispenses restent identifiées.
 
-Les deux fiches sont mises en page en paysage pour faciliter la lecture et répètent les en-têtes si elles s’étendent sur plusieurs pages. En fin de chaque fiche, la date d’impression sert de date de signature, le lieu reprend **Localité / Ville** et le signataire est le responsable du cycle défini dans **Paramètres généraux de l’établissement**. Si le lieu ou le nom du responsable n’est pas renseigné, complétez ces paramètres avant la signature.
+Les deux fiches sont mises en page en paysage pour faciliter la lecture et répètent les en-têtes si elles s’étendent sur plusieurs pages. En fin de chaque fiche, la date d’impression sert de date de signature, le lieu reprend **Localité / Ville** et le signataire est le responsable du cycle défini dans **Paramètres généraux de l’établissement**. Le titre du responsable apparaît d’abord, suivi d’un espace pour sa signature, puis de son nom et de son prénom. Si le lieu ou le nom du responsable n’est pas renseigné, complétez ces paramètres avant la signature.
 
 ### 5.2. Évaluations papier par photo — validation humaine obligatoire
 

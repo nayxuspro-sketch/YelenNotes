@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.29
+
+- Sur les deux fiches de contrôle, le titre du responsable du cycle précède l’espace réservé à sa signature; son nom et son prénom apparaissent sous cet espace. Les informations proviennent des Paramètres généraux de l’établissement.
