@@ -257,6 +257,8 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
     assert "8,5" in average_html and "17" in average_html
     assert "TOTAL<br><small>pondéré</small>" not in average_html
     assert "setAverageCheckPrintDate" in average_html
+    assert "Fait à Ouagadougou le <span id=\"average-check-print-date\">" in average_html
+    assert "Date d’impression du document" in average_html
 
     weighted_response = client.get("/notes/fiche-controle-notes-ponderees" + query)
     weighted_html = weighted_response.get_data(as_text=True)
@@ -271,7 +273,8 @@ def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signatur
     assert "M. OUEDRAOGO Karim" in weighted_html
     assert "Le Proviseur" in weighted_html
     assert "Ouagadougou" in weighted_html
-    assert "DATE DE SIGNATURE" in weighted_html and "Date d’impression du document" in weighted_html
+    assert "Fait à Ouagadougou le <span id=\"average-check-print-date\">" in weighted_html
+    assert "Date d’impression du document" in weighted_html
     assert "setAverageCheckPrintDate" in weighted_html
     assert "size:A4 landscape" in weighted_html
 

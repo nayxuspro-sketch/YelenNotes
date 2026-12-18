@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.28
+
+- Les fiches de contrôle des moyennes et des notes pondérées affichent désormais le lieu et la date de signature sous la forme « Fait à [Localité / Ville] le [date d’impression du document] ».
