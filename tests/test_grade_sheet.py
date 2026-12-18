@@ -1,8 +1,9 @@
 from datetime import date
+import json
 
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, EvaluationPeriod, Grade, Subject, User
+from yelen_notes.models import AcademicClass, EstablishmentSettings, EvaluationPeriod, Grade, Subject, User
 from yelen_notes.services.calculation_service import (
     compute_period_class_results,
     format_compact_decimal_fr,
@@ -139,6 +140,7 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
     )
     assert entry.status_code == 200
     assert b"Imprimer le relev\xc3\xa9 complet" in entry.data
+    assert b"Fiche de contr\xc3\xb4le des moyennes" not in entry.data
     assert b"Fiche vierge \xc3\xa0 imprimer" in entry.data
     entry_html = entry.data.decode("utf-8")
     assert '<th class="text-center" style="min-width: 92px;">Total</th>' in entry_html
@@ -204,6 +206,74 @@ def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client
         updated_row = updated_results.all_rows_by_enrollment[enrollment_id]
         updated_total = format_compact_decimal_fr(updated_row.total_weighted_points)
     assert saved_data["student_summary"]["display_total_points"] == updated_total
+
+
+def test_secondary_average_check_sheet_shows_subject_averages_and_cycle_signature(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Post-primaire et Secondaire"
+        period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
+        lecture = db.session.get(Subject, configured_school["s_lec_id"])
+        calcul = db.session.get(Subject, configured_school["s_calc_id"])
+        teacher = db.session.get(User, configured_school["titulaire_id"])
+        enrollment = create_and_enroll_student(
+            academic_class=academic_class,
+            last_name="DIALLO",
+            first_names="Fatou",
+            sex="F",
+            birth_date=date(2015, 8, 8),
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=lecture, raw_input="8.5", actor=teacher
+        )
+        upsert_single_grade(
+            enrollment=enrollment, period=period, subject=calcul, raw_input="17", actor=teacher
+        )
+        settings = EstablishmentSettings.get_singleton()
+        settings.cycle_directors_json = json.dumps({
+            "Post-primaire et Secondaire": {
+                "title": "Le Proviseur",
+                "name": "M. OUEDRAOGO Karim",
+            }
+        })
+        db.session.commit()
+
+    _login(client, "admin", "AdminPass2026!")
+    entry = client.get(
+        f"/notes?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    assert entry.status_code == 200
+    assert b"Fiche de contr\xc3\xb4le des moyennes" in entry.data
+
+    response = client.get(
+        "/notes/fiche-controle-moyennes"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    html = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "Fiche de contrôle des moyennes" in html
+    assert "DIALLO Fatou" in html
+    assert "8,5" in html and "17" in html
+    assert "Moy. / 10" in html and "Moy. / 20" in html
+    assert "—" in html
+    assert "M. OUEDRAOGO Karim" in html
+    assert "Le Proviseur" in html
+    assert "Date d’impression du document" in html
+    assert "setAverageCheckPrintDate" in html
+    assert "size:A4 landscape" in html
+
+
+def test_secondary_average_check_sheet_is_forbidden_for_primary_classes(app, client, configured_school):
+    with app.app_context():
+        academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        academic_class.cycle_name = "Primaire"
+
+    _login(client, "admin", "AdminPass2026!")
+    response = client.get(
+        "/notes/fiche-controle-moyennes"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    assert response.status_code == 403
 
 
 def test_grade_sheet_rejects_subject_from_another_class(app, client, configured_school):

@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.25
+
+- Ajout d’une fiche imprimable de contrôle des moyennes par discipline et par élève pour le post-primaire et le secondaire, avec date d’impression et responsable du cycle configuré dans les Paramètres généraux.

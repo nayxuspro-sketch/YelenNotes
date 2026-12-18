@@ -99,11 +99,17 @@ Ouvrez **Évaluations et notes → Saisie des notes**, puis choisissez la classe
 
 Saisissez uniquement les résultats vérifiés. Après la saisie, contrôlez les notes manquantes, les valeurs hors barème et les moyennes provisoires. L'historique des saisies aide à auditer les modifications.
 
-### 5.1. Évaluations papier par photo — validation humaine obligatoire
+### 5.1. Fiche de contrôle des moyennes — post-primaire et secondaire
+
+Dans **Saisie et contrôle des notes**, pour une classe du **post-primaire et secondaire**, utilisez **Fiche de contrôle des moyennes**. La fiche imprimable met en regard chaque élève et toutes les disciplines actives de la classe. Elle reprend les valeurs enregistrées dans la grille, avec le barème de chaque discipline; elle ne modifie ni ne recalcule les notes. Une cellule « — » correspond à une moyenne non saisie; les absences et dispenses restent indiquées distinctement. Les matières exclues de la moyenne générale sont signalées.
+
+La fiche est mise en page en paysage pour faciliter la lecture et répète les en-têtes si elle s’étend sur plusieurs pages. En fin de document, la date de signature est actualisée à la date d’impression. Le signataire est le responsable du cycle défini dans **Paramètres généraux de l’établissement**; si son nom n’est pas renseigné pour ce cycle, complétez ces paramètres avant de faire signer le document.
+
+### 5.2. Évaluations papier par photo — validation humaine obligatoire
 
 Si votre compte et votre licence autorisent **Évaluations papier par photo**, choisissez d'abord la classe, la période, la matière et la grille QCM, puis importez la photo lisible de la feuille remplie. Vérifiez soigneusement les réponses détectées dans l'aperçu. **Aucune note n'est enregistrée à partir de la détection seule : vous devez vérifier et confirmer explicitement les réponses et les résultats avant l'enregistrement.** Corrigez toute lecture incertaine à la main. Les photos ne sont pas conservées après le traitement. Cette aide optique hors ligne ne remplace pas la correction ni la validation du personnel enseignant. Consultez [le guide détaillé des évaluations par photo](FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md).
 
-### 5.2. Assistant de remédiation — licence Multiposte Réseau
+### 5.3. Assistant de remédiation — licence Multiposte Réseau
 
 L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes** lorsque la licence Multiposte Réseau et vos permissions l'autorisent. Après avoir choisi la classe et la période, il signale les notes inférieures à 50 % du barème de référence ou une baisse d'au moins 15 points de pourcentage par rapport à la période précédente. Les absences, dispenses et notes non saisies ne déclenchent pas ces repères. Il propose des pistes et des ressources locales concordantes : ce sont des repères pédagogiques à vérifier, pas un diagnostic ni une décision automatique.
 

@@ -209,6 +209,54 @@ def grade_entry():
     )
 
 
+@grades_bp.route("/notes/fiche-controle-moyennes")
+@permission_required("grades.view", module="grades")
+@permission_required("grades.print_results_sheet", module="grades")
+def print_secondary_subject_averages():
+    """Fiche de contrôle imprimable des moyennes saisies pour chaque matière au secondaire."""
+    class_id = request.args.get("class_id", type=int)
+    period_id = request.args.get("period_id", type=int)
+    if not class_id or not period_id:
+        return redirect(url_for("grades.grade_entry", class_id=class_id, period_id=period_id))
+
+    academic_class = db.get_or_404(AcademicClass, class_id)
+    period = db.get_or_404(EvaluationPeriod, period_id)
+    if (
+        academic_class.school_year_id != period.school_year_id
+        or not _is_post_primary_secondary_class(academic_class)
+        or not user_can_view_grade_class(current_user, academic_class.id)
+        or is_subject_limited_teacher_for_class(current_user, academic_class)
+    ):
+        abort(403)
+
+    results = compute_period_class_results(academic_class, period)
+    subjects = [subject for subject in results.subjects if user_can_view_subject(current_user, subject)]
+    if not subjects:
+        abort(404)
+    rows = results.active_rows
+    settings = EstablishmentSettings.get_singleton()
+    cycle_name = academic_class.cycle_name or (
+        academic_class.educational_cycle.name if academic_class.educational_cycle else ""
+    )
+    cycle_profile = cycle_director_for(
+        settings,
+        cycle_name,
+        establishment_id=academic_class.establishment_id or academic_class.school_year.establishment_id or 1,
+    )
+    signatory = cycle_profile or {"title": "Responsable du cycle", "name": ""}
+    return render_template(
+        "grades/subject_average_check_sheet.html",
+        settings=settings,
+        academic_class=academic_class,
+        period=period,
+        subjects=subjects,
+        rows=rows,
+        signatory=signatory,
+        signatory_configured=bool(cycle_profile and cycle_profile.get("name")),
+        print_date=date.today(),
+    )
+
+
 @grades_bp.route("/notes/bilan-trimestriel")
 @permission_required("grades.view", module="grades")
 def class_period_balance():
