@@ -99,6 +99,8 @@ Ouvrez **Évaluations et notes → Saisie des notes**, puis choisissez la classe
 
 Saisissez uniquement les résultats vérifiés. Après la saisie, contrôlez les notes manquantes, les valeurs hors barème et les moyennes provisoires. L'historique des saisies aide à auditer les modifications.
 
+Dans **Saisie et contrôle des notes**, ouvrez **Répartition des moyennes** pour produire une fiche A4 des effectifs par tranche, ventilés entre filles et garçons. Sélectionnez la classe et la période, ajoutez les intervalles avec leur moyenne minimale et maximale, puis affichez la répartition. Les bornes minimales sont incluses; les bornes maximales sont exclues, sauf celle de la tranche supérieure. Les tranches qui se chevauchent sont refusées. La fiche distingue les moyennes hors des tranches et les élèves dont la moyenne n’est pas exploitable.
+
 ### 5.1. Fiches de contrôle des moyennes et des notes pondérées — post-primaire et secondaire
 
 Dans **Saisie et contrôle des notes**, pour une classe du **post-primaire et secondaire**, deux fiches distinctes sont disponibles :

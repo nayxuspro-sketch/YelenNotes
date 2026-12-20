@@ -1,0 +1,3 @@
+OviCloud Notes v1.8.30
+
+- Ajoute une fiche A4 de répartition des effectifs par tranches de moyenne, ventilés par genre et totalisés par classe. L’utilisateur choisit la classe, la période et les bornes de chaque tranche.

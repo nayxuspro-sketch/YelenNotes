@@ -34,6 +34,12 @@
            class="btn btn-sm btn-outline-primary">
             {{ icon('clipboard-edit', 15) }} Bilan du trimestre
         </a>
+        {% if can_perm('grades.print_results_sheet') and not subject_limited %}
+        <a href="{{ url_for('grades.average_distribution_sheet', class_id=selected_class.id, period_id=selected_period.id) }}"
+           target="_blank" rel="noopener" class="btn btn-sm btn-outline-success">
+            {{ icon('bar-chart-3', 15) }} Répartition des moyennes
+        </a>
+        {% endif %}
         {% endif %}
     </div>
 </div>
