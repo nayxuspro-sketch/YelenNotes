@@ -24,6 +24,9 @@ def _login(client):
 def test_average_distribution_sheet_counts_students_by_range_and_gender(app, client, configured_school):
     with app.app_context():
         academic_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        second_class = db.session.get(AcademicClass, configured_school["ce1_id"])
+        academic_class.cycle_name = "Primaire"
+        second_class.cycle_name = "Primaire"
         period = db.session.get(EvaluationPeriod, configured_school["t1_id"])
         subjects = [
             db.session.get(Subject, configured_school[key])
@@ -67,12 +70,14 @@ def test_average_distribution_sheet_counts_students_by_range_and_gender(app, cli
 
     assert response.status_code == 200
     assert "Répartition des effectifs" in html
-    assert "CM2 A" in html and "Premier Trimestre" in html
+    assert "CM2 A" in html and "CE1" in html and "Premier Trimestre" in html
+    assert '<option value="primaire" selected>Primaire</option>' in html
     assert "0 – 5 / 10" in html and "5 – 10 / 10" in html
     assert '<td class="count-cell girls-count">1</td>' in html
     assert '<td class="count-cell girls-count">1</td><td class="count-cell boys-count">1</td>' in html
     assert '<tr class="class-total"><th>TOTAL DE LA CLASSE</th><td>2</td><td>1</td><td>0</td><td>3</td></tr>' in html
     assert "Imprimer la fiche A4" in html
+    assert "background:#fff!important;color:#17394d!important" in html
 
 
 def test_average_distribution_sheet_rejects_overlapping_ranges(app, client, configured_school):
