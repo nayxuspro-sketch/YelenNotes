@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
@@ -281,6 +282,187 @@ def print_secondary_subject_averages():
 def print_secondary_weighted_scores():
     """Fiche de contrôle des notes pondérées et de leur total par élève."""
     return _render_secondary_subject_check_sheet(weighted_mode=True)
+
+
+@grades_bp.route("/notes/repartition-moyennes")
+@permission_required("grades.view", module="grades")
+@permission_required("grades.print_results_sheet", module="grades")
+def average_distribution_sheet():
+    """Fiche A4 de répartition des élèves par tranche de moyenne et par genre."""
+    if is_multipostes_network_teacher(current_user):
+        abort(403)
+
+    selected_year = get_selected_school_year()
+    classes = (
+        get_accessible_grade_classes_query(current_user, selected_year.id).all()
+        if selected_year
+        else []
+    )
+    class_id = request.args.get("class_id", type=int)
+    requested_class = next((item for item in classes if item.id == class_id), None) if class_id else None
+    if class_id and requested_class is None:
+        abort(403)
+
+    selected_class = requested_class
+    selected_period = None
+    periods = []
+    if selected_class:
+        if is_subject_limited_teacher_for_class(current_user, selected_class):
+            abort(403)
+        periods = (
+            EvaluationPeriod.query.filter_by(school_year_id=selected_class.school_year_id)
+            .order_by(EvaluationPeriod.display_order)
+            .all()
+        )
+    elif selected_year:
+        periods = (
+            EvaluationPeriod.query.filter_by(school_year_id=selected_year.id)
+            .order_by(EvaluationPeriod.display_order)
+            .all()
+        )
+
+    period_id = request.args.get("period_id", type=int)
+    if period_id:
+        selected_period = next((item for item in periods if item.id == period_id), None)
+        if selected_period is None:
+            abort(403)
+
+    results = (
+        compute_period_class_results(selected_class, selected_period)
+        if selected_class and selected_period
+        else None
+    )
+    general_scale = results.general_scale if results is not None else None
+    general_scale_text = format_compact_decimal_fr(general_scale) if general_scale is not None else ""
+
+    raw_mins = request.args.getlist("range_min")
+    raw_maxes = request.args.getlist("range_max")
+    range_values = [
+        {"minimum": low, "maximum": high}
+        for low, high in zip(raw_mins, raw_maxes)
+    ]
+    if not range_values:
+        range_values = [{"minimum": "", "maximum": ""}]
+
+    errors = []
+    ranges = []
+    distribution = None
+    submitted = "range_min" in request.args or "range_max" in request.args
+    if submitted:
+        if selected_class is None:
+            errors.append("Sélectionnez une classe.")
+        if selected_period is None:
+            errors.append("Sélectionnez une période d’évaluation.")
+        if len(raw_mins) != len(raw_maxes):
+            errors.append("Chaque tranche doit avoir une moyenne minimale et maximale.")
+        parsed_ranges = []
+        max_scale = general_scale if general_scale is not None else Decimal("0")
+        for index, (low_raw, high_raw) in enumerate(zip(raw_mins, raw_maxes), start=1):
+            if not low_raw.strip() or not high_raw.strip():
+                errors.append(f"Renseignez les deux bornes de la tranche {index}.")
+                continue
+            try:
+                low = Decimal(low_raw.strip().replace(",", "."))
+                high = Decimal(high_raw.strip().replace(",", "."))
+            except InvalidOperation:
+                errors.append(f"Les bornes de la tranche {index} doivent être des nombres valides.")
+                continue
+            if not low.is_finite() or not high.is_finite():
+                errors.append(f"Les bornes de la tranche {index} doivent être des nombres finis.")
+            elif low < 0 or high > max_scale:
+                errors.append(
+                    f"Les bornes de la tranche {index} doivent être comprises entre 0 et {format_compact_decimal_fr(max_scale)}."
+                )
+            elif low >= high:
+                errors.append(f"La moyenne minimale de la tranche {index} doit être inférieure à la moyenne maximale.")
+            else:
+                parsed_ranges.append({"minimum": low, "maximum": high})
+
+        parsed_ranges.sort(key=lambda item: (item["minimum"], item["maximum"]))
+        for previous, current in zip(parsed_ranges, parsed_ranges[1:]):
+            if current["minimum"] < previous["maximum"]:
+                errors.append("Les tranches ne doivent pas se chevaucher.")
+                break
+
+        if parsed_ranges and selected_class and selected_period and not errors:
+            scale = results.general_scale
+            scale_text = format_compact_decimal_fr(scale)
+            for index, item in enumerate(parsed_ranges):
+                low, high = item["minimum"], item["maximum"]
+                include_upper_bound = index == len(parsed_ranges) - 1
+                counts = {"F": 0, "M": 0, "X": 0}
+                for row in results.ranked_rows:
+                    average = row.rounded_average
+                    if average is None or average < low:
+                        continue
+                    if average < high or (include_upper_bound and average == high):
+                        sex = row.enrollment.student.sex
+                        counts[sex if sex in ("F", "M") else "X"] += 1
+                ranges.append({
+                    "minimum": format_compact_decimal_fr(low),
+                    "maximum": format_compact_decimal_fr(high),
+                    "label": f"{format_compact_decimal_fr(low)} – {format_compact_decimal_fr(high)} / {scale_text}",
+                    "counts": counts,
+                    "total": sum(counts.values()),
+                    "include_upper_bound": include_upper_bound,
+                })
+
+            in_range_ids = set()
+            for row in results.ranked_rows:
+                average = row.rounded_average
+                if average is None:
+                    continue
+                for index, item in enumerate(parsed_ranges):
+                    if average >= item["minimum"] and (
+                        average < item["maximum"]
+                        or (index == len(parsed_ranges) - 1 and average == item["maximum"])
+                    ):
+                        in_range_ids.add(row.enrollment.id)
+                        break
+            out_of_range = {"F": 0, "M": 0, "X": 0}
+            for row in results.ranked_rows:
+                if row.enrollment.id not in in_range_ids:
+                    sex = row.enrollment.student.sex
+                    out_of_range[sex if sex in ("F", "M") else "X"] += 1
+            missing_average = {"F": 0, "M": 0, "X": 0}
+            ranked_ids = {row.enrollment.id for row in results.ranked_rows}
+            for row in results.active_rows:
+                if row.enrollment.id not in ranked_ids:
+                    sex = row.enrollment.student.sex
+                    missing_average[sex if sex in ("F", "M") else "X"] += 1
+            in_range_by_sex = {
+                sex: sum(item["counts"][sex] for item in ranges)
+                for sex in ("F", "M", "X")
+            }
+            class_gender_totals = {"F": 0, "M": 0, "X": 0}
+            for row in results.active_rows:
+                sex = row.enrollment.student.sex
+                class_gender_totals[sex if sex in ("F", "M") else "X"] += 1
+            distribution = {
+                "general_scale": scale_text,
+                "active_count": results.active_count,
+                "ranked_count": len(results.ranked_rows),
+                "in_range_count": len(in_range_ids),
+                "in_range_by_sex": in_range_by_sex,
+                "class_gender_totals": class_gender_totals,
+                "out_of_range": out_of_range,
+                "missing_average": missing_average,
+                "generated_at": date.today(),
+            }
+
+    return render_template(
+        "grades/average_distribution.html",
+        classes=classes,
+        periods=periods,
+        selected_class=selected_class,
+        selected_period=selected_period,
+        range_values=range_values,
+        ranges=ranges,
+        distribution=distribution,
+        general_scale_text=general_scale_text,
+        errors=errors,
+        submitted=submitted,
+    )
 
 
 @grades_bp.route("/notes/bilan-trimestriel")
