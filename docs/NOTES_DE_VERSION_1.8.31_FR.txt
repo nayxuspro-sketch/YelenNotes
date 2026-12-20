@@ -1,0 +1,4 @@
+OviCloud Notes v1.8.31
+
+- La fiche de répartition des moyennes se paramètre par trimestre, cycle et tranches, puis présente les effectifs par genre pour chaque classe du cycle sélectionné.
+- Améliore le contraste des champs de saisie des bornes de moyenne pour rendre leurs valeurs lisibles.
