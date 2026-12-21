@@ -1,11 +1,11 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.24 publiée
+Écoles primaires du Burkina Faso — Version 1.8.33 publiée
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La release v1.8.24 et son paquet de mise à jour signé sont publiés officiellement.
-Asset Windows : ovicloud-update-v1.8.24.zip. Cet asset sert à mettre à jour une installation existante compatible; ce n'est pas un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur.
+La release v1.8.33 et son paquet de mise à jour signé sont publiés officiellement.
+Asset Windows : ovicloud-update-v1.8.33.zip. Cet asset sert à mettre à jour une installation existante compatible; ce n'est pas un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -71,7 +71,8 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
    - Le Directeur peut vérifier et installer les mises à jour signées si la licence active
      et ses permissions le permettent; consultation et installation sont des droits distincts.
    - L'Assistant de remédiation est réservé à une licence Multiposte Réseau et fournit
-     des repères explicites, des pistes et une fiche imprimable; il ne modifie aucune note.
+     des repères explicites, des pistes, une fiche imprimable et un simulateur hypothétique;
+     la simulation n'est pas une prédiction et ne modifie aucune note.
    - Pour les évaluations papier par photo, vérifiez et confirmez vous-même chaque lecture
      avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
    - Le Super administrateur peut suspendre temporairement un établissement avec un motif
@@ -81,7 +82,7 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
 d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
-v1.8.2 sont conservés comme archives; les sources Markdown actualisées des guides
-sont dans `docs/downloads/OviCloud_Guides_v1.8.9_FR.zip`. La version installable doit
+v1.8.2 sont conservés comme archives; les sources Markdown des guides actualisées pour v1.8.33
+sont dans `docs/downloads/OviCloud_Guides_v1.8.33_FR.zip`. La version installable doit
 être obtenue depuis la release officielle et son asset Windows signé.
 ================================================================================

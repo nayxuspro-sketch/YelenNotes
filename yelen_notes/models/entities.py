@@ -1211,6 +1211,44 @@ class CurriculumCoverageEntry(db.Model):
     updated_by = db.relationship("User", foreign_keys=[updated_by_id])
 
 
+class PedagogicalVisit(db.Model):
+    """Carnet partagé de visites d'accompagnement, sans données nominatives d'élèves."""
+
+    __tablename__ = "pedagogical_visits"
+    __table_args__ = (
+        CheckConstraint(
+            "follow_up_status IN ('TO_FOLLOW', 'IN_PROGRESS', 'COMPLETED')",
+            name="ck_pedagogical_visit_follow_up_status",
+        ),
+        Index("ix_pedagogical_visit_class_date", "class_id", "visit_date"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    establishment_id = db.Column(
+        Integer, ForeignKey("establishments.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    class_id = db.Column(
+        Integer, ForeignKey("academic_classes.id", ondelete="RESTRICT"),
+        nullable=False, index=True,
+    )
+    visit_date = db.Column(Date, nullable=False, index=True)
+    purpose = db.Column(String(160), nullable=False)
+    discussion = db.Column(Text, nullable=False)
+    agreed_actions = db.Column(Text, nullable=False)
+    follow_up_date = db.Column(Date, nullable=True)
+    follow_up_status = db.Column(String(20), nullable=False, default="TO_FOLLOW")
+    follow_up_note = db.Column(String(1500), nullable=False, default="")
+    created_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
+    updated_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+    updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
+
+    academic_class = db.relationship("AcademicClass")
+    created_by = db.relationship("User", foreign_keys=[created_by_id])
+    updated_by = db.relationship("User", foreign_keys=[updated_by_id])
+
+
 class PedagogicalResource(db.Model):
     """Fichier pédagogique hors ligne, partagé au sein d'un établissement."""
 

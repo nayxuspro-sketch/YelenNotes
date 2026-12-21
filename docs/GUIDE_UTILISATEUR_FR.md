@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.9
+# Guide utilisateur — OviCloud Notes v1.8.33
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.9. La release signée v1.8.9 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.33. La release v1.8.33 est publiée; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -121,6 +121,12 @@ L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes
 Sur la page **Progression & remédiation**, le panneau **Jumeau pédagogique · Simulation** permet de tester un gain hypothétique de 0 à 50 points sur les notes numériques actuellement sous 50 %. Les résultats indiquent, par matière, les cas qui franchiraient le seuil dans ce scénario. C’est un calcul arithmétique choisi par l’utilisateur, pas une prédiction de l’effet réel d’une remédiation; aucune note n’est modifiée et les absences, dispenses et cellules non saisies sont exclues.
 
 Le bouton **Imprimer la fiche** ouvre l'impression du navigateur. Vérifiez le choix de classe/période avant impression et conservez la fiche dans un espace réservé aux personnes autorisées. Même si aucun seuil n'est franchi, une synthèse peut être imprimée. Les notes ne sont pas modifiées par l'assistant. Voir [le guide détaillé de l'assistant de remédiation](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md).
+
+### 5.4. Carnet de visites pédagogiques
+
+Dans **Gestion pédagogique → Carnet de visites pédagogiques**, choisissez une classe autorisée pour consulter les comptes rendus partagés ou consigner une visite si votre rôle dispose du droit de création. Notez la date, l’objectif, les points discutés, les actions convenues et, au besoin, une date de suivi. Les comptes rendus initiaux restent en lecture seule après leur création; les comptes autorisés peuvent actualiser l’état et la note de suivi. La création et les mises à jour sont auditées.
+
+Le carnet sert à l’accompagnement et au dialogue, pas à noter ou sanctionner le personnel. Les comptes autorisés pour la classe peuvent consulter les éléments qui la concernent. N’y inscrivez aucun nom, résultat ou autre donnée personnelle d’élève. Consultez [le guide du carnet de visites](FONCTION_CARNET_VISITES_PEDAGOGIQUES_FR.md) pour les permissions et limites détaillées.
 
 ## 6. Bulletins, relevés et décisions annuelles
 
@@ -235,4 +241,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.9 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.33 publiée**
