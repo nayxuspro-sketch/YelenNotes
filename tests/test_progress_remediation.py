@@ -8,7 +8,11 @@ from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, EvaluationPeriod, Subject, User
 from yelen_notes.services.calculation_service import compute_period_class_results
 from yelen_notes.services.grade_service import upsert_single_grade
-from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
+from yelen_notes.services.pedagogy_service import (
+    build_remediation_signals,
+    build_subject_progress,
+    simulate_remediation_scenario,
+)
 from yelen_notes.services.student_service import create_and_enroll_student
 
 
@@ -36,6 +40,17 @@ def test_progress_report_flags_low_score_and_decline_but_ignores_absence(app, co
         previous = compute_period_class_results(academic_class, t1)
         signals = build_remediation_signals(current, previous)
         progress = build_subject_progress(current, previous)
+        scenario = simulate_remediation_scenario(
+            current,
+            expected_gain_points=Decimal("10"),
+        )
+
+        assert scenario.below_threshold_cases == 1
+        assert scenario.below_threshold_students == 1
+        assert scenario.threshold_reached_cases == 1
+        assert scenario.threshold_reached_students == 1
+        assert scenario.still_below_cases == 0
+        assert next(item for item in scenario.subjects if item.subject_name == "Lecture").threshold_reached_cases == 1
 
         reading_progress = next(item for item in progress if item.subject_name == "Lecture")
         assert reading_progress.current_average_percent == Decimal("40.00")
@@ -89,7 +104,17 @@ def test_progress_remediation_page_requires_auth_and_renders_report(app, client,
     assert "notes absentes, dispensées ou non saisies" in text
     assert "Imprimer les pistes" in text
     assert "ZONGO Mariam" in text
+    assert "Et si les résultats progressaient ?" in text
+    assert "FRANCHIRAIENT 50 %" in text
+    assert "Scénario, pas prévision." in text
+    assert "SIMULATION HYPOTHÉTIQUE" in text
     assert "Faire lire ou relire" in text
     assert "Page 1 / 2" in text
     assert "Page 2 / 2" in text
     assert ".remediation-print-page{font-size:10pt}" in text
+
+    invalid_scenario = client.get(
+        f"/notes/progression-remediation?class_id={configured_school['cm2_id']}"
+        f"&period_id={configured_school['t1_id']}&scenario_gain=75"
+    )
+    assert "Saisissez un gain hypothétique entre 0 et 50 points." in invalid_scenario.get_data(as_text=True)

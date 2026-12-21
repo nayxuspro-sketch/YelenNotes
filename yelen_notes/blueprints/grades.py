@@ -58,7 +58,11 @@ from yelen_notes.services.grade_service import (
 )
 from yelen_notes.services.educational_cycles import cycle_director_for
 from yelen_notes.services.offline_class_analysis import analyze_class_period
-from yelen_notes.services.pedagogy_service import build_remediation_signals, build_subject_progress
+from yelen_notes.services.pedagogy_service import (
+    build_remediation_signals,
+    build_subject_progress,
+    simulate_remediation_scenario,
+)
 from yelen_notes.services.pedagogical_library_service import PedagogicalLibraryError, resource_file_path
 from yelen_notes.services.remediation_assistant_service import (
     build_remediation_plan,
@@ -757,6 +761,17 @@ def progress_remediation():
     previous_period = None
     subject_progress = []
     signals = []
+    scenario = None
+    scenario_error = None
+    scenario_gain_raw = request.args.get("scenario_gain", "10")
+    try:
+        scenario_gain = Decimal(scenario_gain_raw.strip().replace(",", "."))
+        if not scenario_gain.is_finite() or scenario_gain < 0 or scenario_gain > Decimal("50"):
+            raise InvalidOperation
+    except (InvalidOperation, AttributeError):
+        scenario_gain = None
+        scenario_error = "Saisissez un gain hypothétique entre 0 et 50 points."
+
     if selected_class is not None and selected_period is not None:
         limited_subject_ids = (
             {
@@ -783,6 +798,12 @@ def progress_remediation():
         signals = build_remediation_signals(
             current_results, previous_results, subject_ids=limited_subject_ids
         )
+        if scenario_gain is not None:
+            scenario = simulate_remediation_scenario(
+                current_results,
+                expected_gain_points=scenario_gain,
+                subject_ids=limited_subject_ids,
+            )
 
     return render_template(
         "grades/progress_remediation.html",
@@ -795,6 +816,9 @@ def progress_remediation():
         previous_period=previous_period,
         subject_progress=subject_progress,
         signals=signals,
+        scenario=scenario,
+        scenario_gain_raw=scenario_gain_raw,
+        scenario_error=scenario_error,
     )
 
 

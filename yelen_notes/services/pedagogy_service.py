@@ -37,6 +37,27 @@ class RemediationSignal:
     suggestion: str
 
 
+@dataclass(frozen=True)
+class ScenarioSubjectResult:
+    subject_name: str
+    below_threshold_cases: int
+    threshold_reached_cases: int
+    still_below_cases: int
+
+
+@dataclass(frozen=True)
+class RemediationScenario:
+    expected_gain_points: Decimal
+    threshold_percent: Decimal
+    below_threshold_cases: int
+    below_threshold_students: int
+    threshold_reached_cases: int
+    threshold_reached_students: int
+    still_below_cases: int
+    still_below_students: int
+    subjects: tuple[ScenarioSubjectResult, ...]
+
+
 def _normalize_label(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", value.casefold())
     return "".join(char for char in normalized if not unicodedata.combining(char))
@@ -163,3 +184,84 @@ def build_remediation_signals(
             )
 
     return sorted(signals, key=lambda item: (item.roll_number, item.subject_name.casefold()))
+
+
+def simulate_remediation_scenario(
+    current: PeriodClassResults,
+    *,
+    expected_gain_points: Decimal,
+    subject_ids: set[int] | None = None,
+) -> RemediationScenario:
+    """Simule un gain hypothétique sur les notes numériques sous le seuil, sans modifier les données.
+
+    Chaque situation sous 50 % est calculée indépendamment. Le gain est ajouté en points de
+    pourcentage et plafonné à 100 %. Il s'agit d'un scénario arithmétique choisi par l'utilisateur,
+    jamais d'une prévision de l'effet réel d'une remédiation.
+    """
+    gain = Decimal(expected_gain_points)
+    if not gain.is_finite() or gain < 0 or gain > Decimal("50"):
+        raise ValueError("Le gain hypothétique doit être compris entre 0 et 50 points.")
+
+    counts_by_subject: dict[int, dict[str, int]] = {
+        subject.id: {"below": 0, "reached": 0, "remaining": 0}
+        for subject in current.subjects
+        if subject_ids is None or subject.id in subject_ids
+    }
+    below_students: set[int] = set()
+    reached_students: set[int] = set()
+    remaining_students: set[int] = set()
+    below_cases = 0
+    reached_cases = 0
+    remaining_cases = 0
+
+    for row in current.active_rows:
+        for subject in current.subjects:
+            if subject_ids is not None and subject.id not in subject_ids:
+                continue
+            cell = row.subject_cells.get(subject.id)
+            reference_scale = Decimal(str(subject.reference_scale or 0))
+            if (
+                cell is None
+                or cell.status != "NUMERIQUE"
+                or cell.on_subject_scale is None
+                or reference_scale <= 0
+            ):
+                continue
+            score_percent = (cell.on_subject_scale * Decimal("100")) / reference_scale
+            if score_percent >= LOW_SCORE_THRESHOLD_PERCENT:
+                continue
+
+            below_cases += 1
+            below_students.add(row.enrollment.id)
+            counts = counts_by_subject[subject.id]
+            counts["below"] += 1
+            if min(Decimal("100"), score_percent + gain) >= LOW_SCORE_THRESHOLD_PERCENT:
+                reached_cases += 1
+                reached_students.add(row.enrollment.id)
+                counts["reached"] += 1
+            else:
+                remaining_cases += 1
+                remaining_students.add(row.enrollment.id)
+                counts["remaining"] += 1
+
+    subject_results = tuple(
+        ScenarioSubjectResult(
+            subject_name=subject.name,
+            below_threshold_cases=counts_by_subject[subject.id]["below"],
+            threshold_reached_cases=counts_by_subject[subject.id]["reached"],
+            still_below_cases=counts_by_subject[subject.id]["remaining"],
+        )
+        for subject in current.subjects
+        if subject.id in counts_by_subject
+    )
+    return RemediationScenario(
+        expected_gain_points=gain,
+        threshold_percent=LOW_SCORE_THRESHOLD_PERCENT,
+        below_threshold_cases=below_cases,
+        below_threshold_students=len(below_students),
+        threshold_reached_cases=reached_cases,
+        threshold_reached_students=len(reached_students),
+        still_below_cases=remaining_cases,
+        still_below_students=len(remaining_students),
+        subjects=subject_results,
+    )
