@@ -156,7 +156,7 @@
                     </div>
                     <span class="badge text-bg-light">Traitement local</span>
                 </div>
-                <form method="post" action="{{ url_for('reports.bulletin_audio') }}">
+                <form id="bulletin-audio-form" method="post" action="{{ url_for('reports.bulletin_audio') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="class_id" value="{{ selected_class.id }}">
                     <input type="hidden" name="enrollment_id" value="{{ prev_row.enrollment.id }}">
@@ -166,13 +166,27 @@
                     <textarea id="bulletin-audio-summary" name="summary"
                               class="form-control form-control-sm mb-2" rows="4"
                               maxlength="1500" required>{{ audio_summary }}</textarea>
-                    <button type="submit" class="btn btn-sm btn-primary">
-                        {{ icon('volume-2', 14) }} Générer et télécharger le WAV
+                    <button id="bulletin-audio-submit" type="submit" class="btn btn-sm btn-primary">
+                        {{ icon('volume-2', 14) }} <span id="bulletin-audio-submit-label">Générer le WAV français</span>
                     </button>
                 </form>
+                <fieldset id="bulletin-local-voice" class="border rounded p-3 mt-3">
+                    <legend class="float-none w-auto px-1 fs-6 mb-0">Ajouter un court message parlé en langue locale (facultatif)</legend>
+                    <p class="small text-muted">Enregistrez au micro si le navigateur l’autorise, ou choisissez un enregistrement audio existant. Le message sera ajouté après le résumé français.</p>
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                        <button id="bulletin-record-start" type="button" class="btn btn-sm btn-outline-primary">Enregistrer</button>
+                        <button id="bulletin-record-stop" type="button" class="btn btn-sm btn-outline-danger" disabled>Arrêter</button>
+                        <label class="btn btn-sm btn-outline-secondary mb-0" for="bulletin-voice-file">Choisir un fichier audio</label>
+                        <input id="bulletin-voice-file" type="file" accept="audio/*,.wav,.mp3,.ogg,.webm,.m4a,.aac" class="visually-hidden">
+                        <button id="bulletin-voice-clear" type="button" class="btn btn-sm btn-link" hidden>Retirer le message</button>
+                    </div>
+                    <audio id="bulletin-voice-preview" class="w-100 mb-2" controls hidden></audio>
+                    <p id="bulletin-voice-status" class="small mb-0" role="status" aria-live="polite">Le micro peut nécessiter HTTPS ou une adresse locale; le choix d’un fichier audio fonctionne aussi sur le réseau de l’école.</p>
+                </fieldset>
                 <p class="small text-muted mt-2 mb-0">
-                    Utilise une voix française installée sur Windows. Le fichier audio est généré à la demande et n’est pas archivé par OviCloud Notes. Les observations pédagogiques ne sont pas ajoutées automatiquement.
+                    Le résumé français utilise une voix installée sur Windows. La voix locale reste dans le navigateur, n’est pas envoyée au serveur et n’est conservée par OviCloud Notes. Le téléchargement final est un WAV combiné. Les observations pédagogiques ne sont pas ajoutées automatiquement.
                 </p>
+                <script src="{{ url_for('static', filename='js/bulletin_audio.js') }}" defer></script>
             </div>
         </section>
         {% endif %}
