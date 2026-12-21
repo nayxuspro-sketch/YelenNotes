@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.33
+
+- Ajoute le Carnet de visites pédagogiques hors ligne : comptes rendus partagés par classe, actions convenues et suivi de leur état.
+- Les accès au carnet respectent le périmètre de classe et les permissions RBAC; la création et les changements de suivi sont audités.
+- Le carnet est conçu pour l’accompagnement et le dialogue, pas pour noter ou sanctionner le personnel; n’y consignez aucune donnée personnelle d’élève.
+- Aucun dossier individuel n’est créé. Les éléments initiaux sont immuables dans l’interface; l’état, la date et la note de suivi restent modifiables par les comptes autorisés.
+- Validation de publication : suite automatisée complète réussie. Une recette métier avec des équipes pédagogiques reste recommandée.

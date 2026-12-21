@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.24** est publiée avec un paquet Windows signé destiné à la mise à jour d’installations compatibles. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.33** est publiée avec un paquet Windows signé destiné à la mise à jour d’installations compatibles. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -28,7 +28,8 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **Démarrage Windows sans clic quotidien :** le lanceur Monoposte ou Multiposte ajoute un raccourci au dossier Démarrage de l'utilisateur courant sur le poste serveur. Au prochain login, le serveur démarre en arrière-plan sans ouvrir le navigateur. Le dernier mode lancé sélectionne le mode qui sera relancé (un seul mode à la fois); pour le Multiposte, le pare-feu privé doit être autorisé séparément.
 - **Moteur mathématique exact (`decimal.Decimal`) :** conversions de barème explicites, distinction stricte entre note numérique (y compris `0`), absence (`ABS`), dispense (`DISP`) et note non saisie (jamais transformée en `0`), arrondi `ROUND_HALF_UP` paramétrable, gestion des ex æquo (`1er`/`1re`, `1er ex`/`1re ex`, `3e`), moyennes périodiques et annuelles.
 - **États officiels imprimables (ReportLab PDF A4 & OpenPyXL Excel) :** relevés de notes, classements par ordre de mérite (périodiques et annuels), bulletins scolaires périodiques et annuels (individuels, par sélection ou classe entière) avec aperçu avant impression et historisation pluriannuelle de la direction et du titulariat.
-- **Assistant de remédiation (licence Multiposte Réseau) :** repères explicites basés sur les seuils de notes, ressources locales concordantes et fiche A4 imprimable; aucun diagnostic automatique ni modification des notes.
+- **Assistant de remédiation (licence Multiposte Réseau) :** repères explicites basés sur les seuils de notes, ressources locales concordantes, fiche A4 imprimable et simulateur hypothétique par matière; le scénario arithmétique n’est pas une prédiction et ne modifie aucune note.
+- **Carnet de visites pédagogiques :** comptes rendus partagés par classe, actions convenues et suivi audité, avec des permissions alignées sur le périmètre de classe; aucune donnée individuelle d’élève ni notation du personnel.
 - **Évaluations papier par photo :** lecture optique locale des grilles QCM avec correction et confirmation humaines obligatoires avant tout enregistrement; les photos de feuilles ne sont pas conservées.
 - **Navigation OviCloud :** menu latéral responsive intégrant le logo, catégories hiérarchisées, réduction sur ordinateur et panneau mobile; les rubriques restent filtrées selon les permissions et la licence.
 - **Couverture du programme (licence Multiposte Réseau) :** suivi hors ligne des notions par année, classe et matière, avec états « non abordée », « abordée » et « à reprendre », réservé aux classes accessibles et sans classement des enseignants.
@@ -108,7 +109,7 @@ Pour une installation multiposte centralisée, installez le programme uniquement
 - [Bibliothèque de tous les guides OviCloud](docs/GUIDES_OVICLOUD_FR.md)
 - [Télécharger le volume PDF des guides — archive v1.8.2](docs/downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf)
 - [Télécharger les PDF individuels — archive v1.8.2](docs/downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip)
-- [Télécharger les sources actualisées des guides v1.8.9 (ZIP)](docs/downloads/OviCloud_Guides_v1.8.9_FR.zip)
+- [Télécharger les sources des guides v1.8.33 (ZIP)](docs/downloads/OviCloud_Guides_v1.8.33_FR.zip)
 - [Guide utilisateur](docs/GUIDE_UTILISATEUR_FR.md)
 - [Guide d'installation et de déploiement monoposte / multiposte](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md)
 - [Assistant de remédiation hors ligne](docs/FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md)

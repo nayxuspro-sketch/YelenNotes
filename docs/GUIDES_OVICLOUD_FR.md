@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources documentaires v1.8.9 correspondent à la dernière release signée installable. Les PDF v1.8.2 ci-dessous restent des archives documentaires et ne remplacent pas les sources Markdown actualisées.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les guides courants sont actualisés pour OviCloud Notes v1.8.33, publiée avec un paquet de mise à jour signé. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources actualisées des guides v1.8.9 (Markdown)](downloads/OviCloud_Guides_v1.8.9_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.33 (Markdown)](downloads/OviCloud_Guides_v1.8.33_FR.zip)
 
 ## Bien démarrer
 
@@ -24,12 +24,13 @@
 
 | Guide | À quoi il sert |
 |---|---|
-| [Assistant de remédiation hors ligne](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md) | Seuils explicites, pistes d’activités, ressources locales et fiche A4 imprimable. |
+| [Assistant de remédiation hors ligne](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md) | Seuils explicites, pistes d’activités, simulateur hypothétique et fiche A4 imprimable. |
 | [Évaluations papier par photo](FONCTION_SAISIE_EVALUATIONS_PHOTO_FR.md) | Grilles QCM, lecture optique locale et confirmation humaine avant enregistrement. |
 | [Recette terrain des évaluations par photo](RECETTE_TERRAIN_EVALUATIONS_PHOTO_FR.md) | Protocole d’essais réels sur imprimantes, feuilles et téléphones; les tests automatisés ne valent pas recette matérielle. |
 | [Bibliothèque pédagogique](FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md) | Ressources locales, import/export hors ligne et contrôles d’accès. |
 | [Couverture du programme](FONCTION_COUVERTURE_PROGRAMME_FR.md) | Suivi local des notions par année, classe et matière. |
 | [Planificateur multigrade](FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md) | Préparation et impression d’une journée en classe multigrade. |
+| [Carnet de visites pédagogiques — MVP](FONCTION_CARNET_VISITES_PEDAGOGIQUES_FR.md) | Comptes rendus transparents et suivi partagé; inclus dans la release v1.8.33; recette terrain recommandée. |
 | [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) | Signature et vérification hors ligne des PDF de bulletins. |
 | [Résumé vocal des bulletins](FONCTION_BULLETIN_VOCAL_FR.md) | Génération locale d’un résumé audio et limites d’utilisation. |
 | [Communication familiale en faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) | Consentement, file locale et envoi manuel via SMSGate; limites de recette matérielle. |

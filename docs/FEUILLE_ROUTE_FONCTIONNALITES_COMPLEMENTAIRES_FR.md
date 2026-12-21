@@ -1,6 +1,6 @@
 # Pistes complémentaires retenues — OviCloud Notes
 
-Ce document mémorise les idées complémentaires retenues par l'utilisateur. Elles sont distinctes de la feuille de route initiale des cinq fonctionnalités, qui reste inchangée. Le planificateur multigrade, la bibliothèque pédagogique locale, le suivi de couverture du programme, la saisie QCM par photo et l'assistant de remédiation hors ligne sont développés en MVP; le carnet de visites pédagogiques reste à réaliser.
+Ce document mémorise les idées complémentaires retenues par l'utilisateur. Elles sont distinctes de la feuille de route initiale des cinq fonctionnalités, qui reste inchangée. Le planificateur multigrade, la bibliothèque pédagogique locale, le suivi de couverture du programme, la saisie QCM par photo et l'assistant de remédiation hors ligne sont développés en MVP. Le carnet de visites pédagogiques est maintenant développé en MVP sur la branche active; il reste à valider en recette métier et à intégrer dans une release publiée.
 
 ## 1. Planificateur de classes multigrades — MVP développé
 
@@ -20,9 +20,9 @@ Créer des grilles QCM nominatives A-D de 5 à 30 questions, puis analyser hors 
 
 Vue par année, classe et matière des notions non abordées, abordées ou à reprendre, réservée à la licence Multiposte Réseau. Les équipes saisissent leurs propres notions; l'indicateur ne constitue ni un programme officiel préchargé ni un classement des enseignants. L'accès est limité au périmètre RBAC et les changements sont audités. Documentation : `docs/FONCTION_COUVERTURE_PROGRAMME_FR.md`. Tests automatisés dédiés réussis; la recette métier avec des enseignants reste à faire.
 
-## 5. Carnet de visites et d’accompagnement pédagogique — à planifier
+## 5. Carnet de visites et d’accompagnement pédagogique — MVP développé sur la branche active
 
-Consigner hors ligne les visites de conseil pédagogique, les points discutés, les actions convenues et leur suivi. Prévoir transparence, droits d’accès et finalité d’accompagnement plutôt que de sanction.
+Le MVP consigne hors ligne la date et l’objectif de la visite, les points discutés, les actions convenues et le suivi (état, prochaine date et note partagée). Les comptes rendus sont visibles aux personnes autorisées pour la classe; le contenu initial est immuable dans l’interface, les changements de suivi sont audités et aucun dossier individuel d’élève n’est créé. Le produit précise que l’outil sert à l’accompagnement, pas à la notation ou à la sanction. Documentation : `docs/FONCTION_CARNET_VISITES_PEDAGOGIQUES_FR.md`. Tests automatisés validés pour la release v1.8.33; une recette métier avec les équipes pédagogiques reste recommandée.
 
 ## 6. Assistant de remédiation pédagogique hors ligne — MVP développé
 

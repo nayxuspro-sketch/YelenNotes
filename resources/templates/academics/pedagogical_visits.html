@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon, empty_state %}
+{% block title %}Carnet de visites pédagogiques{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Carnet de visites pédagogiques</h1>
+        <p class="text-muted small mb-0">Comptes rendus partagés et suivi des actions convenues, dans une démarche d’accompagnement.</p>
+    </div>
+</div>
+
+<div class="alert alert-info" role="note">
+    <strong>Transparence et confidentialité :</strong> les comptes rendus sont visibles aux personnes autorisées pour la classe. Ils servent au dialogue et au suivi, pas à noter ou sanctionner le personnel. N’inscrivez pas de nom ni de donnée personnelle d’élève.
+</div>
+
+<section class="card mb-4">
+    <div class="card-body">
+        <form method="get" action="{{ url_for('pedagogical_visits.index') }}" class="row g-3 align-items-end">
+            <div class="col-sm-8 col-lg-6">
+                <label class="form-label" for="visit-class">Classe</label>
+                <select class="form-select" id="visit-class" name="class_id" {% if not classes %}disabled{% endif %}>
+                    {% for class_item in classes %}
+                    <option value="{{ class_item.id }}" {% if selected_class and class_item.id == selected_class.id %}selected{% endif %}>{{ class_item.school_year.label }} · {{ class_item.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-sm-4 col-lg-2"><button class="btn btn-primary w-100" type="submit" {% if not classes %}disabled{% endif %}>Afficher</button></div>
+        </form>
+    </div>
+</section>
+
+{% if not selected_class %}
+<section class="card">{{ empty_state('book-open', 'Aucune classe accessible', 'Sélectionnez une classe de votre périmètre pour consulter ou consigner un accompagnement.') }}</section>
+{% else %}
+{% if can_create %}
+<section class="card mb-4">
+    <div class="card-header"><h2 class="h5 mb-0">Consigner une visite · {{ selected_class.name }}</h2></div>
+    <div class="card-body">
+        <form method="post" action="{{ url_for('pedagogical_visits.create_visit') }}" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="class_id" value="{{ selected_class.id }}">
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="visit-date">Date de la visite</label>
+                <input class="form-control" type="date" id="visit-date" name="visit_date" value="{{ today.isoformat() }}" required>
+            </div>
+            <div class="col-md-8 col-lg-9">
+                <label class="form-label" for="visit-purpose">Sujet / objectif convenu</label>
+                <input class="form-control" id="visit-purpose" name="purpose" maxlength="160" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="visit-discussion">Points discutés</label>
+                <textarea class="form-control" id="visit-discussion" name="discussion" rows="3" maxlength="8000" required></textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="visit-actions">Actions convenues</label>
+                <textarea class="form-control" id="visit-actions" name="agreed_actions" rows="3" maxlength="8000" required></textarea>
+            </div>
+            <div class="col-md-4 col-lg-3">
+                <label class="form-label" for="visit-follow-up-date">Date de suivi prévue <span class="text-muted">(facultatif)</span></label>
+                <input class="form-control" type="date" id="visit-follow-up-date" name="follow_up_date">
+            </div>
+            <div class="col-12"><button class="btn btn-primary" type="submit">{{ icon('save', 16) }} Enregistrer et partager</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
+<section aria-labelledby="visits-list-title">
+    <h2 id="visits-list-title" class="h4 mb-3">Visites et accompagnements · {{ selected_class.name }}</h2>
+    {% if not visits %}
+    <div class="card">{{ empty_state('calendar', 'Aucune visite consignée', 'Les visites et leurs actions convenues apparaîtront ici pour les comptes autorisés de cette classe.') }}</div>
+    {% else %}
+    <div class="d-grid gap-3">
+        {% for visit in visits %}
+        <article class="card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div><strong>{{ visit.visit_date.strftime('%d/%m/%Y') }}</strong> · {{ visit.purpose }}</div>
+                <span class="badge {% if visit.follow_up_status == 'COMPLETED' %}text-bg-success{% elif visit.follow_up_status == 'IN_PROGRESS' %}text-bg-primary{% else %}text-bg-warning{% endif %}">{{ follow_up_statuses[visit.follow_up_status] }}</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-muted mb-1">Consigné par {{ visit.created_by.full_name }}</p>
+                <h3 class="h6">Points discutés</h3>
+                <p class="visit-body-text">{{ visit.discussion }}</p>
+                <h3 class="h6">Actions convenues</h3>
+                <p class="visit-body-text">{{ visit.agreed_actions }}</p>
+                {% if can_update %}
+                <details class="mt-3">
+                    <summary class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-2">{{ icon('edit', 14) }} Mettre à jour le suivi</summary>
+                    <form method="post" action="{{ url_for('pedagogical_visits.update_follow_up', visit_id=visit.id) }}" class="row g-3 mt-1">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="col-md-4">
+                            <label class="form-label" for="follow-status-{{ visit.id }}">État de suivi</label>
+                            <select class="form-select" id="follow-status-{{ visit.id }}" name="follow_up_status" required>
+                                {% for code, label in follow_up_statuses.items() %}<option value="{{ code }}" {% if visit.follow_up_status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label" for="follow-date-{{ visit.id }}">Prochaine date de suivi</label>
+                            <input class="form-control" type="date" id="follow-date-{{ visit.id }}" name="follow_up_date" value="{{ visit.follow_up_date.isoformat() if visit.follow_up_date else '' }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" for="follow-note-{{ visit.id }}">Point de suivi partagé</label>
+                            <textarea class="form-control" id="follow-note-{{ visit.id }}" name="follow_up_note" maxlength="1500" rows="2">{{ visit.follow_up_note }}</textarea>
+                        </div>
+                        <div class="col-12"><button class="btn btn-sm btn-primary" type="submit">Enregistrer le suivi</button></div>
+                    </form>
+                </details>
+                {% elif visit.follow_up_date or visit.follow_up_note %}
+                <div class="small border-top pt-2 mt-3"><strong>Suivi :</strong> {{ follow_up_statuses[visit.follow_up_status] }}{% if visit.follow_up_date %} · prévu le {{ visit.follow_up_date.strftime('%d/%m/%Y') }}{% endif %}{% if visit.follow_up_note %}<p class="mb-0 mt-1">{{ visit.follow_up_note }}</p>{% endif %}</div>
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<style>
+.visit-body-text{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:1rem}
+@media print{.alert,.card form,.card details summary,.card-header .badge{display:none!important}.card{break-inside:avoid;border:1px solid #888!important}.visit-body-text{font-size:11pt}}
+</style>
+{% endblock %}

@@ -39,6 +39,12 @@ Pour chaque repère, le système propose des étapes non prescriptives selon la 
 
 Un téléchargement déclenché depuis l'assistant est restreint à la ressource effectivement recommandée pour une classe accessible et une période sélectionnée; l'accès générique à la bibliothèque n'est pas accordé par ce seul lien.
 
+## Simulateur pédagogique hypothétique
+
+Sur **Progression & remédiation**, le panneau **Jumeau pédagogique · Simulation** permet de choisir un gain hypothétique de **0 à 50 points de pourcentage**. Le calcul porte séparément sur les résultats numériques actuellement sous **50 %** du barème de référence et affiche, pour chaque matière, les situations qui atteindraient le seuil après ce gain. Le résultat simulé est plafonné à 100 %. Les absences, dispenses, cellules non saisies et matières sans barème de référence positif sont exclues.
+
+Il s’agit uniquement d’un scénario arithmétique choisi par l’enseignant, et non d’une prédiction de l’effet d’une activité ou d’une remédiation. Aucun résultat simulé n’est enregistré et aucune note réelle n’est modifiée. L’enseignant interprète les résultats avec son jugement professionnel.
+
 ## Impression de la fiche
 
 Après avoir choisi une classe et une période, le bouton **Imprimer la fiche** ouvre la boîte d'impression du navigateur. La fiche A4 présente l'identité OviCloud, la classe, l'année, la période et la comparaison disponibles, les seuils explicites, puis pour chaque élève concerné le repère observé, la piste d'activité, les ressources locales concordantes et des lignes pour noter le suivi pédagogique. En l'absence de repère, une fiche de synthèse « aucun seuil franchi » peut également être imprimée. L'impression reste une copie de travail à conserver dans un espace réservé aux personnes autorisées.
