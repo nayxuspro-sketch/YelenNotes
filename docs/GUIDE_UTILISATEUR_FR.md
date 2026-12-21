@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.33
+# Guide utilisateur — OviCloud Notes v1.8.34
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.33. La release v1.8.33 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.34. La release v1.8.34 est publiée; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -138,7 +138,7 @@ Les **Relevés de notes**, le **Classement de mérite** et le **Tableau synoptiq
 
 Dans un build qui intègre les bulletins vérifiables, chaque page de bulletin comporte un QR signé. Le Super Admin peut exporter la clé publique à remettre à la CEB par un canal de confiance et ouvrir le vérificateur hors ligne. Consultez [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) avant de diffuser ces PDF.
 
-Si l'option **Résumé vocal du bulletin** est présente et autorisée pour votre rôle/licence, relisez le texte proposé, corrigez-le si nécessaire puis demandez la génération du WAV. La synthèse se fait localement sur Windows et nécessite une voix française installée. Le fichier est remis au navigateur et n'est pas archivé par OviCloud Notes. Consultez [le guide du résumé vocal](FONCTION_BULLETIN_VOCAL_FR.md) pour les détails et limites.
+Si l'option **Résumé vocal du bulletin** est présente et autorisée pour votre rôle/licence, relisez le texte proposé, corrigez-le si nécessaire puis générez le résumé avec une voix française installée sur Windows. Vous pouvez aussi enregistrer au micro un court message parlé dans la langue de votre choix, ou sélectionner un fichier audio existant. Le navigateur assemble les pistes et télécharge un seul WAV; l’enregistrement local n’est pas envoyé au serveur ni archivé. L’accès au micro dépend des permissions du navigateur et peut nécessiter une adresse sécurisée; le choix de fichier reste disponible sur le réseau local. Consultez [le guide du résumé vocal](FONCTION_BULLETIN_VOCAL_FR.md) pour les limites et précautions.
 
 La **Proposition de fin d'année** récapitule les résultats annuels et peut afficher des propositions automatiques. Elles sont des aides à la décision pédagogique : l'autorité compétente doit examiner et valider les décisions définitives avant leur diffusion ou le passage d'année.
 
@@ -241,4 +241,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.33 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.34 publiée**

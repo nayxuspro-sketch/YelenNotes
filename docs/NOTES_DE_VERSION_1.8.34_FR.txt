@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.34
+
+- Ajoute au résumé vocal du bulletin un court message parlé par l’enseignant, dans la langue de son choix.
+- L’enregistrement se fait au micro du navigateur lorsque celui-ci l’autorise; sinon, l’enseignant peut choisir un fichier audio existant (10 Mio maximum).
+- Le navigateur assemble le message local avec le résumé français et télécharge un seul WAV. L’enregistrement n’est ni envoyé au serveur ni archivé par OviCloud Notes; il reste dans la mémoire du navigateur jusqu’à la fermeture de la page.
+- Aucun service de transcription ou de traduction n’est utilisé. L’enseignant vérifie le message et le fichier final avant de le partager avec la famille.
+- La suite automatisée, le build Windows et la signature du paquet ont été validés. Une vérification sur les navigateurs, formats et appareils utilisés dans les établissements reste recommandée.

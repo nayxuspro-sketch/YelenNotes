@@ -66,6 +66,15 @@ def test_bulletin_audio_form_reviews_summary_and_returns_ephemeral_wav(
     assert "Résumé vocal du bulletin" in html
     assert "KABORÉ Aïcha" in html
     assert "relis et corrige" in html.lower()
+    assert "bulletin-record-start" in html
+    assert "bulletin-voice-file" in html
+    assert "Générer le WAV français" in html
+    voice_input = html.split('id="bulletin-voice-file"', 1)[1].split(">", 1)[0]
+    assert "name=" not in voice_input
+    assert "n’est pas envoyée au serveur" in html
+    js_response = client.get("/static/js/bulletin_audio.js")
+    assert js_response.status_code == 200
+    assert b"new FormData(form)" in js_response.data
 
     annual_page = client.get(
         "/resultats/bulletins"
