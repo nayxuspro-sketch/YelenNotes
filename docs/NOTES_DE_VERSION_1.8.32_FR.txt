@@ -1,0 +1,4 @@
+OviCloud Notes v1.8.32
+
+- Ajoute un simulateur pédagogique hypothétique dans Progression & remédiation : l’enseignant teste un gain en points et visualise, par matière, les notes actuellement sous 50 % qui franchiraient ce seuil dans ce scénario.
+- La simulation est arithmétique, n’est pas une prédiction et ne modifie aucune note.

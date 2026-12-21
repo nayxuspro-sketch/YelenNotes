@@ -118,6 +118,8 @@ Si votre compte et votre licence autorisent **Évaluations papier par photo**, c
 
 L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes** lorsque la licence Multiposte Réseau et vos permissions l'autorisent. Après avoir choisi la classe et la période, il signale les notes inférieures à 50 % du barème de référence ou une baisse d'au moins 15 points de pourcentage par rapport à la période précédente. Les absences, dispenses et notes non saisies ne déclenchent pas ces repères. Il propose des pistes et des ressources locales concordantes : ce sont des repères pédagogiques à vérifier, pas un diagnostic ni une décision automatique.
 
+Sur la page **Progression & remédiation**, le panneau **Jumeau pédagogique · Simulation** permet de tester un gain hypothétique de 0 à 50 points sur les notes numériques actuellement sous 50 %. Les résultats indiquent, par matière, les cas qui franchiraient le seuil dans ce scénario. C’est un calcul arithmétique choisi par l’utilisateur, pas une prédiction de l’effet réel d’une remédiation; aucune note n’est modifiée et les absences, dispenses et cellules non saisies sont exclues.
+
 Le bouton **Imprimer la fiche** ouvre l'impression du navigateur. Vérifiez le choix de classe/période avant impression et conservez la fiche dans un espace réservé aux personnes autorisées. Même si aucun seuil n'est franchi, une synthèse peut être imprimée. Les notes ne sont pas modifiées par l'assistant. Voir [le guide détaillé de l'assistant de remédiation](FONCTION_ASSISTANT_REMEDIATION_HORS_LIGNE_FR.md).
 
 ## 6. Bulletins, relevés et décisions annuelles
