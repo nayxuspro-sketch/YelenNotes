@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.35
+
+- Réorganise en modules métier les services de génération PDF et les modèles de données.
+- Conserve les chemins d’import historiques pour préserver la compatibilité avec le reste de l’application.
+- Ne modifie pas volontairement les fonctions offertes aux utilisateurs, les permissions ni le schéma de la base de données.
+- Ajoute l’exécution automatique de la suite de tests sur les demandes de fusion et les pushes concernés.
+- Validation automatisée : 263 tests réussis sur Python 3.12.
+
+Cette note décrit le contenu préparé pour la version 1.8.35. Elle ne signifie pas à elle seule que le paquet Windows signé a été publié ou validé sur un poste pilote.
