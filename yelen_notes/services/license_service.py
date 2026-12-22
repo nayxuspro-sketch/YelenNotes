@@ -41,6 +41,7 @@ from yelen_notes.models import (
     LICENSE_TYPES,
 )
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.license_clock_guard import license_clock_is_trusted
 
 # Clé publique RSA-2048 éditeur par défaut (2048 bits, e = 65537)
 DEFAULT_PUBLISHER_E = 65537
@@ -804,8 +805,33 @@ def evaluate_runtime_license(
             license_file_path=str(installed_file),
         )
 
-    # Expiration éventuelle
+    # Les licences à échéance ne doivent pas pouvoir être prolongées par un recul important
+    # de l'horloge locale. Le contrôle reste best-effort et ne remplace pas un bail distant signé.
     exp_raw = payload.get("expires_at")
+    if exp_raw and not license_clock_is_trusted(
+        paths,
+        serial=str(payload.get("serial") or ""),
+        machine_fingerprint=lic_fp,
+        issued_at=str(payload.get("issued_at") or ""),
+    ):
+        return LicenseEvaluation(
+            is_deployment_edition=False,
+            allowed=False,
+            status_code="CLOCK_ROLLBACK",
+            status_label="Date de l'ordinateur à vérifier",
+            reason=(
+                "L'horloge de cet ordinateur semble avoir reculé de plus de 24 heures. "
+                "Rétablissez la date et l'heure correctes de Windows, puis redémarrez l'application. "
+                "Si le message persiste, contactez le Super Admin pour renouveler la licence."
+            ),
+            current_machine_fingerprint=ident.fingerprint,
+            hostname=ident.hostname,
+            os_label=ident.os_label,
+            license_payload=payload,
+            license_file_path=str(installed_file),
+        )
+
+    # Expiration éventuelle
     if exp_raw:
         try:
             exp_date = date.fromisoformat(str(exp_raw))
