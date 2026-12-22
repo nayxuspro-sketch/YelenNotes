@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from flask import session
 
 from tests.conftest import extract_csrf_token
@@ -86,8 +88,9 @@ def test_failed_attempt_limit_is_scoped_to_ip_and_account(app, client, configure
     assert valid_login.status_code == 302
 
 
-def test_configured_trusted_proxy_supplies_ip_and_https_scheme(tmp_path):
+def test_configured_trusted_proxy_supplies_ip_and_https_scheme(tmp_path, test_signing_keypair):
     paths = build_runtime_paths(data_dir_override=tmp_path / "proxy-data")
+    paths = replace(paths, config_dir=test_signing_keypair)
     proxy_app = create_app(
         runtime_paths=paths,
         server_mode="multiposte",
