@@ -3,25 +3,34 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import hashlib
+import io
 import json
 from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from werkzeug.exceptions import Forbidden
+
+from tools import prepare_license_key_rotation as key_rotation
 
 from yelen_notes.extensions import db
 from yelen_notes.models import IssuedLicense, LICENSE_MONOPOSTE
 from yelen_notes.paths import build_runtime_paths
 from yelen_notes.services import license_lease_service as leases
+from yelen_notes.services.license_authority_rate_limit import reset_authority_rate_limit_state
 from yelen_notes.services.license_service import (
     _b64url_encode,
     _load_valid_deployment_private_key,
     _rsa_sign_sha256,
     generate_signed_license,
+    load_deployment_private_key_for_signing,
+    LicenseError,
     regenerate_publisher_keypair,
     verify_license_token_signature,
 )
+from yelen_notes.services.license_legacy_migration import verify_legacy_license_allowlist
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +69,148 @@ def _issue_registered_license(app, paths, *, expires_at=None, updates_entitled=F
     return token, lic_payload
 
 
+def test_rotation_preparer_creates_a_matching_pair_and_signed_registry_manifest(app, tmp_path, monkeypatch):
+    from yelen_notes.services.license_service import PUBLISHER_PUB_FILENAME, DEPLOYMENT_KEY_FILENAME
+
+    paths = app.config["RUNTIME_PATHS"]
+    old_private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    old_private_numbers = old_private_key.private_numbers()
+    old_n = old_private_numbers.public_numbers.n
+    monkeypatch.setattr(key_rotation, "DEFAULT_PUBLISHER_N_HEX", format(old_n, "x"))
+    monkeypatch.setattr(key_rotation, "DEFAULT_PUBLISHER_E", 65537)
+
+    serial = "YN-2026-ROTATION-TEST"
+    fingerprint = "YNM-AAAA-BBBB-CCCC-DDDD-1111"
+    payload = {
+        "schema": "YELEN-LICENSE-V1",
+        "key_id": "YELEN-PUB-2026",
+        "serial": serial,
+        "machine_fingerprint": fingerprint,
+        "license_type": LICENSE_MONOPOSTE,
+    }
+    payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    signature = _rsa_sign_sha256(payload_bytes, old_n, old_private_numbers.d)
+    token = f"YNL1.{_b64url_encode(payload_bytes)}.{_b64url_encode(signature)}"
+    with app.app_context():
+        db.session.add(IssuedLicense(
+            license_serial=serial,
+            license_type=LICENSE_MONOPOSTE,
+            beneficiary_name="École rotation test",
+            machine_fingerprint=fingerprint,
+            license_token=token,
+        ))
+        db.session.commit()
+
+    original_deployment_key = (paths.config_dir / "yelen_deployment_edition.json").read_bytes()
+    output_dir = tmp_path / "prepared-rotation"
+    key_id, count = key_rotation.prepare(paths.data_dir, output_dir)
+
+    assert count == 1
+    private_path = output_dir / DEPLOYMENT_KEY_FILENAME
+    public_path = output_dir / PUBLISHER_PUB_FILENAME
+    manifest_path = output_dir / "legacy_license_allowlist.json"
+    assert private_path.is_file() and public_path.is_file() and manifest_path.is_file()
+    assert (paths.config_dir / DEPLOYMENT_KEY_FILENAME).read_bytes() == original_deployment_key
+
+    prepared_paths = replace(paths, config_dir=output_dir)
+    private = _load_valid_deployment_private_key(prepared_paths)
+    assert private is not None and private[3] == key_id
+    manifest_payload, entries = verify_legacy_license_allowlist(prepared_paths, manifest_path.read_bytes())
+    assert manifest_payload["issuer_key_id"] == key_id
+    assert entries == frozenset({(serial, hashlib.sha256(token.encode()).hexdigest())})
+
+
+def test_legacy_license_migration_upload_route_imports_only_verified_manifest(app):
+    from tests.conftest import extract_csrf_token
+    from yelen_notes.services.license_legacy_migration import create_legacy_license_allowlist
+
+    paths = app.config["RUNTIME_PATHS"]
+    manifest = create_legacy_license_allowlist(paths, [])
+    client = app.test_client()
+    page = client.get("/licence/activation")
+    assert page.status_code == 200
+    assert "Importer le fichier de transition" in page.data.decode("utf-8")
+    response = client.post(
+        "/licence/migration/importer",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "migration_file": (io.BytesIO(manifest), "transition.json"),
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Migration de confiance importée" in response.data.decode("utf-8")
+    assert (paths.data_dir / "license" / "legacy_license_allowlist.json").is_file()
+
+
+def test_legacy_license_migration_manifest_preserves_only_registered_tokens(lease_paths, tmp_path, monkeypatch):
+    from yelen_notes.services import license_service
+    from yelen_notes.services.license_legacy_migration import (
+        create_legacy_license_allowlist,
+        import_legacy_license_allowlist,
+    )
+
+    old_paths = build_runtime_paths(data_dir_override=tmp_path / "old-key-data")
+    old_paths = replace(old_paths, config_dir=tmp_path / "old-key-config")
+    regenerate_publisher_keypair(old_paths)
+    old_token, legacy_payload = generate_signed_license(
+        old_paths,
+        license_type=LICENSE_MONOPOSTE,
+        beneficiary_name="École existante",
+        machine_fingerprint="YNM-AAAA-BBBB-CCCC-DDDD-1111",
+        serial="YN-2026-MIGRATION-001",
+    )[1:]
+    old_public_n, _old_public_e, _old_key_id = license_service.load_publisher_public_key(old_paths)
+    monkeypatch.setattr(license_service, "DEFAULT_PUBLISHER_N_HEX", format(old_public_n, "x"))
+
+    # The replacement key rejects the old token until its exact digest is on a valid signed list.
+    with pytest.raises(LicenseError, match="fichier de migration"):
+        license_service.verify_license_token_signature(lease_paths, old_token)
+    manifest = create_legacy_license_allowlist(lease_paths, [(legacy_payload["serial"], old_token)])
+    assert import_legacy_license_allowlist(lease_paths, manifest) == 1
+    verified_token, verified_payload = license_service.verify_license_token_signature(lease_paths, old_token)
+    assert verified_token == old_token
+    assert verified_payload["serial"] == legacy_payload["serial"]
+
+    unlisted_token = generate_signed_license(
+        old_paths,
+        license_type=LICENSE_MONOPOSTE,
+        beneficiary_name="Licence non inscrite",
+        machine_fingerprint="YNM-AAAA-BBBB-CCCC-DDDD-1111",
+        serial="YN-2026-MIGRATION-002",
+    )[1]
+    with pytest.raises(LicenseError, match="fichier de migration"):
+        license_service.verify_license_token_signature(lease_paths, unlisted_token)
+
+
+def test_compromised_deployment_key_is_blocked_for_new_license_and_lease_signatures(lease_paths, monkeypatch):
+    from yelen_notes.services import license_service
+
+    safe_private = _load_valid_deployment_private_key(lease_paths)
+    assert safe_private is not None
+    # Changing the JSON key_id must not evade the block; identify the exposed modulus too.
+    compromised_private = (
+        int(license_service.DEFAULT_PUBLISHER_N_HEX, 16),
+        safe_private[1],
+        safe_private[2],
+        "RENAMED-KEY-ID",
+    )
+    monkeypatch.setattr(license_service, "_load_valid_deployment_private_key", lambda _paths: compromised_private)
+
+    with pytest.raises(LicenseError, match="compromise"):
+        generate_signed_license(
+            lease_paths,
+            license_type=LICENSE_MONOPOSTE,
+            beneficiary_name="École test",
+            machine_fingerprint="YNM-AAAA-BBBB-CCCC-DDDD-1111",
+        )
+    with pytest.raises(LicenseError, match="compromise"):
+        load_deployment_private_key_for_signing(lease_paths)
+    with pytest.raises(ValueError, match="clé bloquée"):
+        leases._sign_lease(lease_paths, {"schema": leases.LEASE_SCHEMA})
+
+
 def test_signed_lease_protocol_import_replay_and_offline_cache(app, lease_paths):
     token, lic_payload = _issue_registered_license(app, lease_paths)
     with app.app_context():
@@ -83,6 +234,22 @@ def test_signed_lease_protocol_import_replay_and_offline_cache(app, lease_paths)
         with pytest.raises(ValueError, match="défi|challenge|demande"):
             leases.import_lease_response(lease_paths, response_file, fresh_request)
         assert json.loads(fresh_request)["nonce"] != request_doc["nonce"]
+
+
+def test_client_rejects_a_signed_lease_with_an_older_sequence(app, lease_paths, monkeypatch):
+    token, lic_payload = _issue_registered_license(app, lease_paths)
+    leases._cache_path(lease_paths).unlink(missing_ok=True)
+    with app.app_context():
+        first = leases.issue_license_lease(lease_paths, token, "sequence-current")
+        first_payload = first["payload"]
+        leases._write_cached_lease(lease_paths, first)
+
+        actual_now = leases._utc_now()
+        monkeypatch.setattr(leases, "_utc_now", lambda: actual_now - timedelta(minutes=1))
+        older = leases.issue_license_lease(lease_paths, token, "sequence-older")
+        assert older["payload"]["sequence"] < first_payload["sequence"]
+        with pytest.raises(ValueError, match="plus ancien"):
+            leases._reject_sequence_rollback(lease_paths, older["payload"])
 
 
 def test_cached_lease_supports_offline_use_until_expiry(app, lease_paths, monkeypatch):
@@ -261,9 +428,13 @@ def test_enabled_deployment_authority_endpoint_issues_signed_challenge(app, tmp_
     regenerate_publisher_keypair(paths)
     token, lic_payload = _issue_registered_license(app, paths)
     app.config["LICENSE_AUTHORITY_ENABLED"] = True
+    app.config["LICENSE_AUTHORITY_RATE_LIMIT"] = 1
+    app.config["LICENSE_AUTHORITY_RATE_WINDOW_SECONDS"] = 900
+    reset_authority_rate_limit_state()
     nonce = "api-challenge-01"
+    client = app.test_client()
 
-    response = app.test_client().post(
+    response = client.post(
         "/licence/api/lease",
         json={"license_token": token, "nonce": nonce},
     )
@@ -276,6 +447,13 @@ def test_enabled_deployment_authority_endpoint_issues_signed_challenge(app, tmp_
         nonce=nonce,
     )
     assert payload["status"] == "VALID"
+
+    limited = client.post(
+        "/licence/api/lease",
+        json={"license_token": token, "nonce": "api-challenge-02"},
+    )
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) > 0
 
 
 def test_runtime_authority_mode_is_opt_in_and_rejects_bad_configuration(app, tmp_path):

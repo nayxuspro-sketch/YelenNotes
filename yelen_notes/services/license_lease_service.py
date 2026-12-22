@@ -87,11 +87,16 @@ def _safe_authority_url(url: str) -> bool:
 
 
 def _sign_lease(paths: RuntimePaths, payload: dict) -> dict:
-    from yelen_notes.services.license_service import _b64url_encode, _load_valid_deployment_private_key, _rsa_sign_sha256
+    from yelen_notes.services.license_service import (
+        _b64url_encode,
+        _rsa_sign_sha256,
+        load_deployment_private_key_for_signing,
+    )
 
-    private = _load_valid_deployment_private_key(paths)
-    if private is None:
-        raise ValueError("Autorité de licences indisponible sur cette installation.")
+    try:
+        private = load_deployment_private_key_for_signing(paths)
+    except ValueError as exc:
+        raise ValueError("Autorité de licences indisponible ou clé bloquée pour rotation.") from exc
     n, _e, d, key_id = private
     signed_payload = {**payload, "key_id": key_id}
     signature = _rsa_sign_sha256(_canonical_json(signed_payload), n, d)
@@ -197,6 +202,9 @@ def verify_license_lease(
     status = payload.get("status")
     if status not in {"VALID", "REVOKED", "EXPIRED", "UNKNOWN", "INVALID"}:
         raise ValueError("Statut de bail inconnu.")
+    sequence = payload.get("sequence")
+    if type(sequence) is not int or sequence < 0:
+        raise ValueError("Numéro de séquence du bail invalide.")
     rights = payload.get("rights")
     if (
         not isinstance(rights, dict)
@@ -229,6 +237,40 @@ def _read_cached_lease(paths: RuntimePaths, serial: str, fingerprint: str) -> di
     except (OSError, ValueError, TypeError, KeyError):
         return None
     return None
+
+
+def _cached_lease_sequence(paths: RuntimePaths, serial: str, fingerprint: str) -> int | None:
+    """Read the highest locally stored signed sequence, including an expired lease.
+
+    This is rollback detection on the client, not tamper-proof monotonic storage: an administrator
+    able to restore the complete data directory can restore an older baseline as well.
+    """
+    try:
+        envelope = json.loads(_cache_path(paths).read_text(encoding="utf-8"))
+        payload = envelope.get("payload") if isinstance(envelope, dict) else None
+        issued_at = _parse_utc(payload.get("issued_at")) if isinstance(payload, dict) else None
+        if issued_at is None:
+            return None
+        verified = verify_license_lease(
+            paths,
+            envelope,
+            serial=serial,
+            fingerprint=fingerprint,
+            now=issued_at,
+        )
+        return int(verified["sequence"])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return None
+
+
+def _reject_sequence_rollback(paths: RuntimePaths, payload: dict) -> None:
+    previous = _cached_lease_sequence(
+        paths,
+        str(payload.get("serial") or ""),
+        str(payload.get("machine_fingerprint") or ""),
+    )
+    if previous is not None and int(payload["sequence"]) < previous:
+        raise ValueError("Le bail reçu est plus ancien que le dernier bail signé enregistré sur ce poste.")
 
 
 def _write_cached_lease(paths: RuntimePaths, envelope: dict) -> None:
@@ -324,6 +366,7 @@ def import_lease_response(paths: RuntimePaths, raw_response: bytes | str | dict,
         nonce=str(pending.get("nonce") or ""),
     )
     if payload.get("status") == "VALID":
+        _reject_sequence_rollback(paths, payload)
         _write_cached_lease(paths, envelope)
     pending_path.unlink(missing_ok=True)
     return payload
@@ -428,6 +471,8 @@ def evaluate_authority_lease(paths: RuntimePaths, authority_url: str, license_to
             now=_parse_utc(payload.get("issued_at")),
         ):
             return "CLOCK_ROLLBACK", "L'horloge locale est incohérente avec le bail signé; corrigez-la puis réessayez.", True
+        if payload.get("status") == "VALID":
+            _reject_sequence_rollback(paths, payload)
         _write_cached_lease(paths, envelope)
         result = {"status": payload["status"], "reason": "Statut confirmé par l'autorité de licences.", "from_network": True}
         _remember_network_result(cache_key, now_mono, result, payload)

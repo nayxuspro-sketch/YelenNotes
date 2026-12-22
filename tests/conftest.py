@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import date
+from dataclasses import replace
 from decimal import Decimal
 import re
+import shutil
 import pytest
 
 from yelen_notes import create_app
@@ -30,6 +32,7 @@ from yelen_notes.models import (
     User,
 )
 from yelen_notes.paths import build_runtime_paths
+from yelen_notes.services.license_service import regenerate_publisher_keypair
 
 
 def extract_csrf_token(html_bytes: bytes) -> str:
@@ -41,10 +44,24 @@ def extract_csrf_token(html_bytes: bytes) -> str:
     return m2.group(1) if m2 else ""
 
 
+@pytest.fixture(scope="session")
+def test_signing_keypair(tmp_path_factory):
+    """Provide an isolated, non-production key pair for app tests."""
+    root = tmp_path_factory.mktemp("test-license-signing")
+    paths = build_runtime_paths(data_dir_override=root / "data")
+    paths = replace(paths, config_dir=root / "config")
+    regenerate_publisher_keypair(paths)
+    return paths.config_dir
+
+
 @pytest.fixture()
-def app(tmp_path):
+def app(tmp_path, test_signing_keypair):
     data_dir = tmp_path / "yelen_data"
     paths = build_runtime_paths(data_dir_override=data_dir)
+    paths = replace(paths, config_dir=tmp_path / "test_config")
+    paths.config_dir.mkdir(parents=True, exist_ok=True)
+    for key_name in ("yelen_publisher_pub.json", "yelen_deployment_edition.json"):
+        shutil.copy2(test_signing_keypair / key_name, paths.config_dir / key_name)
     flask_app = create_app(
         runtime_paths=paths,
         server_mode="monoposte",

@@ -6,6 +6,7 @@ from yelen_notes.blueprints.licensing_context import (
     _current_license_eval,
 )
 from yelen_notes.services.license_lease_service import export_lease_response
+from yelen_notes.services.license_service import is_deployment_signing_key_compromised
 
 
 @licensing_bp.route("/administration/licences", methods=["GET"])
@@ -36,6 +37,7 @@ def manage_licenses():
         lic_eval=lic_eval,
         is_deployment_edition=dep_active,
         pub_key_id=pub_key_id,
+        signing_key_compromised=is_deployment_signing_key_compromised(paths),
         issued_licenses=issued_list,
         last_created=last_created,
         mono_count=mono_count,

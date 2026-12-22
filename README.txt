@@ -83,7 +83,13 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
      automatiquement; les autres périmètres autorisés des comptes multi-établissements restent accessibles.
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
-d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
+d'installation, des fonctions et de la maintenance. Les baux de licence sont facultatifs :
+aucune connexion permanente n'est requise et l'autorité HTTPS n'est pas hébergée par la release.
+N'utilisez pas la clé privée suivie dans le dépôt public pour de nouvelles émissions de licence
+ou de bail; sa rotation compatible reste à effectuer. Les installations existantes et leurs données
+doivent rester intactes.
+Consultez docs/HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md avant toute exposition publique.
+Les PDF téléchargeables
 v1.8.2 sont conservés comme archives; les sources Markdown des guides actualisées pour v1.8.37
 sont dans `docs/downloads/OviCloud_Guides_v1.8.37_FR.zip`. La version installable doit
 être obtenue depuis la release officielle et son asset Windows signé.

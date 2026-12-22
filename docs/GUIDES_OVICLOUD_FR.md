@@ -18,6 +18,7 @@
 |---|---|
 | [Guide utilisateur](GUIDE_UTILISATEUR_FR.md) | Parcours quotidien : navigation, élèves, notes, bulletins, remédiation et sauvegardes. |
 | [Installation et déploiement](GUIDE_INSTALLATION_DEPLOIEMENT_FR.md) | Installation Windows, monoposte, serveur réseau local et configuration initiale. |
+| [Hébergement de l’autorité de licences sans frais](HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md) | Option d’auto-hébergement sans abonnement, HTTPS, échange USB et prérequis de sécurité. |
 | [README Windows](../README.txt) | Mémo rapide fourni avec le logiciel et commandes de lancement. |
 
 ## Fonctions pédagogiques et résultats

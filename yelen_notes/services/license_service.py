@@ -62,6 +62,10 @@ _PKCS1_SHA256_DER_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420
 DEPLOYMENT_KEY_FILENAME = "yelen_deployment_edition.json"
 PUBLISHER_PUB_FILENAME = "yelen_publisher_pub.json"
 CLIENT_LICENSE_FILENAME = "yelen_license.ylic"
+# This public modulus and key ID were shipped in the public repository. The modulus check is
+# authoritative because key_id is editable metadata and must not be sufficient to bypass the block.
+COMPROMISED_PUBLISHER_KEY_IDS = frozenset({"YELEN-PUB-2026"})
+COMPROMISED_PUBLISHER_MODULI = frozenset({int(DEFAULT_PUBLISHER_N_HEX, 16)})
 
 LICENSE_TYPE_LABELS: dict[str, str] = {
     LICENSE_MONOPOSTE: "Licence Monoposte (poste unique local)",
@@ -494,6 +498,34 @@ def _load_valid_deployment_private_key(paths: RuntimePaths) -> tuple[int, int, i
         return None
 
 
+def load_deployment_private_key_for_signing(paths: RuntimePaths) -> tuple[int, int, int, str]:
+    """Load a valid deployment key only if it is not known to be compromised."""
+    private = _load_valid_deployment_private_key(paths)
+    if private is None:
+        raise LicenseError("Clé privée de déploiement absente ou invalide.")
+    if private[3] in COMPROMISED_PUBLISHER_KEY_IDS or private[0] in COMPROMISED_PUBLISHER_MODULI:
+        raise LicenseError(
+            "Émission bloquée : la clé de signature actuelle doit être considérée comme compromise. "
+            "Préparez la rotation compatible des licences avant toute nouvelle signature."
+        )
+    return private
+
+
+def is_deployment_signing_key_compromised(paths: RuntimePaths) -> bool:
+    """Return true when the installed valid deployment key is on the compromised-key list."""
+    private = _load_valid_deployment_private_key(paths)
+    return bool(
+        private
+        and (private[3] in COMPROMISED_PUBLISHER_KEY_IDS or private[0] in COMPROMISED_PUBLISHER_MODULI)
+    )
+
+
+def publisher_key_is_compromised(paths: RuntimePaths) -> bool:
+    """Return true while the installed client trust key is the exposed legacy public key."""
+    public_n, _public_e, key_id = load_publisher_public_key(paths)
+    return key_id in COMPROMISED_PUBLISHER_KEY_IDS or public_n in COMPROMISED_PUBLISHER_MODULI
+
+
 def is_deployment_edition(paths: RuntimePaths, *, force_client: bool = False) -> bool:
     """Indique si cette instance est la Version de Déploiement authentique du Super Admin."""
     if force_client:
@@ -517,11 +549,14 @@ def generate_signed_license(
     updates_entitled: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
     """Signe une licence Monoposte ou Multiposte Réseau liée à l'empreinte unique d'un ordinateur."""
-    priv = _load_valid_deployment_private_key(paths)
-    if priv is None:
-        raise LicenseError(
-            "Émission impossible : seule la Version de Déploiement du Super Admin détient la clé privée de signature."
-        )
+    try:
+        priv = load_deployment_private_key_for_signing(paths)
+    except LicenseError as exc:
+        if _load_valid_deployment_private_key(paths) is None:
+            raise LicenseError(
+                "Émission impossible : seule la Version de Déploiement du Super Admin détient la clé privée de signature."
+            ) from exc
+        raise
     n, _e, d, key_id = priv
 
     clean_type = (license_type or "").strip().upper()
@@ -608,8 +643,22 @@ def verify_license_token_signature(paths: RuntimePaths, raw_token_or_ylic: str) 
         raise LicenseError("Schéma de licence non supporté.")
 
     pub_n, pub_e, _ = load_publisher_public_key(paths)
-    if not _rsa_verify_sha256(payload_bytes, sig_bytes, pub_n, pub_e):
-        raise LicenseError("Signature cryptographique invalide : cette licence a été falsifiée ou n'a pas été émise par le Super Admin.")
+    signature_valid = _rsa_verify_sha256(payload_bytes, sig_bytes, pub_n, pub_e)
+    if not signature_valid:
+        # During/after key rotation, accept the exposed legacy key only for exact tokens listed
+        # in a manifest signed by the replacement public key. Never trust the old key alone.
+        legacy_n = int(DEFAULT_PUBLISHER_N_HEX, 16)
+        if not _rsa_verify_sha256(payload_bytes, sig_bytes, legacy_n, DEFAULT_PUBLISHER_E):
+            raise LicenseError("Signature cryptographique invalide : cette licence a été falsifiée ou n'a pas été émise par le Super Admin.")
+        try:
+            from yelen_notes.services.license_legacy_migration import legacy_license_is_allowlisted
+
+            if not legacy_license_is_allowlisted(paths, str(payload.get("serial") or ""), token):
+                raise LicenseError(
+                    "Cette ancienne licence doit être inscrite dans le fichier de migration signé par le Super Admin."
+                )
+        except ImportError as exc:
+            raise LicenseError("La validation de migration des anciennes licences est indisponible.") from exc
 
     lic_type = str(payload.get("license_type") or "")
     if lic_type not in LICENSE_TYPES:

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
+from dataclasses import replace
 import io
 import json
 import shutil
@@ -48,6 +49,15 @@ from yelen_notes.services.license_service import (
 )
 
 
+def _isolated_deployment_paths(tmp_path, test_signing_keypair, data_name: str):
+    paths = build_runtime_paths(data_dir_override=tmp_path / data_name)
+    config_dir = tmp_path / f"{data_name}-config"
+    config_dir.mkdir(parents=True, exist_ok=True)
+    for key_name in (PUBLISHER_PUB_FILENAME, DEPLOYMENT_KEY_FILENAME):
+        shutil.copy2(test_signing_keypair / key_name, config_dir / key_name)
+    return replace(paths, config_dir=config_dir)
+
+
 def _login(client, username: str, password: str):
     page = client.get("/connexion")
     csrf = extract_csrf_token(page.data)
@@ -56,6 +66,36 @@ def _login(client, username: str, password: str):
         data={"csrf_token": csrf, "username": username, "password": password},
         follow_redirects=True,
     )
+
+
+def test_compromised_key_warns_and_blocks_rotation_action(app):
+    paths = app.config["RUNTIME_PATHS"]
+    deployment_path = paths.config_dir / DEPLOYMENT_KEY_FILENAME
+    deployment_data = json.loads(deployment_path.read_text(encoding="utf-8"))
+    deployment_data["key_id"] = "YELEN-PUB-2026"
+    deployment_path.write_text(json.dumps(deployment_data), encoding="utf-8")
+
+    with app.app_context():
+        user = User(username="rotation_admin", full_name="Super Admin", role=ROLE_SUPER_ADMIN, is_active=True)
+        user.set_password("RotationPass2026!")
+        db.session.add(user)
+        db.session.commit()
+
+    c = app.test_client()
+    assert _login(c, "rotation_admin", "RotationPass2026!").status_code == 200
+    page = c.get("/administration/licences")
+    assert page.status_code == 200
+    assert "clé installée est connue comme compromise" in page.data.decode("utf-8")
+    assert "Signer et générer la licence officielle" not in page.data.decode("utf-8")
+    csrf = extract_csrf_token(page.data)
+    response = c.post(
+        "/administration/licences/regenerer-cles",
+        data={"csrf_token": csrf},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Rotation différée" in response.data.decode("utf-8")
+    assert json.loads(deployment_path.read_text(encoding="utf-8"))["key_id"] == "YELEN-PUB-2026"
 
 
 def test_license_module_strictly_exclusive_to_super_admin(app, client):
@@ -188,7 +228,7 @@ def test_license_module_strictly_exclusive_to_super_admin(app, client):
     assert ylic_doc["token"].startswith("YNL1.")
 
 
-def test_client_edition_hardware_binding_and_anti_copy_protection(tmp_path):
+def test_client_edition_hardware_binding_and_anti_copy_protection(tmp_path, test_signing_keypair):
     """Vérifie le blocage sans licence, l'activation liée à l'empreinte matérielle,
     et le blocage immédiat si le dossier est copié vers un autre ordinateur."""
     pc_a_fp = "YNM-1010-2020-3030-4040-5050"
@@ -202,7 +242,7 @@ def test_client_edition_hardware_binding_and_anti_copy_protection(tmp_path):
     # Dossier d'installation du Poste Client A (sans clé privée de déploiement)
     client_root = tmp_path / "pc_ecole_a"
     (client_root / "config").mkdir(parents=True)
-    master_paths = build_runtime_paths(data_dir_override=tmp_path / "master_data")
+    master_paths = _isolated_deployment_paths(tmp_path, test_signing_keypair, "master_data")
     shutil.copy2(
         master_paths.config_dir / PUBLISHER_PUB_FILENAME,
         client_root / "config" / PUBLISHER_PUB_FILENAME,
@@ -342,11 +382,11 @@ def test_client_edition_hardware_binding_and_anti_copy_protection(tmp_path):
             db.engine.dispose()
 
 
-def test_monoposte_vs_multiposte_reseau_enforcement_and_expiration_revocation(tmp_path):
+def test_monoposte_vs_multiposte_reseau_enforcement_and_expiration_revocation(tmp_path, test_signing_keypair):
     """Vérifie la distinction stricte entre Licence Monoposte et Licence Multiposte Réseau,
     ainsi que le blocage à l'expiration ou à la révocation."""
     server_fp = "YNM-ABCD-EF23-4567-89AB-CDEF"
-    master_paths = build_runtime_paths(data_dir_override=tmp_path / "master")
+    master_paths = _isolated_deployment_paths(tmp_path, test_signing_keypair, "master")
 
     client_cfg = tmp_path / "school_srv" / "config"
     client_cfg.mkdir(parents=True)
