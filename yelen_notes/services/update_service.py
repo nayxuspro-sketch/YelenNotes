@@ -32,6 +32,7 @@ from yelen_notes.paths import RuntimePaths, load_ini_config
 from yelen_notes.services.backup_service import create_safe_backup
 from yelen_notes.services.license_service import (
     CLIENT_LICENSE_FILENAME,
+    COMPROMISED_PUBLISHER_MODULI,
     DEPLOYMENT_KEY_FILENAME,
     PUBLISHER_PUB_FILENAME,
     is_deployment_edition,
@@ -446,7 +447,12 @@ def inspect_frozen_update_zip(zip_bytes: bytes) -> tuple[str, str]:
             missing = sorted(required - names)[0]
             raise UpdateError(f"Paquet Windows incomplet : élément requis absent ({missing}).")
 
-        if any(name.startswith(f"{prefix}config/") for name in names):
+        public_key_path = f"{prefix}config/{PUBLISHER_PUB_FILENAME}"
+        unexpected_config = {
+            name for name in names
+            if name.startswith(f"{prefix}config/") and name != public_key_path
+        }
+        if unexpected_config:
             raise UpdateError("Paquet Windows rejeté : il contient une configuration locale inattendue.")
 
         forbidden_config = {
@@ -457,6 +463,22 @@ def inspect_frozen_update_zip(zip_bytes: bytes) -> tuple[str, str]:
         }
         if names & forbidden_config:
             raise UpdateError("Paquet Windows rejeté : il contient une configuration ou un secret local.")
+        if public_key_path in names:
+            try:
+                public_doc = json.loads(archive.read(public_key_path).decode("utf-8"))
+                public_n = int(str(public_doc["n_hex"]), 16)
+                public_e = int(public_doc.get("e", 0))
+                public_key_id = str(public_doc.get("key_id") or "")
+                if (
+                    public_doc.get("schema") != "YELEN-PUBLISHER-PUB-V1"
+                    or public_n.bit_length() != 2048
+                    or public_e != 65537
+                    or not public_key_id
+                    or public_n in COMPROMISED_PUBLISHER_MODULI
+                ):
+                    raise ValueError("clé non approuvée")
+            except (KeyError, TypeError, ValueError, UnicodeDecodeError) as exc:
+                raise UpdateError("Paquet Windows rejeté : nouvelle clé publique invalide ou compromise.") from exc
 
         version = normalize_version_string(archive.read(version_path).decode("utf-8", errors="replace"))
         if parse_semver(version) == (0, 0, 0):
@@ -525,8 +547,11 @@ def prepare_frozen_update(
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(member))
 
-        # La configuration locale (INI, clés, licences) est toujours conservée depuis l'installation.
+        # La configuration locale (INI, clés privées, licences) est conservée. Seule la clé publique
+        # éditeur peut être remplacée, car elle provient du payload authentifié par la clé update.
         staged_config = stage_directory / "config"
+        staged_public_key = staged_config / PUBLISHER_PUB_FILENAME
+        replacement_public_key = staged_public_key.read_bytes() if staged_public_key.is_file() else None
         if staged_config.exists():
             shutil.rmtree(staged_config)
         if paths.config_dir.is_dir():
@@ -534,6 +559,9 @@ def prepare_frozen_update(
                 if item.is_symlink():
                     raise UpdateError("Configuration locale invalide : lien symbolique refusé.")
             shutil.copytree(paths.config_dir, staged_config)
+        if replacement_public_key is not None:
+            staged_config.mkdir(parents=True, exist_ok=True)
+            (staged_config / PUBLISHER_PUB_FILENAME).write_bytes(replacement_public_key)
 
         if not (stage_directory / "YelenNotes.exe").is_file():
             raise UpdateError("Paquet Windows incomplet après extraction : YelenNotes.exe absent.")

@@ -13,6 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from yelen_notes.services.license_service import PUBLISHER_PUB_FILENAME
 from yelen_notes.services.update_service import inspect_frozen_update_zip
 
 
@@ -38,8 +39,9 @@ def build_payload(source: Path, destination: Path, *, force: bool = False) -> tu
                 if not path.is_file():
                     continue
                 relative = path.relative_to(source)
-                # La configuration locale, les clés et les licences ne sont jamais distribuées.
-                if relative.parts[0].casefold() == "config":
+                # Seule la clé publique éditeur est distribuable, car le payload complet est signé
+                # par la clé de mise à jour indépendante; aucune autre configuration ne sort.
+                if relative.parts[0].casefold() == "config" and relative.parts != ("config", PUBLISHER_PUB_FILENAME):
                     continue
                 archive.write(path, Path("YELEN-NOTES") / relative)
         payload = temp_path.read_bytes()

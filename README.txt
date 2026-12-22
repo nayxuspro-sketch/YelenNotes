@@ -1,11 +1,11 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.34 publiée
+Écoles primaires du Burkina Faso — Version 1.8.38 corrective en préparation
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La release v1.8.34 et son paquet de mise à jour signé sont publiés officiellement.
-Asset Windows : ovicloud-update-v1.8.34.zip. Cet asset sert à mettre à jour une installation existante compatible; ce n'est pas un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur.
+La release corrective v1.8.38 est en préparation. Attendez sa publication officielle et la réussite du workflow de signature avant de télécharger son paquet Windows.
+Asset attendu : ovicloud-update-v1.8.38.zip. Cet asset sert à mettre à jour une installation existante compatible; ce n'est pas un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -83,8 +83,14 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
      automatiquement; les autres périmètres autorisés des comptes multi-établissements restent accessibles.
 
 Consultez docs/GUIDES_OVICLOUD_FR.md pour l'index des guides d'utilisation,
-d'installation, des fonctions et de la maintenance. Les PDF téléchargeables
-v1.8.2 sont conservés comme archives; les sources Markdown des guides actualisées pour v1.8.34
-sont dans `docs/downloads/OviCloud_Guides_v1.8.34_FR.zip`. La version installable doit
+d'installation, des fonctions et de la maintenance. Les baux de licence sont facultatifs :
+aucune connexion permanente n'est requise et l'autorité HTTPS n'est pas hébergée par la release.
+N'utilisez pas la clé privée suivie dans le dépôt public pour de nouvelles émissions de licence
+ou de bail; sa rotation compatible reste à effectuer. Les installations existantes et leurs données
+doivent rester intactes.
+Consultez docs/HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md avant toute exposition publique.
+Les PDF téléchargeables
+v1.8.2 sont conservés comme archives; les sources Markdown des guides actualisées pour v1.8.37
+sont dans `docs/downloads/OviCloud_Guides_v1.8.37_FR.zip`. La version installable doit
 être obtenue depuis la release officielle et son asset Windows signé.
 ================================================================================

@@ -20,8 +20,14 @@ import yelen_notes.services.update_service as update_service
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import ROLE_ADMIN_ETAB, ROLE_DIRECTEUR, ROLE_SUPER_ADMIN, User
+from yelen_notes.paths import build_runtime_paths
 from yelen_notes.security import ensure_user_role_synced
-from yelen_notes.services.license_service import CLIENT_LICENSE_FILENAME
+from yelen_notes.services.license_service import (
+    CLIENT_LICENSE_FILENAME,
+    PUBLISHER_PUB_FILENAME,
+    DEFAULT_PUBLISHER_N_HEX,
+    regenerate_publisher_keypair,
+)
 from yelen_notes.services.update_signature import (
     UPDATE_PAYLOAD_NAME,
     UPDATE_SIGNATURE_NAME,
@@ -232,6 +238,23 @@ def _make_frozen_update_zip(
     return stream.getvalue()
 
 
+def test_frozen_update_allows_only_a_valid_replacement_publisher_key(app):
+    paths = app.config["RUNTIME_PATHS"]
+    public_path = paths.config_dir / PUBLISHER_PUB_FILENAME
+    public_doc = json.loads(public_path.read_text(encoding="utf-8"))
+    allowed = _make_frozen_update_zip(extra={
+        f"YELEN-NOTES/config/{PUBLISHER_PUB_FILENAME}": json.dumps(public_doc).encode("utf-8"),
+    })
+    assert inspect_frozen_update_zip(allowed) == ("1.5.1", "YELEN-NOTES/")
+
+    compromised_doc = dict(public_doc, key_id="YELEN-PUB-2026", n_hex=DEFAULT_PUBLISHER_N_HEX)
+    compromised = _make_frozen_update_zip(extra={
+        f"YELEN-NOTES/config/{PUBLISHER_PUB_FILENAME}": json.dumps(compromised_doc).encode("utf-8"),
+    })
+    with pytest.raises(UpdateError, match="compromise"):
+        inspect_frozen_update_zip(compromised)
+
+
 def test_frozen_update_package_validation_requires_complete_onedir_layout():
     package = _make_frozen_update_zip()
     assert inspect_frozen_update_zip(package) == ("1.5.1", "YELEN-NOTES/")
@@ -288,7 +311,14 @@ def test_prepare_frozen_update_stages_signed_distribution_and_preserves_local_co
     public_path = paths.config_dir / "ovicloud_update_pub.pem"
     private_key = Ed25519PrivateKey.generate()
     public_path.write_bytes(public_key_pem(private_key.public_key()))
-    payload = _make_frozen_update_zip("1.5.1")
+    replacement_paths = build_runtime_paths(data_dir_override=tmp_path / "replacement-key-data")
+    replacement_paths = replace(replacement_paths, config_dir=tmp_path / "replacement-key-config")
+    regenerate_publisher_keypair(replacement_paths)
+    replacement_public_key = (replacement_paths.config_dir / PUBLISHER_PUB_FILENAME).read_bytes()
+    payload = _make_frozen_update_zip(
+        "1.5.1",
+        extra={f"YELEN-NOTES/config/{PUBLISHER_PUB_FILENAME}": replacement_public_key},
+    )
     bundle = create_signed_update_bundle(payload, version="1.5.1", private_key=private_key)
     monkeypatch.setattr(
         "yelen_notes.services.update_service.create_safe_backup",
@@ -310,6 +340,7 @@ def test_prepare_frozen_update_stages_signed_distribution_and_preserves_local_co
     assert (prepared.stage_directory / "config" / "yelen_notes.ini").read_bytes() == local_ini
     assert (prepared.stage_directory / "config" / "yelen_deployment_edition.json").read_bytes() == deployment_key
     assert (prepared.stage_directory / "config" / CLIENT_LICENSE_FILENAME).read_bytes() == client_license
+    assert (prepared.stage_directory / "config" / PUBLISHER_PUB_FILENAME).read_bytes() == replacement_public_key
     assert (paths.program_root / "YelenNotes.exe").read_bytes() == b"old executable"
 
 
@@ -780,10 +811,11 @@ def test_signed_frozen_bundle_is_available_for_manual_import_without_relicensing
     assert calls["schedule"][2]["port"] > 0
 
 
-def test_frozen_release_builder_excludes_machine_config_and_validates_atomically(tmp_path):
+def test_frozen_release_builder_excludes_machine_config_and_validates_atomically(tmp_path, app):
     onedir = tmp_path / "dist" / "YELEN-NOTES"
     (onedir / "_internal" / "resources" / "templates").mkdir(parents=True)
     (onedir / "config").mkdir()
+    shutil.copy2(app.config["RUNTIME_PATHS"].config_dir / PUBLISHER_PUB_FILENAME, onedir / "config" / PUBLISHER_PUB_FILENAME)
     (onedir / "YelenNotes.exe").write_bytes(b"exe")
     (onedir / "_internal" / "VERSION.txt").write_text("1.5.2\n", encoding="utf-8")
     (onedir / "_internal" / "resources" / "templates" / "base.html").write_text("ok", encoding="utf-8")
@@ -798,6 +830,7 @@ def test_frozen_release_builder_excludes_machine_config_and_validates_atomically
     with zipfile.ZipFile(output) as archive:
         names = archive.namelist()
     assert "YELEN-NOTES/YelenNotes.exe" in names
-    assert not any("/config/" in name for name in names)
+    assert f"YELEN-NOTES/config/{PUBLISHER_PUB_FILENAME}" in names
+    assert {name for name in names if "/config/" in name} == {f"YELEN-NOTES/config/{PUBLISHER_PUB_FILENAME}"}
     with pytest.raises(ValueError, match="existe déjà"):
         build_payload(onedir, output)

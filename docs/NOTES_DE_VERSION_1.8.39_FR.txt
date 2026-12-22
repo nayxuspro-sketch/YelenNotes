@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.39 — rotation compatible des clés de licence
+
+- Distribue la clé publique de remplacement du Super Admin dans une mise à jour Windows signée.
+- Préserve la compatibilité des licences historiques grâce à l’import de l’allowlist signée préparée séparément.
+- N’inclut jamais la clé privée de licence dans le paquet client.
+- La mise à jour ne modifie pas les données scolaires; testez d’abord sur une copie et vérifiez les licences avant le déploiement général.
+- N’émettez/reprenez les licences qu’après activation de la nouvelle clé sur le Super Admin et validation des postes clients concernés.
+
+Paquet de mise à jour Windows destiné aux installations existantes compatibles, pas à une nouvelle installation.

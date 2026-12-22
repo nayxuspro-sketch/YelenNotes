@@ -24,6 +24,25 @@ def build_flask_config(
     except (ValueError, TypeError):
         trusted_proxy_hops = 0
 
+    try:
+        lease_days = max(1, min(30, ini_cfg.getint("licensing", "lease_days", fallback=30)))
+    except (ValueError, TypeError):
+        lease_days = 30
+    try:
+        negative_lease_hours = max(1, min(6, ini_cfg.getint("licensing", "negative_lease_hours", fallback=6)))
+    except (ValueError, TypeError):
+        negative_lease_hours = 6
+    try:
+        authority_rate_limit = max(1, min(1000, ini_cfg.getint("licensing", "authority_rate_limit", fallback=20)))
+    except (ValueError, TypeError):
+        authority_rate_limit = 20
+    try:
+        authority_rate_window_seconds = max(
+            60, min(86400, ini_cfg.getint("licensing", "authority_rate_window_seconds", fallback=900))
+        )
+    except (ValueError, TypeError):
+        authority_rate_window_seconds = 900
+
     sqlite_uri = f"sqlite:///{Path(paths.db_path).as_posix()}"
     from yelen_notes.services.database_engine_service import load_database_settings, postgres_url
 
@@ -38,6 +57,14 @@ def build_flask_config(
         "APP_VERSION": get_app_version(paths.program_root),
         "SCHEMA_VERSION": SCHEMA_VERSION,
         "SERVER_MODE": server_mode,
+        # La synchronisation des baux reste inactive par défaut pour préserver les installations existantes.
+        "LICENSE_AUTHORITY_URL": ini_cfg.get("licensing", "authority_url", fallback="").strip(),
+        "LICENSE_AUTHORITY_ENABLED": ini_cfg.getboolean("licensing", "authority_enabled", fallback=False),
+        "LICENSE_LEASE_ENABLED": ini_cfg.getboolean("licensing", "lease_enabled", fallback=False),
+        "LICENSE_LEASE_DAYS": lease_days,
+        "LICENSE_NEGATIVE_LEASE_HOURS": negative_lease_hours,
+        "LICENSE_AUTHORITY_RATE_LIMIT": authority_rate_limit,
+        "LICENSE_AUTHORITY_RATE_WINDOW_SECONDS": authority_rate_window_seconds,
         "IS_DEMO_MODE": paths.is_demo_mode,
         "RUNTIME_PATHS": paths,
         "SECRET_KEY": secret_key,

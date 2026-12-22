@@ -41,6 +41,7 @@ from yelen_notes.models import (
     LICENSE_TYPES,
 )
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.license_clock_guard import license_clock_is_trusted
 
 # Clé publique RSA-2048 éditeur par défaut (2048 bits, e = 65537)
 DEFAULT_PUBLISHER_E = 65537
@@ -61,6 +62,10 @@ _PKCS1_SHA256_DER_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420
 DEPLOYMENT_KEY_FILENAME = "yelen_deployment_edition.json"
 PUBLISHER_PUB_FILENAME = "yelen_publisher_pub.json"
 CLIENT_LICENSE_FILENAME = "yelen_license.ylic"
+# This public modulus and key ID were shipped in the public repository. The modulus check is
+# authoritative because key_id is editable metadata and must not be sufficient to bypass the block.
+COMPROMISED_PUBLISHER_KEY_IDS = frozenset({"YELEN-PUB-2026"})
+COMPROMISED_PUBLISHER_MODULI = frozenset({int(DEFAULT_PUBLISHER_N_HEX, 16)})
 
 LICENSE_TYPE_LABELS: dict[str, str] = {
     LICENSE_MONOPOSTE: "Licence Monoposte (poste unique local)",
@@ -493,6 +498,34 @@ def _load_valid_deployment_private_key(paths: RuntimePaths) -> tuple[int, int, i
         return None
 
 
+def load_deployment_private_key_for_signing(paths: RuntimePaths) -> tuple[int, int, int, str]:
+    """Load a valid deployment key only if it is not known to be compromised."""
+    private = _load_valid_deployment_private_key(paths)
+    if private is None:
+        raise LicenseError("Clé privée de déploiement absente ou invalide.")
+    if private[3] in COMPROMISED_PUBLISHER_KEY_IDS or private[0] in COMPROMISED_PUBLISHER_MODULI:
+        raise LicenseError(
+            "Émission bloquée : la clé de signature actuelle doit être considérée comme compromise. "
+            "Préparez la rotation compatible des licences avant toute nouvelle signature."
+        )
+    return private
+
+
+def is_deployment_signing_key_compromised(paths: RuntimePaths) -> bool:
+    """Return true when the installed valid deployment key is on the compromised-key list."""
+    private = _load_valid_deployment_private_key(paths)
+    return bool(
+        private
+        and (private[3] in COMPROMISED_PUBLISHER_KEY_IDS or private[0] in COMPROMISED_PUBLISHER_MODULI)
+    )
+
+
+def publisher_key_is_compromised(paths: RuntimePaths) -> bool:
+    """Return true while the installed client trust key is the exposed legacy public key."""
+    public_n, _public_e, key_id = load_publisher_public_key(paths)
+    return key_id in COMPROMISED_PUBLISHER_KEY_IDS or public_n in COMPROMISED_PUBLISHER_MODULI
+
+
 def is_deployment_edition(paths: RuntimePaths, *, force_client: bool = False) -> bool:
     """Indique si cette instance est la Version de Déploiement authentique du Super Admin."""
     if force_client:
@@ -513,13 +546,17 @@ def generate_signed_license(
     machine_fingerprint: str,
     expires_at: date | None = None,
     serial: str | None = None,
+    updates_entitled: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
     """Signe une licence Monoposte ou Multiposte Réseau liée à l'empreinte unique d'un ordinateur."""
-    priv = _load_valid_deployment_private_key(paths)
-    if priv is None:
-        raise LicenseError(
-            "Émission impossible : seule la Version de Déploiement du Super Admin détient la clé privée de signature."
-        )
+    try:
+        priv = load_deployment_private_key_for_signing(paths)
+    except LicenseError as exc:
+        if _load_valid_deployment_private_key(paths) is None:
+            raise LicenseError(
+                "Émission impossible : seule la Version de Déploiement du Super Admin détient la clé privée de signature."
+            ) from exc
+        raise
     n, _e, d, key_id = priv
 
     clean_type = (license_type or "").strip().upper()
@@ -542,6 +579,8 @@ def generate_signed_license(
         "issued_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "expires_at": expires_at.isoformat() if expires_at else None,
         "key_id": key_id,
+        # An absent rights object in earlier signed tokens continues to mean legacy behavior.
+        "rights": {"use": True, "updates": bool(updates_entitled)},
     }
     payload_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode(
         "utf-8"
@@ -562,6 +601,7 @@ def build_ylic_file_content(token: str, payload: dict[str, Any]) -> bytes:
         "machine_fingerprint": payload.get("machine_fingerprint"),
         "issued_at": payload.get("issued_at"),
         "expires_at": payload.get("expires_at"),
+        "rights": payload.get("rights"),
         "token": token,
     }
     return (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -603,12 +643,35 @@ def verify_license_token_signature(paths: RuntimePaths, raw_token_or_ylic: str) 
         raise LicenseError("Schéma de licence non supporté.")
 
     pub_n, pub_e, _ = load_publisher_public_key(paths)
-    if not _rsa_verify_sha256(payload_bytes, sig_bytes, pub_n, pub_e):
-        raise LicenseError("Signature cryptographique invalide : cette licence a été falsifiée ou n'a pas été émise par le Super Admin.")
+    signature_valid = _rsa_verify_sha256(payload_bytes, sig_bytes, pub_n, pub_e)
+    if not signature_valid:
+        # During/after key rotation, accept the exposed legacy key only for exact tokens listed
+        # in a manifest signed by the replacement public key. Never trust the old key alone.
+        legacy_n = int(DEFAULT_PUBLISHER_N_HEX, 16)
+        if not _rsa_verify_sha256(payload_bytes, sig_bytes, legacy_n, DEFAULT_PUBLISHER_E):
+            raise LicenseError("Signature cryptographique invalide : cette licence a été falsifiée ou n'a pas été émise par le Super Admin.")
+        try:
+            from yelen_notes.services.license_legacy_migration import legacy_license_is_allowlisted
+
+            if not legacy_license_is_allowlisted(paths, str(payload.get("serial") or ""), token):
+                raise LicenseError(
+                    "Cette ancienne licence doit être inscrite dans le fichier de migration signé par le Super Admin."
+                )
+        except ImportError as exc:
+            raise LicenseError("La validation de migration des anciennes licences est indisponible.") from exc
 
     lic_type = str(payload.get("license_type") or "")
     if lic_type not in LICENSE_TYPES:
         raise LicenseError("Type de licence inconnu dans le jeton signé.")
+    # Rights were introduced additively; keep accepting legacy tokens that have no such field.
+    if "rights" in payload:
+        rights = payload.get("rights")
+        if (
+            not isinstance(rights, dict)
+            or rights.get("use") is not True
+            or not isinstance(rights.get("updates"), bool)
+        ):
+            raise LicenseError("Droits de licence signés invalides.")
     normalize_machine_fingerprint(str(payload.get("machine_fingerprint") or ""))
     return token, payload
 
@@ -693,6 +756,8 @@ def evaluate_runtime_license(
     remote_addr: str | None = None,
     force_client: bool = False,
     fingerprint_override: str | None = None,
+    authority_url: str | None = None,
+    lease_enabled: bool = False,
 ) -> LicenseEvaluation:
     """Évalue l'état complet de la licence pour la machine courante et le mode d'exécution."""
     ident = get_machine_identity(fingerprint_override)
@@ -804,8 +869,33 @@ def evaluate_runtime_license(
             license_file_path=str(installed_file),
         )
 
-    # Expiration éventuelle
+    # Les licences à échéance, ainsi que les installations en mode bail, ne doivent pas pouvoir
+    # contourner l'expiration signée par un recul important de l'horloge locale.
     exp_raw = payload.get("expires_at")
+    if (exp_raw or authority_url or lease_enabled) and not license_clock_is_trusted(
+        paths,
+        serial=str(payload.get("serial") or ""),
+        machine_fingerprint=lic_fp,
+        issued_at=str(payload.get("issued_at") or ""),
+    ):
+        return LicenseEvaluation(
+            is_deployment_edition=False,
+            allowed=False,
+            status_code="CLOCK_ROLLBACK",
+            status_label="Date de l'ordinateur à vérifier",
+            reason=(
+                "L'horloge de cet ordinateur semble avoir reculé de plus de 24 heures. "
+                "Rétablissez la date et l'heure correctes de Windows, puis redémarrez l'application. "
+                "Si le message persiste, contactez le Super Admin pour renouveler la licence."
+            ),
+            current_machine_fingerprint=ident.fingerprint,
+            hostname=ident.hostname,
+            os_label=ident.os_label,
+            license_payload=payload,
+            license_file_path=str(installed_file),
+        )
+
+    # Expiration éventuelle
     if exp_raw:
         try:
             exp_date = date.fromisoformat(str(exp_raw))
@@ -873,12 +963,50 @@ def evaluate_runtime_license(
                 license_file_path=str(installed_file),
             )
 
+    success_reason = "Licence authentique et conforme à l'empreinte matérielle de cet ordinateur."
+    if authority_url or lease_enabled:
+        try:
+            from yelen_notes.services.license_lease_service import evaluate_authority_lease
+
+            lease_status, lease_reason, _from_network = evaluate_authority_lease(
+                paths,
+                authority_url,
+                raw_content,
+                payload,
+            )
+        except Exception:
+            lease_status = "AUTHORITY_UNAVAILABLE"
+            lease_reason = "Impossible de vérifier le bail de licence auprès de l'autorité configurée."
+        if lease_status != "VALID":
+            status_labels = {
+                "REVOKED": "Licence révoquée par l'autorité",
+                "EXPIRED": "Bail de licence expiré",
+                "CLOCK_ROLLBACK": "Date de l'ordinateur à vérifier",
+                "AUTHORITY_UNAVAILABLE": "Bail signé indisponible",
+                "AUTHORITY_CONFIG_INVALID": "Configuration de l'autorité invalide",
+                "UNKNOWN": "Licence inconnue de l'autorité",
+                "INVALID": "Licence invalide selon l'autorité",
+            }
+            return LicenseEvaluation(
+                is_deployment_edition=False,
+                allowed=False,
+                status_code=lease_status,
+                status_label=status_labels.get(lease_status, "Bail de licence non valide"),
+                reason=lease_reason,
+                current_machine_fingerprint=ident.fingerprint,
+                hostname=ident.hostname,
+                os_label=ident.os_label,
+                license_payload=payload,
+                license_file_path=str(installed_file),
+            )
+        success_reason = f"{success_reason} {lease_reason}"
+
     return LicenseEvaluation(
         is_deployment_edition=False,
         allowed=True,
         status_code="VALID",
         status_label=LICENSE_TYPE_LABELS.get(lic_type, "Licence active"),
-        reason="Licence authentique et conforme à l'empreinte matérielle de cet ordinateur.",
+        reason=success_reason,
         current_machine_fingerprint=ident.fingerprint,
         hostname=ident.hostname,
         os_label=ident.os_label,

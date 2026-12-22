@@ -209,7 +209,13 @@ def create_app(
             "health_check",
             "licensing.activation_screen",
             "licensing.activate_submit",
+            "licensing.import_legacy_license_migration_file",
+            "admin.backups_manage",
+            "admin.download_backup",
             "licensing.download_machine_request",
+            "licensing.download_lease_request",
+            "licensing.import_lease_file",
+            "licensing.lease_authority_api",
         ):
             lic_eval = evaluate_runtime_license(
                 paths,
@@ -217,9 +223,25 @@ def create_app(
                 remote_addr=get_client_ip(),
                 force_client=bool(app.config.get("FORCE_CLIENT_EDITION", False)),
                 fingerprint_override=app.config.get("TEST_MACHINE_FINGERPRINT_OVERRIDE"),
+                authority_url=str(app.config.get("LICENSE_AUTHORITY_URL") or "").strip() or None,
+                lease_enabled=bool(app.config.get("LICENSE_LEASE_ENABLED", False)),
             )
             g.runtime_license_evaluation = lic_eval
-            if not lic_eval.allowed:
+            recoverable_login_statuses = {
+                "EXPIRED",
+                "REVOKED",
+                "CLOCK_ROLLBACK",
+                "AUTHORITY_UNAVAILABLE",
+                "AUTHORITY_CONFIG_INVALID",
+                "UNKNOWN",
+                "INVALID",
+            }
+            recovery_login = (
+                ep == "auth.login"
+                and lic_eval.status_code in recoverable_login_statuses
+                and User.query.count() > 0
+            )
+            if not lic_eval.allowed and not recovery_login:
                 if is_ajax_or_json_request():
                     return (
                         jsonify(
@@ -233,10 +255,16 @@ def create_app(
                     )
                 return redirect(url_for("licensing.activation_screen"))
 
+        # Public, signed-license challenge endpoint is stateless and must remain callable
+        # before the school account wizard; it authenticates requests by the license signature.
+        if ep in {"licensing.lease_authority_api", "licensing.download_lease_request", "licensing.import_lease_file"}:
+            return None
+
         sec_resp = enforce_session_security()
         if sec_resp is not None:
             return sec_resp
-        feature_code = feature_for_endpoint(ep)
+        recovery_endpoints = {"admin.backups_manage", "admin.download_backup"}
+        feature_code = None if ep in recovery_endpoints else feature_for_endpoint(ep)
         card_module_parent_disabled = (
             ep.startswith("student_cards.")
             and getattr(current_user, "is_authenticated", False)
