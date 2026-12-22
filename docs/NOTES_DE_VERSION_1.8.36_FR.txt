@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.36
+
+- Réorganise progressivement les blueprints Flask en modules métier pour faciliter leur maintenance.
+- Conserve les façades d’import historiques, les routes, les endpoints et les points de remplacement utilisés par les extensions et les tests.
+- Ne modifie pas volontairement les fonctions offertes aux utilisateurs, les permissions ni le schéma de la base de données.
+- Validation automatisée : 263 tests réussis sur Python 3.12.
+
+Cette note prépare la version 1.8.36. La publication du paquet Windows signé dépend encore de la réussite du workflow de publication et, le cas échéant, de l’approbation de l’environnement de release protégé.
