@@ -1,0 +1,11 @@
+OviCloud Notes v1.8.38 — mise à jour corrective de sécurité
+
+- Bloque l’émission et le renouvellement de licences/baux avec l’ancienne clé de signature exposée.
+- Préserve le comportement des licences existantes pendant la première étape corrective; aucune donnée scolaire n’est supprimée ni modifiée.
+- Ajoute un mécanisme de préparation hors ligne d’une nouvelle paire et d’une allowlist signée limitée aux jetons historiques exacts.
+- Ajoute l’import de l’allowlist sur les postes clients après installation d’une mise à jour officielle contenant la nouvelle clé publique.
+- Ajoute une validation stricte et un test du préparateur de rotation; la préparation ne modifie pas l’installation ni le registre.
+- La rotation réelle n’est pas effectuée par cette release. Ne reprenez pas l’émission avant d’avoir suivi la procédure du guide de migration et vérifié les licences sur les postes concernés.
+- Aucune communication permanente avec une autorité n’est activée; le réseau reste opt-in.
+
+Le paquet Windows signé v1.8.38 est réservé à la mise à jour d’une installation compatible, pas à une nouvelle installation. Attendez sa publication officielle par le workflow de signature protégé.

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+from dataclasses import replace
 import shutil
 
 from yelen_notes import create_app
@@ -12,6 +13,7 @@ from yelen_notes.services.license_service import (
     evaluate_runtime_license,
     generate_signed_license,
     install_license_on_machine,
+    regenerate_publisher_keypair,
 )
 
 
@@ -85,6 +87,8 @@ def test_backdating_before_signed_issue_time_is_denied_on_first_run(tmp_path):
 def test_runtime_license_reports_clock_rollback_for_expiring_license(tmp_path):
     fingerprint = "YNM-ABCD-EF23-4567-89AB-CDEF"
     master_paths = build_runtime_paths(data_dir_override=tmp_path / "master-data")
+    master_paths = replace(master_paths, config_dir=tmp_path / "master-config")
+    regenerate_publisher_keypair(master_paths)
     client_config = tmp_path / "client" / "config"
     client_config.mkdir(parents=True)
     shutil.copy2(master_paths.config_dir / PUBLISHER_PUB_FILENAME, client_config / PUBLISHER_PUB_FILENAME)

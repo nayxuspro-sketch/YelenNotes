@@ -61,6 +61,7 @@
                     {% else %}
                         <span class="badge text-bg-danger">{{ lic_eval.status_label }}</span>
                     {% endif %}
+
                 </div>
 
                 <div class="card-body p-4">
@@ -190,6 +191,24 @@
                             </div>
                         </form>
                     </section>
+                    {% endif %}
+
+                    {% if license_migration_available %}
+                    <hr class="my-4">
+                    <details>
+                        <summary class="small fw-semibold" style="cursor: pointer;">Importer le fichier de transition des licences existantes</summary>
+                        <div class="pt-3">
+                            <p class="small text-muted">Après la mise à jour officielle contenant la nouvelle clé publique, importez le fichier signé de transition fourni par le Super administrateur. Il ne reconnaît que les licences déjà inscrites dans son registre; il ne change ni la licence installée ni les données scolaires.</p>
+                            <form method="post" action="{{ url_for('licensing.import_legacy_license_migration_file') }}" enctype="multipart/form-data">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <label class="form-label" for="license_migration_file">Fichier signé de transition (<code>.json</code>)</label>
+                                <div class="input-group">
+                                    <input type="file" id="license_migration_file" name="migration_file" accept=".json,application/json" class="form-control" required>
+                                    <button type="submit" class="btn btn-outline-primary">Vérifier et importer</button>
+                                </div>
+                            </form>
+                        </div>
+                    </details>
                     {% endif %}
                 </div>
             </div>

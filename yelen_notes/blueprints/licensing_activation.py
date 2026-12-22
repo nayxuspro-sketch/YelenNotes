@@ -6,12 +6,14 @@ from yelen_notes.blueprints.licensing_context import (
     _current_license_eval,
 )
 from yelen_notes.extensions import csrf
-from yelen_notes.services.license_service import get_client_license_paths
+from yelen_notes.services.license_service import get_client_license_paths, publisher_key_is_compromised
+from yelen_notes.services.license_legacy_migration import import_legacy_license_allowlist
 from yelen_notes.services.license_lease_service import (
     create_lease_request,
     import_lease_response,
     issue_license_lease,
 )
+from yelen_notes.services.license_authority_rate_limit import allow_authority_request
 
 
 def _lease_feature_enabled() -> bool:
@@ -32,7 +34,30 @@ def activation_screen():
             str(current_app.config.get("LICENSE_AUTHORITY_URL") or "").strip()
             or current_app.config.get("LICENSE_LEASE_ENABLED", False)
         ),
+        license_migration_available=not publisher_key_is_compromised(current_app.config["RUNTIME_PATHS"]),
     )
+
+
+@licensing_bp.route("/licence/migration/importer", methods=["POST"])
+def import_legacy_license_migration_file():
+    """Install a replacement-key-signed allowlist after the new public key is provisioned."""
+    paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
+    if publisher_key_is_compromised(paths):
+        abort(404)
+    uploaded = request.files.get("migration_file")
+    if uploaded is None or not uploaded.filename:
+        flash("Choisissez le fichier signé de migration des licences.", "warning")
+        return redirect(url_for("licensing.activation_screen"))
+    try:
+        raw = uploaded.read(16 * 1024 * 1024 + 1)
+        if len(raw) > 16 * 1024 * 1024:
+            raise ValueError("Le fichier de migration dépasse 16 Mio.")
+        imported_count = import_legacy_license_allowlist(paths, raw)
+    except (OSError, ValueError, TypeError) as exc:
+        flash(f"Fichier de migration refusé : {exc}", "danger")
+        return redirect(url_for("licensing.activation_screen"))
+    flash(f"Migration de confiance importée : {imported_count} licence(s) existante(s) reconnue(s).", "success")
+    return redirect(url_for("licensing.activation_screen"))
 
 
 @licensing_bp.route("/licence/demande-activation.req", methods=["GET"])
@@ -72,6 +97,16 @@ def lease_authority_api():
         force_client=bool(current_app.config.get("FORCE_CLIENT_EDITION", False)),
     ):
         abort(404)
+    allowed, retry_after = allow_authority_request(
+        request.remote_addr,
+        limit=current_app.config.get("LICENSE_AUTHORITY_RATE_LIMIT", 20),
+        window_seconds=current_app.config.get("LICENSE_AUTHORITY_RATE_WINDOW_SECONDS", 900),
+    )
+    if not allowed:
+        response = jsonify({"ok": False, "error": "Trop de demandes. Réessayez plus tard."})
+        response.status_code = 429
+        response.headers["Retry-After"] = str(retry_after)
+        return response
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get("license_token"), str) or not isinstance(data.get("nonce"), str):
         return jsonify({"ok": False, "error": "Requête de bail invalide."}), 400

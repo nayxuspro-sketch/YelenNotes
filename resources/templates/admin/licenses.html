@@ -23,6 +23,13 @@
     </div>
 </div>
 
+{% if is_deployment_edition and signing_key_compromised %}
+<div class="alert alert-danger" role="alert">
+    <div class="fw-semibold">Signature temporairement bloquée — clé à remplacer</div>
+    <div class="small">La clé installée est connue comme compromise. N'émettez pas de nouvelles licences ou de baux et ne régénérez pas la paire avant la migration compatible. Les licences déjà installées et les données scolaires restent inchangées.</div>
+</div>
+{% endif %}
+
 <!-- Bandeau KPI Synthétique -->
 <div class="row g-3 mb-4">
     <div class="col-md-5">
@@ -104,7 +111,9 @@
                 <span>Générer une licence liée à l'empreinte d'un ordinateur</span>
             </div>
             <div class="card-body">
-                {% if is_deployment_edition %}
+                {% if is_deployment_edition and signing_key_compromised %}
+                <div class="alert alert-warning mb-0">L'émission est bloquée jusqu'à la rotation compatible de la clé. Les licences existantes ne sont pas modifiées.</div>
+                {% elif is_deployment_edition %}
                 <form method="post" action="{{ url_for('licensing.issue_license') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
@@ -283,6 +292,9 @@
                     <details>
                         <summary class="small text-muted" style="cursor: pointer;">Options cryptographiques avancées (Clé maîtresse {{ pub_key_id }})</summary>
                         <div class="mt-2">
+                            {% if signing_key_compromised %}
+                            <p class="small text-danger mb-0">Régénération verrouillée : elle invaliderait les licences existantes sans préparation de migration.</p>
+                            {% else %}
                             <form method="post"
                                   action="{{ url_for('licensing.regenerate_keys') }}"
                                   onsubmit="return confirm('Attention : régénérer la paire de clés RSA-2048 invalidera la vérification avec les anciens Kits Clients. Continuer ?');">
@@ -291,6 +303,7 @@
                                     Régénérer la paire de clés RSA-2048 de l'éditeur
                                 </button>
                             </form>
+                            {% endif %}
                         </div>
                     </details>
                 </div>

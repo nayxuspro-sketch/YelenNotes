@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.37** est publiée avec un paquet Windows signé destiné à la mise à jour d’installations compatibles. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version corrective **v1.8.38** est en préparation; son paquet Windows signé sera disponible après publication officielle. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md).
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -39,7 +39,8 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **Matrice RBAC plus lisible :** les en-têtes d'action restent visibles au défilement vertical et la colonne des modules reste fixe au défilement horizontal pour faciliter le réglage des permissions.
 - **Permissions de notes plus granulaires :** l'impression des fiches vierges peut être autorisée séparément de la consultation et de la saisie des notes, avec contrôle du bouton et de la route côté serveur.
 - **Mises à jour applicatives :** le rôle Directeur peut vérifier les versions officielles et installer les paquets signés, avec permissions RBAC distinctes et contrôle de licence; l’Administrateur d’établissement ne reçoit pas ces droits par défaut.
-- **Baux de licence opt-in :** renouvellement HTTPS ou échange hors ligne par fichiers signés, cache lié au poste, et droit de mise à jour séparé; le mode reste désactivé par défaut et requiert une autorité configurée.
+- **Migration corrective des licences :** bloque les nouvelles signatures avec la clé exposée, conserve les licences déjà installées et prépare une transition signée vers une nouvelle clé; la rotation reste une opération Super Admin en plusieurs étapes.
+- **Baux de licence opt-in :** renouvellement HTTPS occasionnel ou échange hors ligne par fichiers signés; aucune connexion permanente n'est requise. L'autorité n'est pas hébergée par la release et le mode reste désactivé par défaut. **N'utilisez pas la clé de signature actuellement suivie dans le dépôt public pour émettre de nouvelles licences ou de nouveaux baux**; sa rotation compatible reste à effectuer. Ne désactivez pas les installations existantes. Les options gratuites sont expliquées dans le [guide d'hébergement sans frais](docs/HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md).
 
 ---
 

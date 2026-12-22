@@ -703,6 +703,7 @@ def enforce_session_security() -> Any:
             "health_check",
             "licensing.activation_screen",
             "licensing.activate_submit",
+            "licensing.import_legacy_license_migration_file",
             "licensing.download_machine_request",
             "licensing.download_lease_request",
             "licensing.import_lease_file",

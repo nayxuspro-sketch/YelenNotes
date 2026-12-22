@@ -209,6 +209,7 @@ def create_app(
             "health_check",
             "licensing.activation_screen",
             "licensing.activate_submit",
+            "licensing.import_legacy_license_migration_file",
             "admin.backups_manage",
             "admin.download_backup",
             "licensing.download_machine_request",

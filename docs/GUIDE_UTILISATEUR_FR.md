@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.37
+# Guide utilisateur — OviCloud Notes v1.8.38
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.37. La release v1.8.37 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.38. La release v1.8.38 sera disponible après publication officielle; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -225,7 +225,9 @@ Le nombre de jours restants apparaît en permanence dans la barre supérieure de
 
 ### Renouvellement par bail signé (si activé par l'administrateur)
 
-Les installations configurées pour utiliser les baux vérifient périodiquement l'autorité de licences et conservent le dernier bail signé valide pour un usage hors ligne. La durée par défaut est de 30 jours; la politique peut la réduire. Une machine déconnectée ne peut pas recevoir une révocation distante avant sa prochaine synchronisation ou l'import d'un fichier signé.
+Les baux sont facultatifs : ils ne s'activent que si le Super administrateur configure l'installation. Le poste ne doit pas rester connecté en permanence. Avec un bail valide, il peut fonctionner hors ligne jusqu'à l'échéance (30 jours au maximum; la politique peut réduire cette durée). Une révocation ne parvient à un poste isolé qu'à sa prochaine synchronisation ou à l'import d'une réponse signée.
+
+**Option simple sans abonnement (après rotation des clés) :** si aucune autorité HTTPS n'est hébergée, le Super administrateur peut traiter les demandes par échange de fichiers JSON signés, au moyen d'une clé USB. Cela ne demande ni hébergement payant ni connexion Internet sur le poste scolaire. Pour le moment, n'émettez pas de nouveau bail avec l'ancienne clé de signature; suivez l'avis dans [le guide de sécurité des baux](SECURITE_BAUX_LICENCE_HORS_LIGNE_FR.md). Les installations existantes et leurs données restent en place pendant la préparation de la rotation.
 
 Si la section **Renouveler ou importer un bail signé hors ligne** apparaît dans l'écran d'activation :
 
@@ -253,4 +255,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.37 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.38 en préparation**

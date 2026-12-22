@@ -6,7 +6,7 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les guides courants sont actualisés pour OviCloud Notes v1.8.37, publiée avec un paquet de mise à jour signé. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les guides courants sont actualisés pour OviCloud Notes v1.8.38 corrective est en préparation; utilisez uniquement son paquet signé après publication officielle. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
@@ -18,6 +18,7 @@
 |---|---|
 | [Guide utilisateur](GUIDE_UTILISATEUR_FR.md) | Parcours quotidien : navigation, élèves, notes, bulletins, remédiation et sauvegardes. |
 | [Installation et déploiement](GUIDE_INSTALLATION_DEPLOIEMENT_FR.md) | Installation Windows, monoposte, serveur réseau local et configuration initiale. |
+| [Hébergement de l’autorité de licences sans frais](HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md) | Option d’auto-hébergement sans abonnement, HTTPS, échange USB et prérequis de sécurité. |
 | [README Windows](../README.txt) | Mémo rapide fourni avec le logiciel et commandes de lancement. |
 
 ## Fonctions pédagogiques et résultats

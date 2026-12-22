@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from yelen_notes.blueprints.licensing_context import *  # noqa: F401,F403
+from yelen_notes.services.license_service import is_deployment_signing_key_compromised
 
 
 @licensing_bp.route("/administration/licences/kit-client", methods=["GET"])
@@ -64,6 +65,13 @@ def regenerate_keys():
         paths, force_client=bool(current_app.config.get("FORCE_CLIENT_EDITION", False))
     ):
         abort(403)
+    if is_deployment_signing_key_compromised(paths):
+        flash(
+            "Rotation différée : préparez d'abord une migration compatible des licences existantes. "
+            "Ne régénérez pas la paire ici, car cela pourrait invalider les postes déjà installés.",
+            "danger",
+        )
+        return redirect(url_for("licensing.manage_licenses"))
     new_key_id = regenerate_publisher_keypair(paths)
     record_audit_log(
         "PUBLISHER_KEY_REGENERATE",
