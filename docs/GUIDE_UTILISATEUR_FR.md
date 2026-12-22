@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.34
+# Guide utilisateur — OviCloud Notes v1.8.36
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.34. La release v1.8.34 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.36. La release v1.8.36 est publiée; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -241,4 +241,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.34 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.36 publiée**
