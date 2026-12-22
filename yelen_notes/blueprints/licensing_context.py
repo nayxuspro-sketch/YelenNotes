@@ -102,6 +102,8 @@ def _current_license_eval():
         remote_addr=get_client_ip(),
         force_client=bool(current_app.config.get("FORCE_CLIENT_EDITION", False)),
         fingerprint_override=current_app.config.get("TEST_MACHINE_FINGERPRINT_OVERRIDE"),
+        authority_url=str(current_app.config.get("LICENSE_AUTHORITY_URL") or "").strip() or None,
+        lease_enabled=bool(current_app.config.get("LICENSE_LEASE_ENABLED", False)),
     )
 
 

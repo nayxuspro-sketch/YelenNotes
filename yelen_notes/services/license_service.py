@@ -514,6 +514,7 @@ def generate_signed_license(
     machine_fingerprint: str,
     expires_at: date | None = None,
     serial: str | None = None,
+    updates_entitled: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
     """Signe une licence Monoposte ou Multiposte Réseau liée à l'empreinte unique d'un ordinateur."""
     priv = _load_valid_deployment_private_key(paths)
@@ -543,6 +544,8 @@ def generate_signed_license(
         "issued_at": datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
         "expires_at": expires_at.isoformat() if expires_at else None,
         "key_id": key_id,
+        # An absent rights object in earlier signed tokens continues to mean legacy behavior.
+        "rights": {"use": True, "updates": bool(updates_entitled)},
     }
     payload_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode(
         "utf-8"
@@ -563,6 +566,7 @@ def build_ylic_file_content(token: str, payload: dict[str, Any]) -> bytes:
         "machine_fingerprint": payload.get("machine_fingerprint"),
         "issued_at": payload.get("issued_at"),
         "expires_at": payload.get("expires_at"),
+        "rights": payload.get("rights"),
         "token": token,
     }
     return (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -610,6 +614,15 @@ def verify_license_token_signature(paths: RuntimePaths, raw_token_or_ylic: str) 
     lic_type = str(payload.get("license_type") or "")
     if lic_type not in LICENSE_TYPES:
         raise LicenseError("Type de licence inconnu dans le jeton signé.")
+    # Rights were introduced additively; keep accepting legacy tokens that have no such field.
+    if "rights" in payload:
+        rights = payload.get("rights")
+        if (
+            not isinstance(rights, dict)
+            or rights.get("use") is not True
+            or not isinstance(rights.get("updates"), bool)
+        ):
+            raise LicenseError("Droits de licence signés invalides.")
     normalize_machine_fingerprint(str(payload.get("machine_fingerprint") or ""))
     return token, payload
 
@@ -694,6 +707,8 @@ def evaluate_runtime_license(
     remote_addr: str | None = None,
     force_client: bool = False,
     fingerprint_override: str | None = None,
+    authority_url: str | None = None,
+    lease_enabled: bool = False,
 ) -> LicenseEvaluation:
     """Évalue l'état complet de la licence pour la machine courante et le mode d'exécution."""
     ident = get_machine_identity(fingerprint_override)
@@ -805,10 +820,10 @@ def evaluate_runtime_license(
             license_file_path=str(installed_file),
         )
 
-    # Les licences à échéance ne doivent pas pouvoir être prolongées par un recul important
-    # de l'horloge locale. Le contrôle reste best-effort et ne remplace pas un bail distant signé.
+    # Les licences à échéance, ainsi que les installations en mode bail, ne doivent pas pouvoir
+    # contourner l'expiration signée par un recul important de l'horloge locale.
     exp_raw = payload.get("expires_at")
-    if exp_raw and not license_clock_is_trusted(
+    if (exp_raw or authority_url or lease_enabled) and not license_clock_is_trusted(
         paths,
         serial=str(payload.get("serial") or ""),
         machine_fingerprint=lic_fp,
@@ -899,12 +914,50 @@ def evaluate_runtime_license(
                 license_file_path=str(installed_file),
             )
 
+    success_reason = "Licence authentique et conforme à l'empreinte matérielle de cet ordinateur."
+    if authority_url or lease_enabled:
+        try:
+            from yelen_notes.services.license_lease_service import evaluate_authority_lease
+
+            lease_status, lease_reason, _from_network = evaluate_authority_lease(
+                paths,
+                authority_url,
+                raw_content,
+                payload,
+            )
+        except Exception:
+            lease_status = "AUTHORITY_UNAVAILABLE"
+            lease_reason = "Impossible de vérifier le bail de licence auprès de l'autorité configurée."
+        if lease_status != "VALID":
+            status_labels = {
+                "REVOKED": "Licence révoquée par l'autorité",
+                "EXPIRED": "Bail de licence expiré",
+                "CLOCK_ROLLBACK": "Date de l'ordinateur à vérifier",
+                "AUTHORITY_UNAVAILABLE": "Bail signé indisponible",
+                "AUTHORITY_CONFIG_INVALID": "Configuration de l'autorité invalide",
+                "UNKNOWN": "Licence inconnue de l'autorité",
+                "INVALID": "Licence invalide selon l'autorité",
+            }
+            return LicenseEvaluation(
+                is_deployment_edition=False,
+                allowed=False,
+                status_code=lease_status,
+                status_label=status_labels.get(lease_status, "Bail de licence non valide"),
+                reason=lease_reason,
+                current_machine_fingerprint=ident.fingerprint,
+                hostname=ident.hostname,
+                os_label=ident.os_label,
+                license_payload=payload,
+                license_file_path=str(installed_file),
+            )
+        success_reason = f"{success_reason} {lease_reason}"
+
     return LicenseEvaluation(
         is_deployment_edition=False,
         allowed=True,
         status_code="VALID",
         status_label=LICENSE_TYPE_LABELS.get(lic_type, "Licence active"),
-        reason="Licence authentique et conforme à l'empreinte matérielle de cet ordinateur.",
+        reason=success_reason,
         current_machine_fingerprint=ident.fingerprint,
         hostname=ident.hostname,
         os_label=ident.os_label,

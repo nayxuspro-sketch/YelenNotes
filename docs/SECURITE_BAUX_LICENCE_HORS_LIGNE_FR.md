@@ -1,6 +1,6 @@
 # Décision technique — licences en ligne et fonctionnement hors ligne
 
-**Statut :** architecture retenue pour une mise en œuvre progressive. Ce document ne signifie pas que le service central ou le protocole de bail est déjà déployé.
+**Statut :** architecture retenue; un premier parcours opt-in de bail signé est maintenant présent dans le dépôt. L'hébergement central, la configuration de production et le déploiement client ne sont pas réalisés : la révocation distribuée n'est donc pas encore opérationnelle.
 
 ## Objectifs
 
@@ -18,27 +18,28 @@ Une réponse signée contient au minimum : le numéro de licence, l'empreinte du
 
 ## Politique de renouvellement proposée
 
-- Le client vérifie le statut au démarrage et au plus toutes les 24 heures lorsqu'il peut joindre l'autorité.
-- Un bail signé reste valable jusqu'à **30 jours** sans connexion. La révocation en ligne peut donc être différée au maximum jusqu'à la prochaine vérification; pour un poste complètement déconnecté, elle ne prend effet qu'après import d'un fichier signé ou échéance du bail.
+- En mode opt-in, le client vérifie l'autorité pendant l'évaluation de licence; un résultat réseau est réutilisé en mémoire pendant 15 minutes au plus. Le bail lui-même reste valable jusqu'à **30 jours** sans connexion par défaut.
+- La durée est configurable dans `[licensing] lease_days` (1 à 30 jours); les réponses négatives durent 1 à 6 heures (`negative_lease_hours`). La révocation en ligne peut être différée jusqu'à la prochaine synchronisation; un poste complètement déconnecté ne la reçoit qu'après import d'une réponse ou échéance du bail.
 - Un client sans bail valide ne reçoit pas un nouveau droit simplement parce que son horloge locale a été reculée. L'heure signée du serveur et le numéro de séquence sont conservés localement; le contrôle local reste une défense en profondeur, pas une horloge inviolable.
-- Les postes sans Internet renouvellent leur bail au moyen d'une demande `.yreq` et d'une réponse `.ylease` transférées par USB. Le client vérifie la signature, le poste, le nonce et la séquence; les fichiers non signés ou plus anciens sont refusés.
-- Les 30 jours sont une valeur de départ à valider avec les écoles pilotes. La durée devra être configurable par politique de licence, sans augmenter implicitement la durée d'un bail déjà émis.
+- Le parcours actuel utilise deux fichiers JSON transférables par USB : demande `demande_bail_yelen.json` puis réponse `reponse_bail_yelen.json`. La demande contient la licence et un nonce aléatoire; le client consomme le défi local après une réponse signée valide afin d'empêcher son rejeu sur ce poste.
+- Le client vérifie la signature RSA, le numéro de licence, l'empreinte, le nonce, la fenêtre temporelle et les droits. La durée maximale est contrôlée par le client; une configuration plus courte s'applique aux nouveaux baux sans prolonger rétroactivement les baux déjà émis.
+- La détection de séquence monotone multi-imports et le stockage protégé matériellement restent à développer. Le repère local d'horloge demeure best-effort et ne résiste pas à un administrateur capable de restaurer les fichiers.
 
 ## Droits distincts
 
 Le droit d'utiliser l'application et le droit d'installer une mise à jour sont séparés :
 
-1. Une échéance de maintenance ou un impayé de mises à jour suspend le droit de recevoir/appliquer des mises à jour; l'application existante continue à servir l'école.
-2. Une révocation explicite du droit d'utilisation peut limiter les opérations après le bail et le délai de grâce, mais garde accessibles l'activation, le renouvellement, le diagnostic et les fonctions nécessaires à la sauvegarde/export.
-3. Un paquet de mise à jour doit avoir sa signature éditeur **et** une autorisation de mise à jour liée au poste, au numéro de version et à l'empreinte du paquet. Les imports en ligne et hors ligne appliquent la même règle.
+1. Les nouveaux jetons de licence portent un droit signé `rights.updates` distinct du droit `rights.use`; le formulaire d'émission le laisse désactivé par défaut. En mode autorité, la page et l'application des mises à jour exigent ce droit; les licences historiques restent valides pour l'utilisation mais n'obtiennent pas implicitement ce droit lors de l'activation des baux.
+2. Une révocation explicite du droit d'utilisation est appliquée par la réponse signée après synchronisation, tout en gardant accessibles l'activation, le renouvellement, le diagnostic et les fonctions nécessaires à la sauvegarde/export.
+3. **À faire avant la mise en production :** l'autorisation de mise à jour doit aussi être liée au poste, au numéro de version et à l'empreinte du paquet. Aujourd'hui, les paquets conservent leur signature éditeur existante et le droit distinct est vérifié à l'entrée des routes de mise à jour; l'autorisation par paquet n'est pas encore implémentée.
 
 Aucun blocage ne doit effacer des données, désactiver les sauvegardes ou interrompre une migration en cours.
 
 ## Compatibilité et activation progressive
 
-- Les licences actuellement émises restent en mode historique et ne déclenchent aucun appel réseau nouveau.
-- Le nouveau format de licence/bail est activé seulement pour les nouvelles émissions ou après réémission par le Super Admin.
-- L'URL d'autorité est une configuration explicite; aucune adresse de serveur n'est codée en dur. Une configuration invalide est détectée au diagnostic avant activation pour éviter une coupure silencieuse.
+- Les licences actuellement émises restent acceptées par le vérificateur; sans URL d'autorité, elles ne déclenchent aucun appel réseau nouveau.
+- Le bail est opt-in par `[licensing] authority_url` sur le client. Les nouvelles émissions peuvent définir le droit de mise à jour; une licence historique continue d'autoriser l'utilisation, mais n'autorise pas les mises à jour une fois le mode autorité activé, sauf réémission explicite avec ce droit.
+- Le point d'émission `/licence/api/lease` reste désactivé par défaut et doit être activé séparément (`authority_enabled = true`) sur l'édition de déploiement. Aucune URL n'est codée en dur. Une URL invalide est refusée.
 - Le mode strict ne sera activé en production qu'après disponibilité du service HTTPS, tests de restauration et validation sur un poste pilote. Tant que l'autorité n'est pas déployée, la révocation distante n'est pas considérée comme opérationnelle.
 
 ## Sécurité et limites

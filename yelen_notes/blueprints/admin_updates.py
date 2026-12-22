@@ -1,6 +1,8 @@
 """Administration routes for updates."""
 
 from __future__ import annotations
+from functools import wraps
+from flask import g
 from yelen_notes.blueprints.admin_context import *  # noqa: F401,F403
 from yelen_notes.blueprints.admin_context import (
     check_online_update_for_route as check_online_update,
@@ -9,8 +11,30 @@ from yelen_notes.blueprints.admin_context import (
 )
 
 
+def update_entitlement_required(view_func):
+    """Apply distinct signed update rights only when the lease system is explicitly enabled.
+
+    Legacy installations without an authority URL retain their historical update behavior.
+    """
+    @wraps(view_func)
+    def wrapped(*args, **kwargs):
+        if (
+            str(current_app.config.get("LICENSE_AUTHORITY_URL") or "").strip()
+            or current_app.config.get("LICENSE_LEASE_ENABLED", False)
+        ):
+            evaluation = getattr(g, "runtime_license_evaluation", None)
+            payload = getattr(evaluation, "license_payload", None)
+            rights = payload.get("rights") if isinstance(payload, dict) else None
+            if not isinstance(rights, dict) or rights.get("updates") is not True:
+                abort(403, description="Cette licence autorise l'utilisation, mais pas la réception des mises à jour.")
+        return view_func(*args, **kwargs)
+
+    return wrapped
+
+
 @admin_bp.route("/mises-a-jour")
 @any_permission_required("online_updates.check", "online_updates.install", module="updates")
+@update_entitlement_required
 def updates_manage():
     can_check_updates = has_permission(current_user, "online_updates.check")
     can_install_updates = has_permission(current_user, "online_updates.install")
@@ -36,6 +60,7 @@ def updates_manage():
 
 @admin_bp.route("/mises-a-jour/appliquer-en-ligne", methods=["POST"])
 @permission_required("online_updates.install", module="updates")
+@update_entitlement_required
 def apply_online_update_route():
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
     current_version = str(current_app.config["APP_VERSION"])
@@ -122,6 +147,7 @@ def apply_online_update_route():
 
 @admin_bp.route("/mises-a-jour/importer", methods=["POST"])
 @permission_required("online_updates.install", module="updates")
+@update_entitlement_required
 def apply_offline_update_route():
     is_frozen = bool(getattr(sys, "frozen", False))
     paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]

@@ -704,6 +704,8 @@ def enforce_session_security() -> Any:
             "licensing.activation_screen",
             "licensing.activate_submit",
             "licensing.download_machine_request",
+            "licensing.download_lease_request",
+            "licensing.import_lease_file",
         )
     ):
         return None
