@@ -5,4 +5,4 @@ OviCloud Notes v1.8.36
 - Ne modifie pas volontairement les fonctions offertes aux utilisateurs, les permissions ni le schéma de la base de données.
 - Validation automatisée : 263 tests réussis sur Python 3.12.
 
-Cette note prépare la version 1.8.36. La publication du paquet Windows signé dépend encore de la réussite du workflow de publication et, le cas échéant, de l’approbation de l’environnement de release protégé.
+La version 1.8.36 est publiée avec le paquet Windows signé `ovicloud-update-v1.8.36.zip`. Ce paquet met à jour une installation existante compatible; ce n’est pas un installeur vierge.
