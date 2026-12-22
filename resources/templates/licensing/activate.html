@@ -108,6 +108,15 @@
                         </div>
                     </div>
 
+                    <div class="alert alert-secondary small mb-4">
+                        Les données scolaires et les fichiers ne sont jamais supprimés par un refus de licence.
+                        {% if current_user.is_authenticated %}
+                            Les administrateurs peuvent <a href="{{ url_for('admin.backups_manage') }}">ouvrir les sauvegardes et exporter une copie chiffrée</a> pendant la récupération.
+                        {% else %}
+                            <a href="{{ url_for('auth.login', next=url_for('admin.backups_manage')) }}">Connectez-vous pour accéder aux sauvegardes protégées</a> pendant la récupération.
+                        {% endif %}
+                    </div>
+
                     <!-- Étape 1 : Empreinte matérielle unique de cet ordinateur -->
                     <div class="border rounded p-3 mb-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -162,6 +171,25 @@
                             {{ icon('shield-check', 16) }} Vérifier l'empreinte et activer cet ordinateur
                         </button>
                     </form>
+                    {% endif %}
+
+                    {% if lease_feature_enabled and lic_eval.license_payload and not lic_eval.is_deployment_edition %}
+                    <hr class="my-4">
+                    <section aria-labelledby="lease-exchange-title">
+                        <h2 id="lease-exchange-title" class="h6 fw-semibold">Renouveler ou importer un bail signé hors ligne</h2>
+                        <p class="small text-muted mb-3">Téléchargez la demande depuis cet ordinateur, faites-la traiter par l'autorité de licences, puis importez le fichier de réponse signé. Le bail reste lié à ce poste.</p>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            <a class="btn btn-outline-primary" href="{{ url_for('licensing.download_lease_request') }}">{{ icon('download', 15) }} Télécharger la demande de bail</a>
+                        </div>
+                        <form method="post" action="{{ url_for('licensing.import_lease_file') }}" enctype="multipart/form-data">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <label class="form-label" for="lease_file">Fichier de réponse de bail (<code>.json</code>)</label>
+                            <div class="input-group">
+                                <input type="file" id="lease_file" name="lease_file" accept=".json,application/json" class="form-control" required>
+                                <button type="submit" class="btn btn-primary">Importer le bail signé</button>
+                            </div>
+                        </form>
+                    </section>
                     {% endif %}
                 </div>
             </div>

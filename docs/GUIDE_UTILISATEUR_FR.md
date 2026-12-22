@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.36
+# Guide utilisateur — OviCloud Notes v1.8.37
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.36. La release v1.8.36 est publiée; téléchargez uniquement les paquets des releases officielles.
+> Guide utilisateur OviCloud Notes v1.8.37. La release v1.8.37 est publiée; téléchargez uniquement les paquets des releases officielles.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -223,6 +223,18 @@ Conservez une copie séparée du serveur et vérifiez périodiquement qu'une res
 
 Le nombre de jours restants apparaît en permanence dans la barre supérieure de l'application. Une licence sans date d'expiration est indiquée comme telle. À partir de 15 jours avant l'échéance, un bandeau d'avertissement reste visible dans l'application; le jour d'échéance, il précise que c'est le dernier jour inclus. Si la licence a expiré, l'écran d'activation indique depuis combien de jours. Cet avertissement est affiché dans l'application; il ne s'agit pas d'un courriel ni d'un SMS. Pour renouveler, contactez l'administrateur de votre établissement ou le Super Admin selon votre procédure habituelle.
 
+### Renouvellement par bail signé (si activé par l'administrateur)
+
+Les installations configurées pour utiliser les baux vérifient périodiquement l'autorité de licences et conservent le dernier bail signé valide pour un usage hors ligne. La durée par défaut est de 30 jours; la politique peut la réduire. Une machine déconnectée ne peut pas recevoir une révocation distante avant sa prochaine synchronisation ou l'import d'un fichier signé.
+
+Si la section **Renouveler ou importer un bail signé hors ligne** apparaît dans l'écran d'activation :
+
+1. Sur le poste concerné, téléchargez le fichier de demande de bail JSON.
+2. Transmettez-le au Super Admin. Pour un site isolé, copiez-le sur USB; l'administrateur le traite dans **Administration → Licences** et renvoie la réponse signée.
+3. Sur le même poste, importez cette réponse dans l'écran d'activation. Ne modifiez pas les fichiers JSON et ne réutilisez pas une ancienne réponse : chaque réponse correspond à une demande.
+
+Sans cette section, le renouvellement suit la procédure historique de licence. En cas de refus ou de date incorrecte, l'écran d'activation et la voie de renouvellement restent accessibles; les données scolaires ne sont pas supprimées. Un administrateur déjà authentifié peut accéder aux sauvegardes et exporter une copie chiffrée pendant la récupération.
+
 ## 10. Mise à jour et dépannage
 
 La page **Administration & Sécurité → Mises à jour en ligne** permet de vérifier ou d'importer un paquet officiel hors ligne. Faites une sauvegarde vérifiée avant l'opération, ne forcez pas un retour vers une version antérieure et ne fermez pas le serveur avant la fin de l'installation.
@@ -241,4 +253,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.36 publiée**
+**Fin du guide utilisateur · OviCloud Notes v1.8.37 publiée**

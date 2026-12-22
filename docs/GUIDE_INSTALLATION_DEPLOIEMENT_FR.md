@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.36
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.37
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide de déploiement OviCloud Notes v1.8.36. La release signée v1.8.36 est publiée. Son asset `ovicloud-update-v1.8.36.zip` est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
+> Guide de déploiement OviCloud Notes v1.8.37. La release signée v1.8.37 est publiée. Son asset `ovicloud-update-v1.8.37.zip` est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.36.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
+1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.37.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -184,6 +184,7 @@ Utilisez les scripts d’une version officielle validée; ne produisez pas de pa
 2. Pour le format compilé, copiez **tout le dossier** `dist/YELEN-NOTES/` sur le disque local fixe de l’ordinateur de l’école; ne transmettez pas uniquement `YelenNotes.exe`. Pour le kit source, transmettez `dist/YelenNotes-Client-Ecole.zip`, puis extrayez-le sur le poste client.
 3. Au premier lancement, relevez l’empreinte matérielle affichée (ou téléchargez la demande d’activation) et transmettez-la au Super administrateur. Celui-ci émet la licence `.ylic` correspondant au poste et au mode choisi (monoposte ou multiposte réseau); importez cette licence sur le poste client pour le déverrouiller.
 4. La licence étant liée à l’ordinateur, ne déplacez pas le dossier client sur un autre PC après activation. Toute réinstallation ou migration matérielle doit être préparée avec le Super administrateur.
+5. Si la fonction de baux est activée dans la configuration de l'installation, le poste peut renouveler son bail par HTTPS ou par échange de fichiers JSON. Pour un site isolé, téléchargez la demande de bail depuis l'écran d'activation; le Super administrateur la traite dans **Administration → Licences** sur l'installation d'autorité, puis le poste importe la réponse signée. Gardez `lease_enabled = false` tant que la procédure n'a pas été validée; une machine hors ligne ne peut recevoir une révocation qu'à l'import d'une réponse ou à l'expiration de son bail.
 
 Si l’école utilise déjà un serveur multiposte central, installez l’application uniquement sur le serveur : les autres ordinateurs se connectent par navigateur à l’adresse du serveur et n’ont pas besoin du Kit Client ni d’une copie de l’application.
 
@@ -246,4 +247,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.36 publiée**
+**Fin du guide de déploiement · OviCloud Notes v1.8.37 publiée**

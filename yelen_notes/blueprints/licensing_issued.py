@@ -5,6 +5,7 @@ from yelen_notes.blueprints.licensing_context import *  # noqa: F401,F403
 from yelen_notes.blueprints.licensing_context import (
     _current_license_eval,
 )
+from yelen_notes.services.license_lease_service import export_lease_response
 
 
 @licensing_bp.route("/administration/licences", methods=["GET"])
@@ -80,6 +81,7 @@ def issue_license():
             beneficiary_name=beneficiary_name,
             machine_fingerprint=machine_fingerprint,
             expires_at=expires_date,
+            updates_entitled=request.form.get("updates_entitled") == "1",
         )
     except LicenseError as exc:
         flash(str(exc), "danger")
@@ -132,6 +134,37 @@ def issue_license():
         "success",
     )
     return redirect(url_for("licensing.manage_licenses"))
+
+
+@licensing_bp.route("/administration/licences/bail/exporter", methods=["POST"])
+@super_admin_only
+def export_signed_lease_file():
+    paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
+    if not is_deployment_edition(
+        paths, force_client=bool(current_app.config.get("FORCE_CLIENT_EDITION", False))
+    ):
+        flash("Seule la Version de Déploiement peut traiter une demande de bail.", "danger")
+        return redirect(url_for("licensing.manage_licenses"))
+    uploaded = request.files.get("lease_request")
+    if uploaded is None or not uploaded.filename:
+        flash("Choisissez le fichier de demande de bail reçu du poste client.", "warning")
+        return redirect(url_for("licensing.manage_licenses"))
+    try:
+        response_bytes = export_lease_response(
+            paths,
+            uploaded.read(64 * 1024 + 1),
+            lease_days=int(current_app.config.get("LICENSE_LEASE_DAYS", 30)),
+            negative_lease_hours=int(current_app.config.get("LICENSE_NEGATIVE_LEASE_HOURS", 6)),
+        )
+    except (OSError, ValueError, LicenseError) as exc:
+        flash(f"Demande de bail refusée : {exc}", "danger")
+        return redirect(url_for("licensing.manage_licenses"))
+    return send_file(
+        io.BytesIO(response_bytes),
+        mimetype="application/json",
+        as_attachment=True,
+        download_name="reponse_bail_yelen.json",
+    )
 
 
 @licensing_bp.route("/administration/licences/<int:lic_id>/telecharger", methods=["GET"])

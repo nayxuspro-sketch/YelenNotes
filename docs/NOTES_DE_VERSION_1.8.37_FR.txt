@@ -1,0 +1,13 @@
+OviCloud Notes v1.8.37
+
+- Ajoute un mécanisme opt-in de baux de licence RSA signés, liés à la licence et à l'empreinte du poste, avec renouvellement HTTPS et utilisation du dernier bail signé en mode hors ligne.
+- Ajoute un échange hors ligne par fichiers JSON de demande/réponse, nonce consommé à l'import et cache de bail local vérifié.
+- Ajoute des paramètres configurables pour l'autorité, l'activation locale des baux et leur durée (30 jours par défaut, maximum 30 jours).
+- Sépare le droit d'utilisation du droit de recevoir les mises à jour pour les nouvelles licences; les licences existantes restent compatibles et ne déclenchent aucun appel réseau sans opt-in.
+- Maintient une voie d'activation/renouvellement et l'accès authentifié aux sauvegardes chiffrées en cas d'expiration ou de révocation.
+- Conserve la détection locale best-effort du recul d'horloge.
+- Validation : 277 tests réussis localement; CI Python 3.12 réussie avant l'ajout du numéro de version.
+
+Limites : le service central HTTPS doit être hébergé et configuré séparément. Un poste déconnecté ne reçoit pas une révocation instantanée. La séquence monotone, la limitation de débit côté autorité et l'autorisation de mise à jour liée à chaque paquet/version restent à compléter.
+
+Le paquet de mise à jour Windows signé `ovicloud-update-v1.8.37.zip` ne doit être annoncé qu'après réussite du workflow de publication protégé. Il sert à mettre à jour une installation existante compatible, pas à installer une nouvelle école.

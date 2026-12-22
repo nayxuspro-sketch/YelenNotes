@@ -5,6 +5,20 @@ from yelen_notes.blueprints.licensing_context import *  # noqa: F401,F403
 from yelen_notes.blueprints.licensing_context import (
     _current_license_eval,
 )
+from yelen_notes.extensions import csrf
+from yelen_notes.services.license_service import get_client_license_paths
+from yelen_notes.services.license_lease_service import (
+    create_lease_request,
+    import_lease_response,
+    issue_license_lease,
+)
+
+
+def _lease_feature_enabled() -> bool:
+    return bool(
+        str(current_app.config.get("LICENSE_AUTHORITY_URL") or "").strip()
+        or current_app.config.get("LICENSE_LEASE_ENABLED", False)
+    )
 
 
 @licensing_bp.route("/licence/activation", methods=["GET"])
@@ -14,6 +28,10 @@ def activation_screen():
         "licensing/activate.html",
         lic_eval=lic_eval,
         server_mode=current_app.config.get("SERVER_MODE", "monoposte"),
+        lease_feature_enabled=bool(
+            str(current_app.config.get("LICENSE_AUTHORITY_URL") or "").strip()
+            or current_app.config.get("LICENSE_LEASE_ENABLED", False)
+        ),
     )
 
 
@@ -38,6 +56,81 @@ def download_machine_request():
         as_attachment=True,
         download_name=filename,
     )
+
+
+@licensing_bp.route("/licence/api/lease", methods=["POST"])
+@csrf.exempt
+def lease_authority_api():
+    """Point d'émission activé explicitement seulement sur le serveur d'autorité."""
+    if not current_app.config.get("LICENSE_AUTHORITY_ENABLED", False):
+        abort(404)
+    request.max_content_length = 64 * 1024
+    if request.content_length and request.content_length > 64 * 1024:
+        abort(413)
+    if not is_deployment_edition(
+        current_app.config["RUNTIME_PATHS"],
+        force_client=bool(current_app.config.get("FORCE_CLIENT_EDITION", False)),
+    ):
+        abort(404)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("license_token"), str) or not isinstance(data.get("nonce"), str):
+        return jsonify({"ok": False, "error": "Requête de bail invalide."}), 400
+    try:
+        envelope = issue_license_lease(
+            current_app.config["RUNTIME_PATHS"],
+            data["license_token"],
+            data["nonce"],
+            lease_days=int(current_app.config.get("LICENSE_LEASE_DAYS", 30)),
+            negative_lease_hours=int(current_app.config.get("LICENSE_NEGATIVE_LEASE_HOURS", 6)),
+        )
+    except (LicenseError, ValueError):
+        return jsonify({"ok": False, "error": "Licence ou défi invalide."}), 400
+    return jsonify(envelope)
+
+
+@licensing_bp.route("/licence/bail/demande", methods=["GET"])
+def download_lease_request():
+    if not _lease_feature_enabled():
+        abort(404)
+    paths: RuntimePaths = current_app.config["RUNTIME_PATHS"]
+    installed = next((candidate for candidate in get_client_license_paths(paths) if candidate.is_file()), None)
+    if installed is None:
+        flash("Installez d'abord une licence officielle avant de demander un bail.", "warning")
+        return redirect(url_for("licensing.activation_screen"))
+    try:
+        request_bytes = create_lease_request(paths, installed.read_text(encoding="utf-8"))
+    except (OSError, LicenseError, ValueError) as exc:
+        flash(f"Impossible de préparer la demande de bail : {exc}", "danger")
+        return redirect(url_for("licensing.activation_screen"))
+    return send_file(
+        io.BytesIO(request_bytes),
+        mimetype="application/json",
+        as_attachment=True,
+        download_name="demande_bail_yelen.json",
+    )
+
+
+@licensing_bp.route("/licence/bail/importer", methods=["POST"])
+def import_lease_file():
+    if not _lease_feature_enabled():
+        abort(404)
+    uploaded = request.files.get("lease_file")
+    if uploaded is None or not uploaded.filename:
+        flash("Choisissez le fichier de réponse de bail à importer.", "warning")
+        return redirect(url_for("licensing.activation_screen"))
+    try:
+        payload = import_lease_response(
+            current_app.config["RUNTIME_PATHS"],
+            uploaded.read(64 * 1024 + 1),
+        )
+    except (OSError, ValueError) as exc:
+        flash(f"Réponse de bail refusée : {exc}", "danger")
+        return redirect(url_for("licensing.activation_screen"))
+    if payload.get("status") == "VALID":
+        flash("Bail signé importé. Le dernier bail valide est disponible hors ligne.", "success")
+    else:
+        flash(f"L'autorité a répondu : {payload.get('status')}.", "warning")
+    return redirect(url_for("licensing.activation_screen"))
 
 
 @licensing_bp.route("/licence/activer", methods=["POST"])
