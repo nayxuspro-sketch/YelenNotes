@@ -42,6 +42,7 @@
 | Guide | À quoi il sert |
 |---|---|
 | [Santé du serveur local](GUIDE_UTILISATEUR_FR.md#10-mise-à-jour-et-dépannage) | Panneau de diagnostic du serveur, de la licence, des sauvegardes et de l’autodémarrage Windows (v1.8.41). |
+| [Assistant de reprise après incident](FONCTION_ASSISTANT_REPRISE_INCIDENT_FR.md) | MVP en branche de travail, non inclus dans le paquet publié v1.8.41; contrôles en lecture seule avant intervention manuelle. |
 | [Notes de version v1.8.41](NOTES_DE_VERSION_1.8.41_FR.txt) | Résumé des changements et limites du nouveau diagnostic. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |

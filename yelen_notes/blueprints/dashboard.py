@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from decimal import Decimal
 from datetime import datetime
+from pathlib import Path
 import time
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
@@ -15,6 +16,7 @@ from yelen_notes.models import (
     ROLE_ENSEIGNANT,
     AccountingEntry,
     AuditLog,
+    BackupRecord,
     CalculationPolicy,
     ClassEnrollment,
     EstablishmentSettings,
@@ -38,6 +40,7 @@ from yelen_notes.security import (
     user_can_access_establishment,
 )
 from yelen_notes.services.calculation_service import compute_period_class_results
+from yelen_notes.services.backup_service import run_active_database_integrity_check, verify_backup_archive
 from yelen_notes.services.license_feature_service import is_feature_enabled
 from yelen_notes.services.server_health_service import get_autostart_diagnostics
 
@@ -76,9 +79,64 @@ def _format_server_uptime(seconds: float) -> str:
     return f"{total_seconds} s"
 
 
+@dashboard_bp.route("/reprise")
+@login_required
+def recovery_assistant():
+    """Contrôles de reprise en lecture seule; aucune sauvegarde ou restauration n'est déclenchée."""
+    if is_strictly_scoped_parent(current_user) or not has_any_permission(
+        current_user, "settings.update", "settings.manage", "audit.view"
+    ):
+        abort(403)
+
+    paths = current_app.config["RUNTIME_PATHS"]
+    settings = EstablishmentSettings.get_singleton()
+    try:
+        database_ok, _database_message = run_active_database_integrity_check(paths)
+    except Exception:
+        database_ok = False
+
+    latest_backup = BackupRecord.query.order_by(
+        BackupRecord.created_at.desc(), BackupRecord.id.desc()
+    ).first()
+    latest_backup_at = latest_backup.created_at if latest_backup else None
+    backup_checked = False
+    backup_ok = False
+    if latest_backup:
+        try:
+            backup_path = Path(latest_backup.file_path)
+            if backup_path.is_file():
+                backup_checked = True
+                backup_ok = bool(verify_backup_archive(backup_path).is_valid)
+        except (OSError, ValueError):
+            backup_checked = False
+
+    server_port = current_app.config.get("SERVER_PORT") or 5000
+    try:
+        server_port = int(server_port)
+    except (TypeError, ValueError):
+        server_port = 5000
+
+    return render_template(
+        "dashboard/recovery.html",
+        database_ok=bool(database_ok),
+        database_engine=str(current_app.config.get("ACTIVE_DATABASE_ENGINE", "sqlite")).upper(),
+        backup_checked=backup_checked,
+        backup_ok=backup_ok,
+        latest_backup_at=latest_backup_at,
+        auto_backup_enabled=bool(settings.auto_backup_enabled),
+        last_auto_backup_at=settings.last_auto_backup_at,
+        autostart=get_autostart_diagnostics(),
+        server_mode=str(current_app.config.get("SERVER_MODE", "monoposte")),
+        server_port=server_port,
+        can_manage_backups=has_any_permission(current_user, "settings.update", "settings.manage"),
+        can_view_audit=has_permission(current_user, "audit.view"),
+    )
+
+
 @dashboard_bp.route("/")
 @permission_required("dashboard.view", module="dashboard")
 def index():
+
     if is_strictly_scoped_parent(current_user):
         return redirect(url_for("operations.parent_portal"))
 

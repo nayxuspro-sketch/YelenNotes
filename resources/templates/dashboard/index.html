@@ -140,6 +140,7 @@
         <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
             <span class="small text-muted">Contrôle effectué {{ server_health.checked_at | datetime_fr }}. La page chargée confirme que l’application répond.</span>
             <div class="ms-auto d-flex gap-2">
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('dashboard.recovery_assistant') }}">Assistant de reprise</a>
                 {% if can_perm('audit.view') %}
                 <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.audit_logs_view') }}">Diagnostic détaillé</a>
                 {% endif %}
