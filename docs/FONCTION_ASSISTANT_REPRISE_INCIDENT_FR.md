@@ -1,6 +1,6 @@
 # Assistant de reprise après incident — OviCloud Notes
 
-> **État :** MVP développé sur la branche de travail; pas encore inclus dans le paquet publié v1.8.41.
+> **État :** prévu pour la release v1.8.42; l’asset Windows sera disponible après validation du build signé.
 
 ## Objectif
 
