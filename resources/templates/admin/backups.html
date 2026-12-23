@@ -181,6 +181,10 @@
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">Vérifier</button>
                             </form>
+                            <form method="post" action="{{ url_for('admin.test_backup_restore_isolated', record_id=rec.id) }}" class="m-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success">Test isolé</button>
+                            </form>
                         </div>
                     </td>
                 </tr>

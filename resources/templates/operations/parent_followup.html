@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Fiche de suivi familial — {{ enrollment.student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="followup-page">
+    <div class="followup-actions no-print d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.parent_portal') }}">← Retour à l’espace parent</a>
+        <button class="btn btn-sm btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche</button>
+    </div>
+
+    <article class="followup-sheet">
+        <header class="followup-header">
+            <div>
+                <p class="followup-eyebrow">SUIVI SCOLAIRE · DOCUMENT DE DIALOGUE</p>
+                <h1>Fiche de suivi familial</h1>
+                <p class="followup-school">{{ school_settings.school_name or 'Établissement scolaire' }}</p>
+            </div>
+            <div class="followup-period">{{ period.name }}<small>{{ academic_class.school_year.label }}</small></div>
+        </header>
+
+        <section class="followup-identity" aria-label="Élève et classe">
+            <div><span>Élève</span><strong>{{ enrollment.student.full_name }}</strong></div>
+            <div><span>Classe</span><strong>{{ academic_class.name }}</strong></div>
+            <div><span>Période</span><strong>{{ period.name }}</strong></div>
+        </section>
+
+        <section class="followup-section">
+            <h2>Progrès observés</h2>
+            {% if followup.progress_points %}
+            <ul>{% for point in followup.progress_points %}<li>{{ point }}</li>{% endfor %}</ul>
+            {% elif followup.evaluated_subject_count %}
+            <p>Cette fiche ne relève pas de comparaison positive sur les matières évaluées. Encouragez les efforts et échangez avec l’enseignant pour contextualiser les résultats.</p>
+            {% else %}
+            <p>Aucune note numérique n’est disponible pour cette période. Aucun constat de progression n’est formulé.</p>
+            {% endif %}
+        </section>
+
+        <section class="followup-section">
+            <h2>Points à accompagner</h2>
+            {% if followup.focus_points %}
+            <div class="followup-focus-list">
+                {% for item in followup.focus_points %}
+                <div class="followup-focus">
+                    <h3>{{ item.subject_name }}</h3>
+                    <p class="followup-reason">Repère : {{ item.reason }}.</p>
+                    <p><strong>À la maison :</strong> {{ item.home_activity }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% elif followup.evaluated_subject_count %}
+            <p>Aucun point prioritaire ne ressort des repères de cette fiche. Continuez à encourager les apprentissages et les échanges avec l’école.</p>
+            {% else %}
+            <p>Les évaluations disponibles ne permettent pas encore de proposer un point d’accompagnement.</p>
+            {% endif %}
+        </section>
+
+        <section class="followup-section followup-next">
+            <h2>Prochaines étapes simples</h2>
+            <ol>{% for step in followup.next_steps %}<li>{{ step }}</li>{% endfor %}</ol>
+        </section>
+
+        <p class="followup-rules">{{ followup.rules_note }}</p>
+        <footer class="followup-footer">
+            <span>Cette fiche est un support de dialogue, pas une note ni un diagnostic.</span>
+            <span>École – Famille</span>
+        </footer>
+
+        {% if sms_preview %}
+        <section class="followup-sms no-print" aria-label="Message SMS court">
+            <h2>Message court à copier (aucune note transmise)</h2>
+            <p class="small text-muted">Le service SMS de l’établissement est configuré et ce compte a choisi les alertes de disponibilité. Le message ci-dessous est un brouillon neutre; il n’est pas envoyé depuis cette page.</p>
+            <textarea class="form-control" rows="2" readonly aria-label="Brouillon SMS">{{ sms_preview }}</textarea>
+        </section>
+        {% endif %}
+    </article>
+</div>
+
+<style>
+.followup-page{max-width:900px;margin:0 auto}.followup-sheet{padding:2rem 2.25rem;background:#fff;border:1px solid #d7e0e5;border-radius:1rem;box-shadow:0 12px 32px rgba(20,48,65,.08);color:#203847}.followup-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1.5rem;border-bottom:2px solid #d7e4e9;padding-bottom:1rem}.followup-eyebrow{font-size:.7rem;letter-spacing:.12em;font-weight:800;color:#4f7788;margin:0 0 .35rem}.followup-header h1{font-size:1.8rem;margin:0}.followup-school{margin:.35rem 0 0;color:#526874}.followup-period{min-width:120px;padding:.65rem .85rem;border:1px solid #c9d9df;border-radius:.6rem;text-align:center;font-weight:700}.followup-period small{display:block;font-weight:500;color:#637985}.followup-identity{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.75rem;padding:1rem 0;border-bottom:1px solid #dce5e9}.followup-identity div{display:flex;flex-direction:column;gap:.15rem}.followup-identity span{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:#647984}.followup-section{margin-top:1.1rem}.followup-section h2,.followup-sms h2{font-size:1.05rem;font-weight:750;color:#193e53;margin:0 0 .55rem}.followup-section p,.followup-section li{line-height:1.5}.followup-section ul,.followup-section ol{padding-left:1.25rem;margin-bottom:0}.followup-focus-list{display:grid;gap:.55rem}.followup-focus{border-left:3px solid #bd8a4c;background:#f8f6f1;padding:.65rem .8rem;border-radius:.2rem .55rem .55rem .2rem}.followup-focus h3{font-size:.95rem;font-weight:750;margin:0 0 .2rem}.followup-focus p{margin:.15rem 0}.followup-reason{font-size:.85rem;color:#596c75}.followup-next{padding:.8rem 1rem;background:#eef5f6;border-radius:.65rem}.followup-rules{font-size:.78rem;color:#586b75;margin:1rem 0 0;padding-top:.7rem;border-top:1px solid #dce5e9}.followup-footer{display:flex;justify-content:space-between;gap:1rem;margin-top:1rem;padding-top:.7rem;border-top:1px solid #dce5e9;font-size:.8rem;color:#526874}.followup-sms{margin-top:1.5rem;padding:1rem;border:1px solid #d7e0e5;border-radius:.7rem}.followup-sms textarea{font-size:.9rem}
+@page{size:A4 portrait;margin:14mm}@media print{html,body{background:#fff!important;color:#203847!important;font-family:Arial,Helvetica,sans-serif!important;font-size:10pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.yn-sidebar,.yn-topbar,nav,aside,.no-print,footer:not(.followup-footer){display:none!important}.yn-app-shell,main,.container,.container-fluid,.followup-page{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.followup-sheet{padding:0;border:0;border-radius:0;box-shadow:none}.followup-header{padding-bottom:4mm}.followup-header h1{font-size:18pt}.followup-eyebrow{font-size:7pt}.followup-school{font-size:9pt}.followup-period{padding:2mm 3mm}.followup-identity{padding:4mm 0;gap:3mm}.followup-identity span{font-size:7pt}.followup-section{margin-top:4mm}.followup-section h2{font-size:11pt}.followup-section p,.followup-section li{font-size:9.5pt}.followup-focus{padding:2.5mm 3mm;break-inside:avoid;page-break-inside:avoid}.followup-focus h3{font-size:10pt}.followup-rules{font-size:7.5pt}.followup-footer{font-size:8pt}.followup-next{background:#eef5f6!important}}
+@media(max-width:600px){.followup-sheet{padding:1.1rem}.followup-header{flex-direction:column}.followup-header h1{font-size:1.5rem}.followup-identity{grid-template-columns:1fr 1fr}.followup-identity div:first-child{grid-column:1/-1}.followup-footer{flex-direction:column}}
+</style>
+{% endblock %}

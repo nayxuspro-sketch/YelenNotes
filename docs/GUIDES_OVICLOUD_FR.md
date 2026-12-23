@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.42. La mise à jour Windows officielle est signée; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.43. Le paquet Windows signé v1.8.43 est à obtenir depuis la release officielle lorsqu'il y est publié; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.42 (Markdown)](downloads/OviCloud_Guides_v1.8.42_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.43 (Markdown)](downloads/OviCloud_Guides_v1.8.43_FR.zip)
 
 ## Bien démarrer
 
@@ -31,11 +31,12 @@
 | [Recette terrain des évaluations par photo](RECETTE_TERRAIN_EVALUATIONS_PHOTO_FR.md) | Protocole d’essais réels sur imprimantes, feuilles et téléphones; les tests automatisés ne valent pas recette matérielle. |
 | [Bibliothèque pédagogique](FONCTION_BIBLIOTHEQUE_PEDAGOGIQUE_FR.md) | Ressources locales, import/export hors ligne et contrôles d’accès. |
 | [Couverture du programme](FONCTION_COUVERTURE_PROGRAMME_FR.md) | Suivi local des notions par année, classe et matière. |
-| [Planificateur multigrade](FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md) | Préparation et impression d’une journée en classe multigrade. |
+| [Assistant de planification multigrade](FONCTION_PLANIFICATEUR_MULTIGRADE_FR.md) | Canevas hebdomadaire explicable, fondé sur les évaluations et les notions suivies; inclus dans la préparation v1.8.43, proposition non enregistrée. |
 | [Carnet de visites pédagogiques — MVP](FONCTION_CARNET_VISITES_PEDAGOGIQUES_FR.md) | Comptes rendus transparents et suivi partagé; inclus dans la release v1.8.33; recette terrain recommandée. |
 | [Bulletins vérifiables hors ligne](FONCTION_BULLETIN_VERIFIABLE_FR.md) | Signature et vérification hors ligne des PDF de bulletins. |
 | [Résumé vocal des bulletins](FONCTION_BULLETIN_VOCAL_FR.md) | Résumé français et message parlé local facultatif, assemblés dans le navigateur. |
 | [Communication familiale en faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) | Consentement, file locale et envoi manuel via SMSGate; limites de recette matérielle. |
+| [Fiche de suivi familial imprimable](FONCTION_FICHE_SUIVI_FAMILIAL_FR.md) | Synthèse explicable et pistes familiales, incluses dans la préparation v1.8.43. |
 
 ## Administration et maintenance
 
@@ -43,7 +44,8 @@
 |---|---|
 | [Santé du serveur local](GUIDE_UTILISATEUR_FR.md#10-mise-à-jour-et-dépannage) | Panneau de diagnostic du serveur, de la licence, des sauvegardes et de l’autodémarrage Windows (v1.8.41). |
 | [Assistant de reprise après incident](FONCTION_ASSISTANT_REPRISE_INCIDENT_FR.md) | Contrôles en lecture seule et étapes prudentes avant intervention manuelle (v1.8.42). |
-| [Notes de version v1.8.42](NOTES_DE_VERSION_1.8.42_FR.txt) | Résumé des changements et limites de l’assistant de reprise. |
+| [Test isolé de restauration](FONCTION_TEST_RESTAURATION_ISOLEE_FR.md) | Restauration SQLite jetable; inspection seule pour les snapshots PostgreSQL; inclus dans la préparation v1.8.43. |
+| [Notes de version v1.8.43](NOTES_DE_VERSION_1.8.43_FR.txt) | Récapitulatif des fonctions et limites de cette mise à jour. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
 | [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |

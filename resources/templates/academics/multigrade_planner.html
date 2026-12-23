@@ -9,6 +9,40 @@
     </div>
 </div>
 
+{% if can_suggest_week %}
+<section class="card mb-4 border-primary-subtle">
+    <div class="card-header fw-semibold">Assistant de planification de semaine</div>
+    <div class="card-body">
+        <p class="small text-muted">Préparez un canevas de lundi à vendredi à partir des dernières évaluations numériques disponibles et des notions déjà saisies dans la couverture du programme. La proposition est locale, explicable, non enregistrée et à valider par l’enseignant.</p>
+        <form method="post" action="{{ url_for('multigrade.suggest_week') }}" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="year_id" value="{{ selected_year.id }}">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="suggest-week-start">Lundi de la semaine</label>
+                <input class="form-control" id="suggest-week-start" type="date" name="week_start" value="{{ week_start_default }}" required>
+            </div>
+            <div class="col-12">
+                <fieldset>
+                    <legend class="form-label">Classes à réunir</legend>
+                    <div class="row g-2">
+                        {% for cls in suggestion_classes %}
+                        <div class="col-12 col-sm-6 col-xl-4">
+                            <label class="form-check border rounded p-2 ps-5 h-100" for="suggest-class-{{ cls.id }}">
+                                <input class="form-check-input" type="checkbox" id="suggest-class-{{ cls.id }}" name="class_ids" value="{{ cls.id }}">
+                                <span class="fw-semibold">{{ cls.level_label or cls.name }}</span>
+                                {% if cls.level_label and cls.name != cls.level_label %}<span class="text-muted"> · {{ cls.name }}</span>{% endif %}
+                            </label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            </div>
+            <div class="col-12"><button class="btn btn-outline-primary" type="submit">{{ icon('calendar', 15) }} Préparer la suggestion</button></div>
+        </form>
+    </div>
+</section>
+{% endif %}
+
 <section class="card mb-4">
     <div class="card-body">
         <form method="get" class="row g-2 align-items-end mb-4">

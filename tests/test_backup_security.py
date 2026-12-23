@@ -118,6 +118,16 @@ def test_admin_exports_and_restores_authenticated_encrypted_backup(app, configur
     page = client.get("/administration/sauvegardes")
     assert page.status_code == 200
     csrf_token = extract_csrf_token(page.data)
+    drill_response = client.post(
+        f"/administration/sauvegardes/{record_id}/test-restauration",
+        data={"csrf_token": csrf_token},
+        follow_redirects=True,
+    )
+    assert drill_response.status_code == 200
+    assert "Test de restauration isolé réussi" in drill_response.data.decode("utf-8")
+    with app.app_context():
+        assert db.session.get(Student, student_id) is None
+
     passphrase = "Phrase de sauvegarde robuste 2026"
     export_response = client.post(
         f"/administration/sauvegardes/{record_id}/telecharger",

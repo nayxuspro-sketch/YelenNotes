@@ -25,6 +25,7 @@ class RemediationRule:
 class RemediationPlan:
     rules: tuple[RemediationRule, ...]
     steps: tuple[str, ...]
+    focus_topic: str | None = None
 
 
 @dataclass(frozen=True)
@@ -40,9 +41,20 @@ def normalize_tag(value: str | None) -> str:
     return " ".join(plain.casefold().replace("_", " ").replace("-", " ").split())
 
 
-def build_remediation_plan(signal: RemediationSignal) -> RemediationPlan:
-    """Explique les seuils déclencheurs et fournit des étapes génériques, non diagnostiques."""
+def build_remediation_plan(
+    signal: RemediationSignal,
+    *,
+    review_topics: Iterable[str] = (),
+    attendance_context: bool = False,
+) -> RemediationPlan:
+    """Explique les seuils et ancre les étapes sur une notion explicitement marquée à reprendre."""
     rules: list[RemediationRule] = []
+    normalized_topics = sorted(
+        (normalize_tag(topic), " ".join(topic.split()))
+        for topic in review_topics
+        if normalize_tag(topic)
+    )
+    focus_topic = normalized_topics[0][1] if normalized_topics else None
     if signal.score_percent < LOW_SCORE_THRESHOLD_PERCENT:
         rules.append(RemediationRule(
             code="LOW_SCORE",
@@ -84,7 +96,17 @@ def build_remediation_plan(signal: RemediationSignal) -> RemediationPlan:
             "Montrer une démarche, puis faire réaliser trois tâches courtes et graduées.",
             "Observer à nouveau la compétence lors d'une activité ultérieure.",
         )
-    return RemediationPlan(tuple(rules), steps)
+    if attendance_context:
+        steps = (
+            "Vérifier avec l’élève s’il a besoin de reprendre une consigne ou une notion pendant son absence/retard; ne pas supposer que cela explique le résultat.",
+            *steps,
+        )
+    if focus_topic:
+        steps = (
+            f"Commencer par « {focus_topic} », notion que l’équipe a déjà marquée « à reprendre » dans la couverture du programme.",
+            *steps,
+        )
+    return RemediationPlan(tuple(rules), steps, focus_topic)
 
 
 def match_library_resources(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 from yelen_notes.blueprints.grades_context import *  # noqa: F401,F403
 from yelen_notes.blueprints.grades_context import _resolve_class_and_period
+from yelen_notes.services.license_feature_service import is_feature_enabled
 
 
 @grades_bp.route("/notes/progression-remediation")
@@ -79,6 +80,14 @@ def progress_remediation():
     )
 
 
+def _absence_context_window(period: EvaluationPeriod, academic_year) -> tuple[date, date, str] | None:
+    if period.start_date and period.end_date:
+        return period.start_date, period.end_date, f"période {period.short_code or period.name}"
+    if academic_year.start_date and academic_year.end_date:
+        return academic_year.start_date, academic_year.end_date, "année scolaire (périodes non datées)"
+    return None
+
+
 def _remediation_assistant_context() -> dict:
     """Construit des pistes transparentes depuis les notes et la bibliothèque de l'établissement."""
     selected_year, classes, periods, selected_class, selected_period = _resolve_class_and_period()
@@ -94,6 +103,13 @@ def _remediation_assistant_context() -> dict:
         abort(404)
     previous_period = None
     advice_items = []
+    absence_context_by_enrollment: dict[int, dict[str, int]] = {}
+    can_view_absence_context = (
+        has_permission(current_user, "absences.view")
+        and is_feature_enabled("absences")
+    )
+    absence_context_window_label = None
+    absence_context_unavailable = False
     if selected_class is not None and selected_period is not None:
         if selected_class.school_year_id != selected_period.school_year_id:
             abort(404)
@@ -127,6 +143,41 @@ def _remediation_assistant_context() -> dict:
         topics_by_subject: dict[int, list[str]] = {}
         for entry in coverage_rows:
             topics_by_subject.setdefault(entry.subject_id, []).append(entry.topic)
+
+        if can_view_absence_context:
+            absence_window = _absence_context_window(selected_period, selected_year)
+            if absence_window:
+                absence_start, absence_end, absence_context_window_label = absence_window
+                signal_enrollment_ids = {
+                    signal.enrollment_id for signal in signals if signal.enrollment_id is not None
+                }
+                if signal_enrollment_ids:
+                    attendance_rows = (
+                        db.session.query(
+                            StudentAbsenceRecord.enrollment_id,
+                            StudentAbsenceRecord.event_type,
+                            db.func.count(StudentAbsenceRecord.id),
+                        )
+                        .join(ClassEnrollment, StudentAbsenceRecord.enrollment_id == ClassEnrollment.id)
+                        .filter(
+                            ClassEnrollment.class_id == selected_class.id,
+                            StudentAbsenceRecord.establishment_id == selected_class.establishment_id,
+                            StudentAbsenceRecord.enrollment_id.in_(signal_enrollment_ids),
+                            StudentAbsenceRecord.event_date >= absence_start,
+                            StudentAbsenceRecord.event_date <= absence_end,
+                            StudentAbsenceRecord.event_type.in_(("ABSENCE", "RETARD")),
+                        )
+                        .group_by(StudentAbsenceRecord.enrollment_id, StudentAbsenceRecord.event_type)
+                        .all()
+                    )
+                    for enrollment_id, event_type, count in attendance_rows:
+                        counts = absence_context_by_enrollment.setdefault(
+                            enrollment_id, {"ABSENCE": 0, "RETARD": 0}
+                        )
+                        counts[event_type] = count
+            else:
+                absence_context_unavailable = True
+
         resources = PedagogicalResource.query.filter_by(
             establishment_id=get_current_establishment_id(current_user)
         ).order_by(PedagogicalResource.title, PedagogicalResource.id).all()
@@ -139,9 +190,32 @@ def _remediation_assistant_context() -> dict:
         for signal in signals:
             subject = subjects_by_name.get(normalize_tag(signal.subject_name))
             review_topics = topics_by_subject.get(subject.id, []) if subject else []
+            absence_counts = absence_context_by_enrollment.get(
+                signal.enrollment_id,
+                {"ABSENCE": 0, "RETARD": 0},
+            )
+            has_attendance_context = bool(
+                can_view_absence_context
+                and absence_context_window_label
+                and (absence_counts["ABSENCE"] or absence_counts["RETARD"])
+            )
+            absence_context = (
+                {
+                    "absence_count": absence_counts["ABSENCE"],
+                    "lateness_count": absence_counts["RETARD"],
+                    "window_label": absence_context_window_label,
+                }
+                if can_view_absence_context and absence_context_window_label
+                else None
+            )
             advice_items.append({
                 "signal": signal,
-                "plan": build_remediation_plan(signal),
+                "plan": build_remediation_plan(
+                    signal,
+                    review_topics=review_topics,
+                    attendance_context=has_attendance_context,
+                ),
+                "absence_context": absence_context,
                 "resources": match_library_resources(
                     resources,
                     level_labels=level_labels,
@@ -158,6 +232,9 @@ def _remediation_assistant_context() -> dict:
         "selected_period": selected_period,
         "previous_period": previous_period,
         "advice_items": advice_items,
+        "can_view_absence_context": can_view_absence_context,
+        "absence_context_window_label": absence_context_window_label,
+        "absence_context_unavailable": absence_context_unavailable,
         "generated_on": date.today(),
     }
 

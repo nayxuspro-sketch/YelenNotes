@@ -19,6 +19,7 @@ from yelen_notes.blueprints.operations_parent import (
     parent_portal,
     parent_sms_preferences,
     parent_child_bulletin_pdf,
+    parent_child_followup,
     family_sms_center,
 )
 from yelen_notes.blueprints.operations_absences import (

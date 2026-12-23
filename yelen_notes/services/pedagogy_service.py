@@ -35,6 +35,7 @@ class RemediationSignal:
     change_points: Decimal | None
     reason: str
     suggestion: str
+    enrollment_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -180,6 +181,7 @@ def build_remediation_signals(
                     change_points=change_points,
                     reason=" ; ".join(reasons),
                     suggestion=_suggestion_for_subject(subject.name),
+                    enrollment_id=row.enrollment.id,
                 )
             )
 

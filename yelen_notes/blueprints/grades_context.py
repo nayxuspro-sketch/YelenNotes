@@ -23,6 +23,7 @@ from yelen_notes.models import (
     Grade,
     GradeHistory,
     PedagogicalResource,
+    StudentAbsenceRecord,
     StudentPeriodObservation,
     Subject,
 )

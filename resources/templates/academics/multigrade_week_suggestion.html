@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Suggestion de semaine multigrade{% endblock %}
+{% block content %}
+<style>
+.week-suggestion{max-width:1500px;margin:0 auto}.suggestion-masthead{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;border-bottom:2px solid #d6e1e7;padding-bottom:1rem;margin-bottom:1rem}.suggestion-masthead h1{font-size:1.7rem;margin:.15rem 0}.suggestion-kicker{font-size:.7rem;letter-spacing:.12em;color:#5d7a89;font-weight:800}.suggestion-meta{display:flex;flex-wrap:wrap;gap:.6rem}.suggestion-meta span{padding:.45rem .7rem;background:#eef4f6;border-radius:.5rem;font-size:.85rem}.class-priority-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.75rem}.class-priority{border:1px solid #d6e1e7;border-left:3px solid #537e8e;border-radius:.5rem;padding:.8rem}.class-priority h3{font-size:1rem;margin:0 0 .4rem}.class-priority p{font-size:.85rem;margin:.25rem 0}.week-grid-wrap{overflow-x:auto}.week-grid{min-width:1050px;font-size:.86rem}.week-grid th{vertical-align:top;background:#edf3f5}.week-grid td{vertical-align:top;min-width:170px}.week-grid .row-label{min-width:150px;font-weight:700;background:#f7f9fa}.week-grid p{margin:0}.suggestion-rules{font-size:.8rem;color:#526874;border-top:1px solid #d6e1e7;padding-top:.8rem}.suggestion-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+@page{size:A4 landscape;margin:10mm}@media print{html,body{background:#fff!important;color:#1f3643!important;font-family:Arial,Helvetica,sans-serif!important;font-size:8.5pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.yn-sidebar,.yn-topbar,nav,aside,.no-print,footer:not(.suggestion-footer){display:none!important}.yn-app-shell,main,.container,.container-fluid,.week-suggestion{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.suggestion-masthead{margin-bottom:3mm;padding-bottom:2mm}.suggestion-masthead h1{font-size:15pt}.suggestion-kicker{font-size:6pt}.suggestion-meta{gap:2mm}.suggestion-meta span{padding:1mm 2mm;font-size:7pt}.class-priority-grid{grid-template-columns:repeat(3,1fr);gap:2mm}.class-priority{padding:2mm 2.5mm;border-radius:1mm;break-inside:avoid}.class-priority h3{font-size:8pt}.class-priority p{font-size:6.5pt;line-height:1.25}.week-grid-wrap{overflow:visible}.week-grid{min-width:0;width:100%;table-layout:fixed;font-size:6.8pt}.week-grid th,.week-grid td{min-width:0;padding:1.6mm;overflow-wrap:anywhere}.week-grid th:first-child,.week-grid td:first-child{width:24mm}.week-grid th{font-size:7pt}.week-grid small{font-size:6pt}.suggestion-rules{font-size:6.5pt;margin-top:3mm}.suggestion-footer{font-size:6.5pt}}
+@media(max-width:700px){.suggestion-masthead{flex-direction:column}.suggestion-masthead h1{font-size:1.4rem}}
+</style>
+<div class="week-suggestion">
+    <div class="suggestion-actions no-print mb-3">
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('multigrade.planner_home', year_id=selected_year.id) }}">← Retour au planificateur</a>
+        <button class="btn btn-sm btn-primary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer le canevas</button>
+    </div>
+
+    <header class="suggestion-masthead">
+        <div>
+            <p class="suggestion-kicker mb-1">PROPOSITION PÉDAGOGIQUE À VALIDER</p>
+            <h1>Organisation multigrade de la semaine</h1>
+            <p class="text-muted mb-0">{{ selected_year.label }} · du {{ suggestion.week_start | date_fr }} au {{ suggestion.week_end | date_fr }}</p>
+        </div>
+        <div class="suggestion-meta">
+            <span><strong>Évaluations :</strong> {{ suggestion.period.name if suggestion.period else 'aucune note numérique disponible' }}</span>
+            {% if suggestion.previous_period %}<span><strong>Comparaison :</strong> {{ suggestion.previous_period.name }}</span>{% endif %}
+            <span><strong>Thème partagé :</strong> {{ suggestion.shared_theme }}</span>
+        </div>
+    </header>
+
+    <section class="card mb-3">
+        <div class="card-header fw-semibold">Pourquoi ces propositions ?</div>
+        <div class="card-body">
+            <div class="class-priority-grid">
+                {% for cls in suggestion.classes %}
+                <article class="class-priority">
+                    <h3>{{ cls.label }}</h3>
+                    {% if cls.focus_subject %}<p><strong>Priorité pédagogique :</strong> {{ cls.focus_subject }}{% if cls.focus_topic %} · {{ cls.focus_topic }}{% endif %}</p>
+                    {% else %}<p><strong>Priorité :</strong> aucune notion prioritaire déduite des notes; vérifier la couverture et le besoin du groupe.</p>{% endif %}
+                    <p>{{ cls.data_basis }}</p>
+                </article>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-header fw-semibold">Canevas proposé · lundi à vendredi</div>
+        <div class="card-body week-grid-wrap">
+            <table class="table table-bordered week-grid mb-0">
+                <thead>
+                    <tr><th>Organisation</th>{% for day in suggestion.days %}<th>{{ day.name }}<small class="d-block fw-normal">{{ day.date | date_fr }}</small>{% if day.teacher_focus %}<small class="d-block mt-1">Guidage : {{ day.teacher_focus }}</small>{% endif %}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+                    <tr><th class="row-label">Départ commun</th>{% for day in suggestion.days %}<td>{{ day.common_activity }}</td>{% endfor %}</tr>
+                    {% for cls in suggestion.classes %}
+                    <tr><th class="row-label">{{ cls.label }}</th>{% for day in suggestion.days %}<td>{{ day.group_tasks.get(cls.id, 'Tâche adaptée au niveau.') }}</td>{% endfor %}</tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <p class="suggestion-rules mb-2">{{ suggestion.rules_note }}</p>
+    <footer class="suggestion-footer d-flex justify-content-between gap-3 small text-muted">
+        <span>Proposition locale non enregistrée · aucune note n’est modifiée.</span>
+        <span>OviCloud Notes</span>
+    </footer>
+</div>
+{% endblock %}

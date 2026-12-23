@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.42
+# Guide utilisateur — OviCloud Notes v1.8.43
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.42. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.43. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -116,7 +116,7 @@ Si votre compte et votre licence autorisent **Évaluations papier par photo**, c
 
 ### 5.3. Assistant de remédiation — licence Multiposte Réseau
 
-L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes** lorsque la licence Multiposte Réseau et vos permissions l'autorisent. Après avoir choisi la classe et la période, il signale les notes inférieures à 50 % du barème de référence ou une baisse d'au moins 15 points de pourcentage par rapport à la période précédente. Les absences, dispenses et notes non saisies ne déclenchent pas ces repères. Il propose des pistes et des ressources locales concordantes : ce sont des repères pédagogiques à vérifier, pas un diagnostic ni une décision automatique.
+L'**Assistant de remédiation** se trouve dans le groupe **Évaluations et notes** lorsque la licence Multiposte Réseau et vos permissions l'autorisent. Après avoir choisi la classe et la période, il signale les notes inférieures à 50 % du barème de référence ou une baisse d'au moins 15 points de pourcentage par rapport à la période précédente. Les absences et retards ne déclenchent pas de repère et n'expliquent pas un résultat; avec le droit `absences.view` et des dates fiables, leur nombre peut être présenté comme simple contexte, sans interpréter les justifications. Dispenses et notes non saisies ne déclenchent pas ces repères. Il propose des pistes et des ressources locales concordantes : ce sont des repères pédagogiques à vérifier, pas un diagnostic ni une décision automatique.
 
 Sur la page **Progression & remédiation**, le panneau **Jumeau pédagogique · Simulation** permet de tester un gain hypothétique de 0 à 50 points sur les notes numériques actuellement sous 50 %. Les résultats indiquent, par matière, les cas qui franchiraient le seuil dans ce scénario. C’est un calcul arithmétique choisi par l’utilisateur, pas une prédiction de l’effet réel d’une remédiation; aucune note n’est modifiée et les absences, dispenses et cellules non saisies sont exclues.
 
@@ -161,6 +161,8 @@ La direction et les comptes ayant les droits de gestion organisent les séances;
 La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner hors ligne le choix recueilli auprès de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
 
 Les événements créent des aperçus dans la file locale. L'envoi utilise SMSGate Local Server sur Android, après vérification de disponibilité et confirmation manuelle de chaque message. L'absence ne contient que le prénom et la date; le message de résultats annonce uniquement que le bulletin est disponible. Aucun chiffre ou appréciation n'est transmis. L'utilisateur confirme que sa configuration PC–téléphone a envoyé un SMS réel, qui a été reçu. Cette validation concerne le montage essayé et ne garantit pas d'autres appareils, SIM, opérateurs ou modes de liaison. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les étapes, les précautions HTTP et les limites.
+
+La **Fiche de suivi familial** est en cours d’intégration sur la branche de développement. Elle propose une synthèse imprimable, sans classement ni diagnostic. Si SMSGate est configuré et que l’alerte de disponibilité des résultats a été choisie, elle affiche un brouillon SMS neutre à copier; la fiche n’envoie aucun SMS et aucun détail de résultat n’est transmis. Voir [la documentation de la fiche](FONCTION_FICHE_SUIVI_FAMILIAL_FR.md).
 
 ## 8. Sauvegarder, choisir et protéger le moteur de base de données
 
@@ -215,6 +217,7 @@ La base SQLite conservée est un **instantané antérieur** : elle ne reçoit pa
 - **Format :** les archives `.zip` contiennent la base correspondante et les éléments de logos; elles ne sont pas chiffrées au repos par l'application. Gardez-les dans un dossier protégé par ACL/BitLocker.
 - **Transport :** utilisez **Export chiffré (USB)** pour obtenir un `.ovb` protégé AES-GCM. La limite actuelle est 520 Mio; choisissez une phrase secrète d'au moins 16 caractères et gardez-la séparément.
 - **Restauration :** avant toute restauration, YelenNotes vérifie l'archive et crée une sauvegarde `PRE_RESTORE`. En mode PostgreSQL, importez le `.zip` ou le `.ovb` PostgreSQL, fournissez la phrase secrète si nécessaire et tapez **RESTAURER**. La restauration est contrôlée et réservée au Super Admin.
+- **Test isolé (branche de développement) :** l’action **Test isolé** copie et restaure une archive SQLite dans un répertoire temporaire, puis contrôle la copie. Elle ne modifie pas la base active et nettoie l’espace temporaire. Pour PostgreSQL, le résultat signifie uniquement que le snapshot a été inspecté hors connexion : aucune restauration dans un serveur PostgreSQL jetable n’est exécutée. Voir [Test isolé de restauration](FONCTION_TEST_RESTAURATION_ISOLEE_FR.md).
 - Une archive PostgreSQL n'est restaurable que dans PostgreSQL avec une révision de schéma compatible; une archive SQLite ne se restaure que dans SQLite. Les exports natifs `pg_dump` ne sont pas le format d'import de cet écran.
 
 Conservez une copie séparée du serveur et vérifiez périodiquement qu'une restauration de test fonctionne. Les bases et archives contiennent des données personnelles; limitez strictement les accès.
@@ -259,4 +262,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.42**
+**Fin du guide utilisateur · OviCloud Notes v1.8.43**
