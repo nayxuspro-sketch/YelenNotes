@@ -33,6 +33,19 @@
                             <option value="F">F : Femme</option>
                         </select>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="new-titular-user">Compte enseignant lié</label>
+                        <select class="form-select" id="new-titular-user" name="user_id">
+                            <option value="">— Aucun compte lié —</option>
+                            {% for account in teacher_accounts %}<option value="{{ account.id }}">{{ account.full_name }} · {{ account.username }}</option>{% endfor %}
+                        </select>
+                        <div class="form-text">La classe est déduite des classes affectées à ce compte enseignant.</div>
+                    </div>
+                    <div class="form-check border rounded px-3 py-2 mb-3">
+                        <input class="form-check-input" type="checkbox" id="new-is-class-titular" name="is_class_titular" value="1">
+                        <label class="form-check-label fw-semibold" for="new-is-class-titular">Est Titulaire de classe</label>
+                        <div class="form-text">Au primaire seulement. Le nom signera les documents de toutes les classes primaires affectées au compte lié. Plusieurs titulaires peuvent signer pour une même classe.</div>
+                    </div>
                     <fieldset class="mb-3" data-cycle-checkbox-group>
                         <legend class="form-label">Cycles disponibles <span class="text-danger">*</span></legend>
                         {% if cycle_options %}
@@ -69,7 +82,7 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="titulars-table">
-                    <thead><tr><th>Nom et Prénoms</th><th>Sexe</th><th>Cycles</th><th>Statut</th>{% if can_update %}<th class="text-end">Action</th>{% endif %}</tr></thead>
+                    <thead><tr><th>Nom et Prénoms</th><th>Sexe</th><th>Cycles</th><th>Compte enseignant</th><th>Titulaire de classe</th><th>Statut</th>{% if can_update %}<th class="text-end">Action</th>{% endif %}</tr></thead>
                     <tbody>
                         {% for row in titular_rows %}
                         {% set titulaire = row.titulaire %}
@@ -79,13 +92,15 @@
                             <td>
                                 {% for cycle in row.selected_cycles %}<span class="badge text-bg-light border me-1 mb-1">{{ cycle }}</span>{% else %}<span class="text-muted">—</span>{% endfor %}
                             </td>
+                            <td>{{ titulaire.user.full_name if titulaire.user else '—' }}</td>
+                            <td>{% if titulaire.is_class_titular %}<span class="badge text-bg-primary">Oui · primaire</span>{% else %}<span class="text-muted">Non</span>{% endif %}</td>
                             <td>{% if titulaire.is_active %}<span class="badge text-bg-success">Actif</span>{% else %}<span class="badge text-bg-secondary">Inactif</span>{% endif %}</td>
                             {% if can_update %}
                             <td class="text-end"><button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#editTitular-{{ titulaire.id }}">Modifier</button></td>
                             {% endif %}
                         </tr>
                         {% else %}
-                        <tr><td colspan="5">{{ empty_state('users', 'Aucun titulaire enregistré', 'Ajoutez les titulaires de l’établissement avec leur sexe et leurs cycles.') }}</td></tr>
+                        <tr><td colspan="{{ 7 if can_update else 6 }}">{{ empty_state('users', 'Aucun titulaire enregistré', 'Ajoutez les titulaires de l’établissement avec leur sexe et leurs cycles.') }}</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
@@ -113,6 +128,20 @@
                                         <option value="H" {% if titulaire.sex == 'H' %}selected{% endif %}>H : Homme</option>
                                         <option value="F" {% if titulaire.sex == 'F' %}selected{% endif %}>F : Femme</option>
                                     </select>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label" for="edit-titular-user-{{ titulaire.id }}">Compte enseignant lié</label>
+                                    <select class="form-select" id="edit-titular-user-{{ titulaire.id }}" name="user_id">
+                                        <option value="">— Aucun compte lié —</option>
+                                        {% for account in row.edit_teacher_accounts %}<option value="{{ account.id }}" {% if titulaire.user_id == account.id %}selected{% endif %}>{{ account.full_name }} · {{ account.username }}</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4 d-flex align-items-end">
+                                    <div class="form-check border rounded px-3 py-2 w-100">
+                                        <input class="form-check-input" type="checkbox" id="edit-class-titular-{{ titulaire.id }}" name="is_class_titular" value="1" {% if titulaire.is_class_titular %}checked{% endif %}>
+                                        <label class="form-check-label fw-semibold" for="edit-class-titular-{{ titulaire.id }}">Est Titulaire de classe</label>
+                                        <div class="form-text">Primaire seulement; le titulaire suit les classes affectées au compte.</div>
+                                    </div>
                                 </div>
                                 <div class="col-12">
                                     <fieldset data-cycle-checkbox-group>
@@ -151,6 +180,33 @@ document.querySelectorAll('[data-cycle-checkbox-group]').forEach((group) => {
             boxes[0].reportValidity();
         }
     });
+});
+document.querySelectorAll('form').forEach((form) => {
+    const flag = form.querySelector('input[name="is_class_titular"]');
+    const account = form.querySelector('select[name="user_id"]');
+    const cycles = Array.from(form.querySelectorAll('input[name="cycle_names"]'));
+    if (!flag || !account) return;
+    const validateClassTitular = () => {
+        account.required = flag.checked;
+        account.setCustomValidity(flag.checked && !account.value ? 'Associez un compte enseignant.' : '');
+        cycles.forEach((box) => box.setCustomValidity(''));
+        const hasPrimaryCycle = cycles.some((box) => box.checked && box.value.trim().toLocaleLowerCase() === 'primaire');
+        if (flag.checked && !hasPrimaryCycle && cycles.length) {
+            const primary = cycles.find((box) => box.value.trim().toLocaleLowerCase() === 'primaire') || cycles[0];
+            primary.setCustomValidity('Un titulaire de classe doit être associé au cycle Primaire.');
+        }
+    };
+    flag.addEventListener('change', validateClassTitular);
+    account.addEventListener('change', validateClassTitular);
+    cycles.forEach((box) => box.addEventListener('change', validateClassTitular));
+    form.addEventListener('submit', (event) => {
+        validateClassTitular();
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            form.reportValidity();
+        }
+    });
+    validateClassTitular();
 });
 </script>
 {% endblock %}

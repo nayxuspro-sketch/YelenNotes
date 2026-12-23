@@ -169,11 +169,12 @@
         Cette fiche constitue une proposition pédagogique ; les décisions définitives relèvent de l'autorité compétente de l'établissement.
     </div>
     <div class="row text-center small mt-3 pt-2 align-items-start">
-        <div class="col-4">
-            <div class="fw-bold">Le / La Titulaire de la classe</div>
+        {% set titular_display = ac|class_titular_display %}
+        {% if titular_display %}<div class="col-4">
+            <div class="fw-bold">Titulaire de la classe</div>
             <div style="height: 56px;"></div>
-            <div>{{ ac.titulaire_name }}</div>
-        </div>
+            <div>{{ titular_display }}</div>
+        </div>{% endif %}
         <div class="col-4">
             <div class="yn-stamp-box">
                 <span class="fw-bold text-muted">Cachet de l'établissement</span>

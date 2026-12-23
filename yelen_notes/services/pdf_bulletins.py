@@ -31,6 +31,7 @@ from reportlab.platypus import (
 
 from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.class_titular_service import class_titular_display
 from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
 from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
@@ -257,7 +258,7 @@ def _build_single_periodic_bulletin_flowables(
     else:
         obs_left = Paragraph(
             f"<b>Observations et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
-            f"<b>{_safe(ac.titulaire_name)}</b>",
+            f"<b>{_safe(class_titular_display(ac, fallback='Titulaire non renseigné'))}</b>",
             styles["cell"],
         )
         obs_right = Paragraph(
@@ -597,7 +598,7 @@ def _build_single_annual_bulletin_flowables(
     else:
         obs_left = Paragraph(
             f"<b>Appréciation et signature du Titulaire :</b><br/>{t_obs}<br/><br/><br/><br/><br/>"
-            f"<b>{_safe(ac.titulaire_name)}</b>",
+            f"<b>{_safe(class_titular_display(ac, fallback='Titulaire non renseigné'))}</b>",
             styles["cell"],
         )
         obs_right = Paragraph(

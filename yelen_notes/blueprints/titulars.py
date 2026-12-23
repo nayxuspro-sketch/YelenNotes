@@ -8,7 +8,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from yelen_notes.extensions import db
-from yelen_notes.models import EstablishmentSettings, Titulaire, TitulaireCycle
+from yelen_notes.models import EstablishmentSettings, ROLE_ENSEIGNANT, Titulaire, TitulaireCycle, User
 from yelen_notes.security import (
     get_current_establishment_id,
     has_permission,
@@ -43,11 +43,53 @@ def _submitted_cycles(allowed_cycles: list[str]) -> list[str]:
     return result
 
 
+def _validate_teacher_link(
+    raw_user_id: str | None,
+    *,
+    establishment_id: int,
+    cycles: list[str],
+    is_class_titular: bool,
+    titulaire_id: int | None = None,
+) -> tuple[int | None, list[str]]:
+    raw = (raw_user_id or "").strip()
+    user_id = int(raw) if raw.isdigit() else None
+    errors: list[str] = []
+    if raw and user_id is None:
+        errors.append("Sélectionnez un compte enseignant valide.")
+    if is_class_titular:
+        if not any(cycle.casefold() == "primaire" for cycle in cycles):
+            errors.append("Un titulaire de classe doit être associé au cycle Primaire.")
+        if user_id is None:
+            errors.append("Associez un compte enseignant pour désigner un titulaire de classe.")
+    if user_id is not None:
+        teacher = User.query.filter_by(
+            id=user_id,
+            establishment_id=establishment_id,
+            role=ROLE_ENSEIGNANT,
+            is_active=True,
+        ).first()
+        if teacher is None:
+            errors.append("Le compte sélectionné doit être un enseignant actif du même établissement.")
+        duplicate = Titulaire.query.filter(
+            Titulaire.user_id == user_id,
+            Titulaire.id != (titulaire_id or -1),
+        ).first()
+        if duplicate:
+            errors.append("Ce compte enseignant est déjà lié à un titulaire.")
+    return user_id, errors
+
+
 def _render_titulars(establishment_id: int, can_create: bool, can_update: bool):
     available = available_cycles(EstablishmentSettings.get_singleton())
     titulars = (
         Titulaire.query.filter_by(establishment_id=establishment_id)
         .order_by(Titulaire.full_name, Titulaire.id)
+        .all()
+    )
+    linked_user_ids = {titulaire.user_id for titulaire in titulars if titulaire.user_id is not None}
+    teacher_accounts = (
+        User.query.filter_by(establishment_id=establishment_id, role=ROLE_ENSEIGNANT, is_active=True)
+        .order_by(User.full_name, User.id)
         .all()
     )
     titular_rows = []
@@ -63,11 +105,20 @@ def _render_titulars(establishment_id: int, can_create: bool, can_update: bool):
                 edit_cycles.append(cycle)
                 known.add(cycle.casefold())
         titular_rows.append(
-            {"titulaire": titulaire, "selected_cycles": selected_cycles, "edit_cycles": edit_cycles}
+            {
+                "titulaire": titulaire,
+                "selected_cycles": selected_cycles,
+                "edit_cycles": edit_cycles,
+                "edit_teacher_accounts": [
+                    user for user in teacher_accounts
+                    if user.id not in linked_user_ids or user.id == titulaire.user_id
+                ],
+            }
         )
     return render_template(
         "academics/titulars.html",
         cycle_options=available,
+        teacher_accounts=[user for user in teacher_accounts if user.id not in linked_user_ids],
         titular_rows=titular_rows,
         can_create=can_create,
         can_update=can_update,
@@ -89,7 +140,14 @@ def manage_titulars():
         full_name = (request.form.get("full_name") or "").strip()
         sex = (request.form.get("sex") or "").strip().upper()
         cycles = _submitted_cycles(available_cycles(EstablishmentSettings.get_singleton()))
-        errors = []
+        is_class_titular = request.form.get("is_class_titular") == "1"
+        linked_user_id, link_errors = _validate_teacher_link(
+            request.form.get("user_id"),
+            establishment_id=establishment_id,
+            cycles=cycles,
+            is_class_titular=is_class_titular,
+        )
+        errors = list(link_errors)
         if len(full_name) < 2:
             errors.append("Le nom et les prénoms du titulaire sont obligatoires.")
         if sex not in {"H", "F"}:
@@ -106,6 +164,8 @@ def manage_titulars():
             full_name=full_name,
             sex=sex,
             cycle_names_json=json.dumps(cycles, ensure_ascii=False),
+            user_id=linked_user_id,
+            is_class_titular=is_class_titular,
             is_active=True,
         )
         db.session.add(titulaire)
@@ -118,7 +178,7 @@ def manage_titulars():
             f"Création du titulaire « {titulaire.full_name} »",
             target_type="Titulaire",
             target_id=titulaire.id,
-            details={"cycles": cycles, "sex": sex},
+            details={"cycles": cycles, "sex": sex, "user_id": linked_user_id, "is_class_titular": is_class_titular},
             commit=True,
         )
         flash(f"Titulaire « {titulaire.full_name} » ajouté.", "success")
@@ -140,7 +200,15 @@ def update_titulaire(titulaire_id: int):
     old_cycles = read_cycle_list(titulaire.cycle_names_json)
     allowed_cycles.extend(cycle for cycle in old_cycles if cycle.casefold() not in {item.casefold() for item in allowed_cycles})
     cycles = _submitted_cycles(allowed_cycles)
-    errors = []
+    is_class_titular = request.form.get("is_class_titular") == "1"
+    linked_user_id, link_errors = _validate_teacher_link(
+        request.form.get("user_id"),
+        establishment_id=titulaire.establishment_id,
+        cycles=cycles,
+        is_class_titular=is_class_titular,
+        titulaire_id=titulaire.id,
+    )
+    errors = list(link_errors)
     if len(full_name) < 2:
         errors.append("Le nom et les prénoms du titulaire sont obligatoires.")
     if sex not in {"H", "F"}:
@@ -156,6 +224,8 @@ def update_titulaire(titulaire_id: int):
     titulaire.full_name = full_name
     titulaire.sex = sex
     titulaire.cycle_names_json = json.dumps(cycles, ensure_ascii=False)
+    titulaire.user_id = linked_user_id
+    titulaire.is_class_titular = is_class_titular
     active_cycle_names = {cycle.casefold() for cycle in available_cycles(EstablishmentSettings.get_singleton())}
     titulaire.cycle_links.clear()
     for cycle_name in cycles:
@@ -171,7 +241,13 @@ def update_titulaire(titulaire_id: int):
         f"Modification du titulaire « {previous_name} » vers « {titulaire.full_name} »",
         target_type="Titulaire",
         target_id=titulaire.id,
-        details={"cycles": cycles, "sex": sex, "is_active": titulaire.is_active},
+        details={
+            "cycles": cycles,
+            "sex": sex,
+            "is_active": titulaire.is_active,
+            "user_id": linked_user_id,
+            "is_class_titular": is_class_titular,
+        },
         commit=True,
     )
     flash(f"Informations du titulaire « {titulaire.full_name} » mises à jour.", "success")

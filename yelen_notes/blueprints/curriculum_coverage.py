@@ -12,6 +12,8 @@ from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.dashboard import get_selected_school_year
 from yelen_notes.extensions import db
+from yelen_notes.services.class_titular_service import class_titular_display
+
 from yelen_notes.models import (
     AcademicClass,
     CurriculumCoverageEntry,
@@ -86,7 +88,7 @@ def _class_signatories(
     if is_primary:
         signatories.append({
             "role": "Titulaire de la classe",
-            "name": academic_class.titulaire_name or "Titulaire non renseigné",
+            "name": class_titular_display(academic_class),
         })
     else:
         for subject in subjects:

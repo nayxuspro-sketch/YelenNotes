@@ -68,11 +68,14 @@ class Titulaire(db.Model):
     full_name = db.Column(String(150), nullable=False)
     sex = db.Column(String(1), nullable=False)
     cycle_names_json = db.Column(Text, nullable=False, default="[]")
+    user_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, unique=True, index=True)
+    is_class_titular = db.Column(Boolean, nullable=False, default=False, server_default="0")
     is_active = db.Column(Boolean, nullable=False, default=True)
     created_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     establishment = db.relationship("Establishment")
+    user = db.relationship("User", foreign_keys=[user_id])
     cycle_links = db.relationship("TitulaireCycle", back_populates="titulaire", cascade="all, delete-orphan")
 
     @property

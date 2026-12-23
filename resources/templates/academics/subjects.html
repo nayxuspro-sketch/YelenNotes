@@ -7,7 +7,7 @@
     <div>
         <h1 class="yn-page-title mb-1">Matières et barèmes — Classe {{ academic_class.name }} ({{ academic_class.school_year.label }})</h1>
         <p class="text-muted small mb-0">
-            Titulaire : <strong>{{ academic_class.titulaire_name }}</strong> ·
+            Titulaire(s) de classe : <strong>{{ academic_class|class_titular_display or "—" }}</strong> ·
             {% if policy %}
                 Barème général de la classe : <span class="badge text-bg-primary">/{{ policy.general_average_scale | compact_fr }}</span>
             {% else %}

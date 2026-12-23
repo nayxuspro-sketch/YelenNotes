@@ -56,7 +56,7 @@
                 <select name="class_id" class="form-select form-select-sm" onchange="this.form.submit()">
                     {% for cls in accessible_classes %}
                     <option value="{{ cls.id }}" {% if cls.id == selected_class.id %}selected{% endif %}>
-                        Classe {{ cls.name }} ({{ cls.titulaire_name }})
+                        {% set titular_display = cls|class_titular_display %}Classe {{ cls.name }}{% if titular_display %} ({{ titular_display }}){% endif %}
                     </option>
                     {% endfor %}
                 </select>
@@ -150,7 +150,7 @@
                 <label class="form-label">Classe pour {{ selected_year.label }} <span class="text-danger">*</span></label>
                 <select name="class_id" class="form-select" required>
                     {% for cls in enrollable_classes %}
-                    <option value="{{ cls.id }}" {% if cls.id == selected_class.id %}selected{% endif %}>{{ cls.name }} · {{ cls.school_year.label }}</option>
+                    <option value="{{ cls.id }}" {% if cls.id == selected_class.id %}selected{% endif %}>{% set titular_display = cls|class_titular_display %}{{ cls.name }}{% if titular_display %} · Titulaire(s) : {{ titular_display }}{% endif %} · {{ cls.school_year.label }}</option>
                     {% endfor %}
                 </select>
             </div>

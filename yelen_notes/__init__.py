@@ -8,6 +8,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from flask_migrate import upgrade as alembic_upgrade
@@ -95,6 +97,15 @@ def _configure_logging(app: Flask, paths: RuntimePaths) -> None:
     app.logger.setLevel(logging.INFO)
 
 
+def _database_migration_is_pending(migrations_dir: Path) -> bool:
+    """Compare installed Alembic heads with packaged heads without running a migration."""
+    config = migrate.get_config(directory=str(migrations_dir))
+    script = ScriptDirectory.from_config(config)
+    with db.engine.connect() as connection:
+        installed_heads = set(MigrationContext.configure(connection).get_current_heads())
+    return installed_heads != set(script.get_heads())
+
+
 def initialize_database(app: Flask, run_migrations: bool = True) -> None:
     """Initialise ou met à jour le schéma du moteur actif avec sauvegarde préalable."""
     paths: RuntimePaths = app.config["RUNTIME_PATHS"]
@@ -104,14 +115,22 @@ def initialize_database(app: Flask, run_migrations: bool = True) -> None:
         db_existed = inspect(db.engine).has_table("alembic_version")
         has_migrations = migrations_dir.is_dir() and (migrations_dir / "env.py").is_file()
         if run_migrations and has_migrations:
+            backup_required = db_existed
             if db_existed:
+                try:
+                    backup_required = _database_migration_is_pending(migrations_dir)
+                except Exception as exc:
+                    # Fail safe: if the migration state cannot be read, keep the pre-migration backup.
+                    app.logger.warning("Impossible de comparer les révisions Alembic; sauvegarde conservée : %s", exc)
+                    backup_required = True
+            if backup_required:
                 try:
                     create_safe_backup(
                         paths,
                         app_version=app.config["APP_VERSION"],
                         trigger_type="PRE_MIGRATION",
                         created_by="système",
-                        notes="Sauvegarde automatique avant vérification/migration du schéma",
+                        notes="Sauvegarde automatique avant migration du schéma",
                         record_in_db=False,
                     )
                 except Exception as exc:
@@ -330,6 +349,12 @@ def create_app(
         if val is None:
             return "—"
         return val.strftime("%d/%m/%Y à %H:%M")
+
+    @app.template_filter("class_titular_display")
+    def _filter_class_titular_display(academic_class, fallback: str = "") -> str:
+        from yelen_notes.services.class_titular_service import class_titular_display
+
+        return class_titular_display(academic_class, fallback=fallback)
 
     @app.context_processor
     def _inject_global_template_vars() -> dict[str, Any]:

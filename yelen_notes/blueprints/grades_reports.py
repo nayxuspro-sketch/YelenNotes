@@ -6,6 +6,7 @@ from yelen_notes.blueprints.grades_context import (
     _is_post_primary_secondary_class,
     _is_primary_class,
 )
+from yelen_notes.services.class_titular_service import class_titular_display
 
 
 def _render_secondary_subject_check_sheet(*, weighted_mode: bool):
@@ -388,7 +389,7 @@ def class_period_balance():
     }
     signatories = (
         [
-            {"role": "Titulaire de la classe", "title": "", "name": academic_class.titulaire_name},
+            {"role": "Titulaire de la classe", "title": "", "name": class_titular_display(academic_class, fallback="Titulaire non renseigné")},
             cycle_signatory,
         ]
         if _is_primary_class(academic_class)
@@ -435,7 +436,7 @@ def print_subject_grade_sheet():
         ).all()
         if not subjects:
             abort(404)
-        teacher_name = academic_class.titulaire_name
+        teacher_name = class_titular_display(academic_class, fallback="Titulaire non renseigné")
     else:
         subject = db.get_or_404(Subject, subject_id)
         if (
@@ -508,7 +509,7 @@ def print_blank_subject_grade_sheet():
             period=period,
             subjects=subjects,
             rows=results.active_rows,
-            teacher_name=academic_class.titulaire_name or "Titulaire non renseigné",
+            teacher_name=class_titular_display(academic_class, fallback="Titulaire non renseigné"),
             girls_count=sum(row.enrollment.student.sex == "F" for row in results.active_rows),
             boys_count=sum(row.enrollment.student.sex == "M" for row in results.active_rows),
         )

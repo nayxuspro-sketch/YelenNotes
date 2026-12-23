@@ -49,12 +49,12 @@ La navigation latérale porte le logo OviCloud et regroupe les outils par domain
 
 ## 2. Préparer l'année et l'établissement
 
-Lors de la première utilisation d'une base vierge, créez ou vérifiez d'abord l'année scolaire et les périodes d'évaluation, puis les classes, les matières et les coefficients. Complétez les coordonnées et le logo de l'établissement. Les noms de titulaires et de direction associés aux documents doivent être vérifiés avant l'édition.
+Lors de la première utilisation d'une base vierge, créez ou vérifiez d'abord l'année scolaire et les périodes d'évaluation, puis les classes, les matières et les coefficients. Complétez les coordonnées et le logo de l'établissement. Vérifiez les noms de direction et les titulaires associés aux documents selon le cycle : chaque classe du primaire doit avoir au moins un titulaire; aucune classe du post-primaire et du secondaire ne doit porter le nom d'un enseignant comme titulaire de classe. Dans ces cycles, affectez les enseignants aux matières qu'ils enseignent, pas comme titulaires de classe.
 
 Ordre de préparation recommandé :
 1. **Établissement & Logo** : nom officiel, localité, CEB, contacts et logo.
 2. **Années & Périodes** : année scolaire, date de référence de calcul de l'âge, trimestres/périodes et leur état.
-3. **Classes & Titulaires** : classes, niveau, titulaires et direction.
+3. **Classes & Titulaires** : classes, niveaux et direction. Au primaire, vérifiez qu'au moins un titulaire est associé à chaque classe; au post-primaire et au secondaire, n'associez aucun enseignant comme titulaire de classe. Les enseignants de ces cycles restent affectés à leurs matières.
 4. **Matières & Barèmes** : disciplines, notes maximales et coefficients.
 5. **Barèmes & Appréciations** : échelle de calcul, arrondi, règles d'absences/dispenses et libellés d'appréciation.
 6. **Élèves & Inscriptions** : saisie individuelle ou import du modèle Excel fourni.
@@ -255,4 +255,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.38 en préparation**
+**Fin du guide utilisateur · OviCloud Notes v1.8.39**

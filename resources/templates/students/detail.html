@@ -242,7 +242,7 @@
                     <div>
                         <div class="fw-semibold">{{ h.academic_class.school_year.label }} — {{ h.academic_class.name }}</div>
                         <small class="text-muted">
-                            N° {{ h.roll_number }} · Titulaire : {{ h.academic_class.titulaire_name }}
+                            N° {{ h.roll_number }} · Titulaire(s) : {{ h.academic_class|class_titular_display }}
                             {% if h.annual_decision %} · Décision : <strong>{{ h.annual_decision }}</strong>{% endif %}
                         </small>
                     </div>

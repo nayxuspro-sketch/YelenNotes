@@ -26,7 +26,7 @@
                 <span class="fw-bold">{{ st.full_name }}</span>
                 <code>{{ st.unique_code }}</code>
                 <span class="small text-muted">
-                    Classe : <strong>{{ ac.name }}</strong> ({{ ac.school_year.label }}) · Titulaire : {{ ac.titulaire_name }}
+                    {% set titular_display = ac|class_titular_display %}Classe : <strong>{{ ac.name }}</strong> ({{ ac.school_year.label }}){% if titular_display %} · Titulaire(s) : {{ titular_display }}{% endif %}
                 </span>
             </div>
             {% if can_print_bulletin and feature_enabled('bulletins_results.bulletins') and feature_enabled('parent_portal.bulletins') and card.periods and not card.financially_blocked %}

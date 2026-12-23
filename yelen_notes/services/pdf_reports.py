@@ -31,6 +31,7 @@ from reportlab.platypus import (
 
 from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
+from yelen_notes.services.class_titular_service import class_titular_display
 from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
 from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
@@ -240,7 +241,7 @@ def generate_period_releve_pdf(
         KeepTogether(
             [
                 _build_signature_block(
-                    ac.titulaire_name,
+                    class_titular_display(ac),
                     ac.director_title,
                     ac.director_name,
                     settings.locality,
@@ -389,7 +390,7 @@ def generate_merit_ranking_pdf(
         KeepTogether(
             [
                 _build_signature_block(
-                    ac.titulaire_name,
+                    class_titular_display(ac),
                     ac.director_title,
                     ac.director_name,
                     settings.locality,
@@ -640,10 +641,11 @@ def generate_synoptic_period_pdf(
         else f"Édité le {today_str}"
     )
 
+    titular_display = class_titular_display(ac)
     sig_titulaire = Paragraph(
-        f"<b>Le / La Titulaire de la classe</b><br/><br/><br/><br/>{_safe(ac.titulaire_name)}",
+        f"<b>Le / La Titulaire(s) de la classe</b><br/><br/><br/><br/>{_safe(titular_display)}",
         styles["cell_center"],
-    )
+    ) if titular_display else None
     stamp_box = Paragraph(
         "<b>Cachet de l'établissement</b><br/><br/><br/><br/>&nbsp;",
         styles["cell_center"],
@@ -652,15 +654,23 @@ def generate_synoptic_period_pdf(
         f"{place_line}<br/><b>{_safe(ac.director_title)}</b><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
         styles["cell_center"],
     )
-    footer_tbl = Table(
-        [[sig_titulaire, stamp_box, sig_director]],
-        colWidths=[usable_width * 0.35, usable_width * 0.28, usable_width * 0.37],
-    )
+    if sig_titulaire is not None:
+        footer_tbl = Table(
+            [[sig_titulaire, stamp_box, sig_director]],
+            colWidths=[usable_width * 0.35, usable_width * 0.28, usable_width * 0.37],
+        )
+        stamp_col = 1
+    else:
+        footer_tbl = Table(
+            [[stamp_box, sig_director]],
+            colWidths=[usable_width * 0.4, usable_width * 0.6],
+        )
+        stamp_col = 0
     footer_tbl.setStyle(
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("BOX", (1, 0), (1, 0), 0.7, colors.HexColor("#6B7280"), None, (3, 3)),
+                ("BOX", (stamp_col, 0), (stamp_col, 0), 0.7, colors.HexColor("#6B7280"), None, (3, 3)),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
             ]
@@ -846,10 +856,11 @@ def generate_end_of_year_proposition_pdf(
         else f"Édité le {today_str}"
     )
 
+    titular_display = class_titular_display(ac)
     sig_titulaire = Paragraph(
-        f"<b>Le / La Titulaire de la classe</b><br/><br/><br/><br/>{_safe(ac.titulaire_name)}",
+        f"<b>Le / La Titulaire(s) de la classe</b><br/><br/><br/><br/>{_safe(titular_display)}",
         styles["cell_center"],
-    )
+    ) if titular_display else None
     stamp_box = Paragraph(
         "<b>Cachet de l'établissement</b><br/><br/><br/><br/>&nbsp;",
         styles["cell_center"],
@@ -858,15 +869,23 @@ def generate_end_of_year_proposition_pdf(
         f"{place_line}<br/><b>{_safe(ac.director_title)}</b><br/><br/><br/><b>{_safe(ac.director_name)}</b>",
         styles["cell_center"],
     )
-    footer_tbl = Table(
-        [[sig_titulaire, stamp_box, sig_director]],
-        colWidths=[usable_width * 0.35, usable_width * 0.28, usable_width * 0.37],
-    )
+    if sig_titulaire is not None:
+        footer_tbl = Table(
+            [[sig_titulaire, stamp_box, sig_director]],
+            colWidths=[usable_width * 0.35, usable_width * 0.28, usable_width * 0.37],
+        )
+        stamp_col = 1
+    else:
+        footer_tbl = Table(
+            [[stamp_box, sig_director]],
+            colWidths=[usable_width * 0.4, usable_width * 0.6],
+        )
+        stamp_col = 0
     footer_tbl.setStyle(
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("BOX", (1, 0), (1, 0), 0.7, colors.HexColor("#6B7280"), None, (3, 3)),
+                ("BOX", (stamp_col, 0), (stamp_col, 0), 0.7, colors.HexColor("#6B7280"), None, (3, 3)),
                 ("TOPPADDING", (0, 0), (-1, -1), 5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
             ]
