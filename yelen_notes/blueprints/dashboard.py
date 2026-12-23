@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from datetime import datetime
+import time
 
-from flask import Blueprint, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
@@ -37,6 +39,7 @@ from yelen_notes.security import (
 )
 from yelen_notes.services.calculation_service import compute_period_class_results
 from yelen_notes.services.license_feature_service import is_feature_enabled
+from yelen_notes.services.server_health_service import get_autostart_diagnostics
 
 dashboard_bp = Blueprint("dashboard", __name__)
 
@@ -59,6 +62,20 @@ def get_selected_school_year() -> SchoolYear | None:
     return SchoolYear.query.order_by(SchoolYear.id.desc()).first()
 
 
+def _format_server_uptime(seconds: float) -> str:
+    total_seconds = max(0, int(seconds))
+    days, remainder = divmod(total_seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes, _seconds = divmod(remainder, 60)
+    if days:
+        return f"{days} j {hours} h"
+    if hours:
+        return f"{hours} h {minutes} min"
+    if minutes:
+        return f"{minutes} min"
+    return f"{total_seconds} s"
+
+
 @dashboard_bp.route("/")
 @permission_required("dashboard.view", module="dashboard")
 def index():
@@ -66,6 +83,31 @@ def index():
         return redirect(url_for("operations.parent_portal"))
 
     settings = EstablishmentSettings.get_singleton()
+    server_health = None
+    if has_any_permission(current_user, "settings.update", "settings.manage", "audit.view"):
+        raw_port = current_app.config.get("SERVER_PORT") or request.environ.get("SERVER_PORT") or 5000
+        try:
+            server_port = int(raw_port)
+        except (TypeError, ValueError):
+            server_port = 5000
+        started_at = current_app.config.get("APP_STARTED_MONOTONIC")
+        uptime_seconds = max(0.0, time.monotonic() - float(started_at)) if started_at is not None else 0.0
+        license_allowed = current_app.config.get("STARTUP_LICENSE_ALLOWED")
+        license_label = current_app.config.get("STARTUP_LICENSE_STATUS") or "Non évalué par le lanceur"
+        license_level = "success" if license_allowed is True else "warning" if license_allowed is False else "secondary"
+        server_health = {
+            "online": True,
+            "mode": str(current_app.config.get("SERVER_MODE", "monoposte")),
+            "port": server_port,
+            "uptime_label": _format_server_uptime(uptime_seconds),
+            "checked_at": datetime.now().astimezone(),
+            "database_engine": str(current_app.config.get("ACTIVE_DATABASE_ENGINE", "sqlite")).upper(),
+            "license_label": str(license_label),
+            "license_level": license_level,
+            "autostart": get_autostart_diagnostics(),
+            "auto_backup_enabled": bool(settings.auto_backup_enabled),
+            "last_auto_backup_at": settings.last_auto_backup_at,
+        }
     selected_year = get_selected_school_year()
     all_years = get_accessible_years_query(current_user).all()
     cur_est_id = get_current_establishment_id(current_user)
@@ -320,6 +362,7 @@ def index():
         financial_summary=financial_summary,
         recent_activities=recent_activities,
         dashboard_alerts=dashboard_alerts,
+        server_health=server_health,
     )
 
 

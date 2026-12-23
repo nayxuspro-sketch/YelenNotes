@@ -164,6 +164,9 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     assert "Équipe enseignante" in adm_html
     assert "Taux de réussite" in adm_html
     assert "Situation financière" in adm_html
+    assert "Santé du serveur local" in adm_html
+    assert "Démarrage automatique Windows" in adm_html
+    assert "Sauvegarde automatique" in adm_html
     assert "Répartition par sexe" in adm_html
     # Le rôle historique ADMIN est une compatibilité explicite avec Super Admin.
     assert 'id="dashboard-backup-button"' in adm_html
@@ -175,6 +178,7 @@ def test_three_zone_shell_dashboard_rbac_and_school_documents_identity(app, conf
     tch_html = r_tch.data.decode("utf-8")
     assert "Effectif actif" in tch_html
     assert "Taux de réussite" in tch_html
+    assert "Santé du serveur local" not in tch_html
     assert "Situation financière" not in tch_html
     assert "Comptabilité scolaire" not in tch_html
     assert "Rôles & Permissions" not in tch_html

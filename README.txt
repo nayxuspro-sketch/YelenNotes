@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.40
+Écoles primaires du Burkina Faso — Version 1.8.41
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La mise à jour Windows officielle et signée v1.8.40 sera publiée sous le nom `ovicloud-update-v1.8.40.zip` après validation du build. Elle apporte la gestion des titulaires par cycle et les signatures des documents du primaire. Elle met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application avant son application. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Pour la rotation compatible des clés et la migration des licences historiques, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La mise à jour Windows officielle et signée v1.8.41 sera publiée sous le nom `ovicloud-update-v1.8.41.zip` après validation du build. Elle ajoute un diagnostic de santé du serveur et de son démarrage automatique Windows. Elle met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application avant son application. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Pour la rotation compatible des clés et la migration des licences historiques, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -60,6 +60,10 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
      YelenNotes.exe --reset-admin admin
 
 6. NAVIGATION ET FONCTIONS PÉDAGOGIQUES
+   - Pour les comptes avec les permissions d'administration ou d'audit appropriées, le tableau
+     de bord présente le panneau « Santé du serveur local » : mode, port, durée d'activité,
+     statut de licence au démarrage, sauvegardes et diagnostic de l'autodémarrage Windows.
+     Il confirme la réponse locale de l'application, pas l'accessibilité depuis Internet.
    - Le menu latéral affiche la marque OviCloud et les rubriques accordées à votre compte.
      Sur ordinateur, le bouton de la barre supérieure réduit ou développe le menu;
      sur mobile, le bouton menu ouvre un panneau latéral.

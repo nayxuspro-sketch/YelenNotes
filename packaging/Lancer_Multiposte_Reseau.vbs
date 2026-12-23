@@ -28,7 +28,7 @@ End If
 EnsureAutostartShortcut
 
 serverArgs = " --mode multiposte"
-If isAutostart Then serverArgs = serverArgs & " --no-browser"
+If isAutostart Then serverArgs = serverArgs & " --no-browser --autostart --autostart-delay-seconds 10"
 
 If fso.FileExists(exePath) Then
     RunHidden Chr(34) & exePath & Chr(34) & serverArgs, "Executable " & exePath
@@ -38,7 +38,7 @@ ElseIf fso.FileExists(rootDir & "\packaging\bootstrap_windows.ps1") Then
     psCmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File " & _
             Chr(34) & rootDir & "\packaging\bootstrap_windows.ps1" & Chr(34) & _
             " -Action run -Mode multiposte -NoPause"
-    If isAutostart Then psCmd = psCmd & " -NoBrowser"
+    If isAutostart Then psCmd = psCmd & " -NoBrowser -Autostart"
     RunHidden psCmd, "Lanceur PowerShell"
 Else
     LogStartup "ERREUR : YelenNotes.exe, Python embarque et lanceur de secours sont introuvables dans " & rootDir

@@ -13,6 +13,7 @@ param(
     [string]$Mode = "monoposte",
     [switch]$Demo,
     [switch]$NoBrowser,
+    [switch]$Autostart,
     [switch]$NoPause
 )
 
@@ -333,6 +334,9 @@ try {
         }
         if ($NoBrowser) {
             $RunArgs += "--no-browser"
+        }
+        if ($Autostart) {
+            $RunArgs += @("--autostart", "--autostart-delay-seconds", "10")
         }
         Start-Process -FilePath $LaunchExe -ArgumentList $RunArgs -WorkingDirectory $RootDir -WindowStyle Hidden
     }

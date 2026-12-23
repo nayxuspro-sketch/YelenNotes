@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.40
+# Guide utilisateur — OviCloud Notes v1.8.41
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.40. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.41. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -241,6 +241,8 @@ Sans cette section, le renouvellement suit la procédure historique de licence. 
 
 La page **Administration & Sécurité → Mises à jour en ligne** permet de vérifier ou d'importer un paquet officiel hors ligne. Faites une sauvegarde vérifiée avant l'opération, ne forcez pas un retour vers une version antérieure et ne fermez pas le serveur avant la fin de l'installation.
 
+Les comptes disposant des permissions d’administration ou d’audit appropriées voient aussi le panneau **Santé du serveur local** sur le tableau de bord. Il résume le mode, le port, la durée d’activité, le statut de licence au démarrage, les sauvegardes automatiques et le dernier diagnostic de démarrage Windows. Le panneau ne signifie pas que le poste est joignable depuis Internet : il confirme seulement que l’application répond localement lorsqu’on consulte le tableau de bord. Le statut du raccourci et son journal concernent la session Windows qui exécute le serveur.
+
 ![Écran de mise à jour d'OviCloud Notes](images/08-mises-a-jour.png)
 
 | Symptôme | Vérification / action |
@@ -255,4 +257,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.40**
+**Fin du guide utilisateur · OviCloud Notes v1.8.41**
