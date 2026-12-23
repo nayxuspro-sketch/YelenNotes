@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}Assistant de reprise après incident{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="yn-page-title mb-1">Assistant de reprise après incident</h1>
+        <p class="text-muted mb-0">Contrôles en lecture seule pour préparer une décision prudente.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('dashboard.index') }}">{{ icon('chevron-left', 15) }} Retour au tableau de bord</a>
+</div>
+
+<div class="alert alert-warning d-flex gap-2 align-items-start" role="alert">
+    {{ icon('alert-triangle', 18) }}
+    <div><strong>Aucune action de récupération n’est lancée automatiquement.</strong> Cet assistant ne modifie pas la base, ne crée pas de sauvegarde et ne restaure aucun fichier. Avant toute intervention, protégez une copie des données et demandez l’accord de l’administrateur responsable.</div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div class="d-flex align-items-center gap-2">{{ icon('activity', 17) }}<strong>État observé</strong></div>
+        <span class="badge text-bg-info">{{ server_mode|upper }} · port {{ server_port }}</span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-6 col-xl-3">
+                <div class="border rounded p-3 h-100">
+                    <div class="small text-muted mb-2">Base active · {{ database_engine }}</div>
+                    {% if database_ok %}
+                    <span class="badge text-bg-success">Contrôle réussi</span>
+                    <p class="small mb-0 mt-2">Le moteur répond et le contrôle d’intégrité n’a pas signalé d’anomalie.</p>
+                    {% else %}
+                    <span class="badge text-bg-danger">Contrôle non concluant</span>
+                    <p class="small mb-0 mt-2">Le moteur ne répond pas correctement ou son intégrité n’a pas pu être confirmée.</p>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="border rounded p-3 h-100">
+                    <div class="small text-muted mb-2">Dernière sauvegarde enregistrée</div>
+                    {% if not latest_backup_at %}
+                    <span class="badge text-bg-warning">Aucune archive enregistrée</span>
+                    {% elif backup_ok %}
+                    <span class="badge text-bg-success">Archive vérifiée</span>
+                    <p class="small mb-0 mt-2">Contrôle effectué à la consultation · {{ latest_backup_at | datetime_fr }}</p>
+                    {% elif backup_checked %}
+                    <span class="badge text-bg-danger">Archive invalide</span>
+                    <p class="small mb-0 mt-2">Ne l’utilisez pas pour une restauration.</p>
+                    {% else %}
+                    <span class="badge text-bg-warning">Vérification impossible</span>
+                    <p class="small mb-0 mt-2">Le fichier enregistré est absent ou illisible.</p>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="border rounded p-3 h-100">
+                    <div class="small text-muted mb-2">Sauvegarde automatique</div>
+                    {% if not auto_backup_enabled %}
+                    <span class="badge text-bg-secondary">Désactivée</span>
+                    {% elif last_auto_backup_at %}
+                    <span class="badge text-bg-success">Activée</span>
+                    <p class="small mb-0 mt-2">Dernière exécution enregistrée : {{ last_auto_backup_at | datetime_fr }}</p>
+                    {% else %}
+                    <span class="badge text-bg-warning">Activée, aucune exécution enregistrée</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6 col-xl-3">
+                <div class="border rounded p-3 h-100">
+                    <div class="small text-muted mb-2">Autodémarrage Windows</div>
+                    <span class="badge text-bg-{{ autostart.level }}">{{ autostart.label }}</span>
+                    <p class="small mb-0 mt-2">{{ autostart.detail }}</p>
+                    {% if autostart.last_event_at %}<p class="small text-muted mb-0 mt-1">Journal mis à jour : {{ autostart.last_event_at }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex align-items-center gap-2">{{ icon('check-circle', 17) }}<strong>Étapes prudentes</strong></div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    {% if not database_ok %}
+                    <li class="mb-3"><strong>Préservez l’état actuel.</strong> Évitez les nouvelles écritures, ne supprimez ni ne remplacez la base et contactez l’administrateur responsable.</li>
+                    {% else %}
+                    <li class="mb-3"><strong>Confirmez le périmètre.</strong> Vérifiez qu’il s’agit du bon serveur, du bon mode et de la base active affichés ci-dessus.</li>
+                    {% endif %}
+                    {% if not backup_ok %}
+                    <li class="mb-3"><strong>Identifiez une archive exploitable.</strong> Si la base répond, créez une sauvegarde manuelle depuis le module Sauvegardes, puis vérifiez qu’elle est valide. Ne prenez pas une archive signalée invalide.</li>
+                    {% else %}
+                    <li class="mb-3"><strong>Protégez la sauvegarde.</strong> Gardez l’archive vérifiée et, selon la procédure de l’établissement, une copie séparée sur un support chiffré.</li>
+                    {% endif %}
+                    <li class="mb-3"><strong>Ne restaurez qu’après diagnostic.</strong> Notez l’erreur constatée, l’heure et les opérations récentes; la restauration peut remplacer les données actuelles par l’état de l’archive.</li>
+                    <li><strong>Après intervention, contrôlez le résultat.</strong> Vérifiez l’intégrité, l’accès des comptes concernés et créez une nouvelle sauvegarde vérifiée.</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white d-flex align-items-center gap-2">{{ icon('book-open', 17) }}<strong>Actions manuelles documentées</strong></div>
+            <div class="card-body d-flex flex-column">
+                <p class="small text-muted">L’assistant observe l’état mais ne répare pas le serveur. Utilisez les procédures existantes et conservez les sauvegardes originales.</p>
+                <div class="d-flex flex-wrap gap-2 mt-auto">
+                    {% if can_manage_backups %}
+                    <a class="btn btn-primary" href="{{ url_for('admin.backups_manage') }}">{{ icon('database', 15) }} Sauvegardes et restauration</a>
+                    {% endif %}
+                    {% if can_view_audit %}
+                    <a class="btn btn-outline-secondary" href="{{ url_for('admin.audit_logs_view') }}">{{ icon('file-text', 15) }} Journaux d’audit</a>
+                    {% endif %}
+                    <a class="btn btn-outline-secondary" href="{{ url_for('dashboard.index') }}">Fermer l’assistant</a>
+                </div>
+                <p class="small text-muted mt-3 mb-0">Consultez également la procédure « Sauvegarde, restauration et mise à jour » fournie avec la documentation du produit.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

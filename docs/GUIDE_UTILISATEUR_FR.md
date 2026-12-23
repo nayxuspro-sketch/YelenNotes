@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.41
+# Guide utilisateur — OviCloud Notes v1.8.42
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.41. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.42. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -243,6 +243,8 @@ La page **Administration & Sécurité → Mises à jour en ligne** permet de vé
 
 Les comptes disposant des permissions d’administration ou d’audit appropriées voient aussi le panneau **Santé du serveur local** sur le tableau de bord. Il résume le mode, le port, la durée d’activité, le statut de licence au démarrage, les sauvegardes automatiques et le dernier diagnostic de démarrage Windows. Le panneau ne signifie pas que le poste est joignable depuis Internet : il confirme seulement que l’application répond localement lorsqu’on consulte le tableau de bord. Le statut du raccourci et son journal concernent la session Windows qui exécute le serveur.
 
+Le lien **Assistant de reprise** lance des contrôles en lecture seule de la base active et de la dernière sauvegarde enregistrée, puis propose des vérifications prudentes. Il ne crée pas de sauvegarde, ne restaure pas de fichier et ne redémarre pas le serveur. Consultez [Assistant de reprise après incident](FONCTION_ASSISTANT_REPRISE_INCIDENT_FR.md); avant toute intervention, protégez une copie des données et demandez l’accord de l’administrateur responsable.
+
 ![Écran de mise à jour d'OviCloud Notes](images/08-mises-a-jour.png)
 
 | Symptôme | Vérification / action |
@@ -257,4 +259,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.41**
+**Fin du guide utilisateur · OviCloud Notes v1.8.42**

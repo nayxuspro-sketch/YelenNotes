@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.42 — assistant de reprise après incident
+
+- Ajoute au tableau de bord un assistant de reprise réservé aux comptes disposant des permissions d’administration des paramètres ou de consultation d’audit.
+- Contrôle en lecture seule l’intégrité de la base active et vérifie l’archive de sauvegarde la plus récente enregistrée.
+- Présente la configuration et la dernière exécution connue des sauvegardes automatiques, ainsi que le diagnostic d’autodémarrage Windows.
+- Propose une séquence prudente avant une intervention manuelle. L’assistant ne crée pas de sauvegarde, ne restaure ni ne supprime de fichier, ne redémarre pas le serveur et ne modifie pas l’historique.
+- Aucun changement de schéma de base de données n’est requis.
+
+La vérification de l’archive se fait à l’ouverture de la page et peut prendre du temps pour une sauvegarde volumineuse. Un contrôle positif ne remplace pas un test de restauration périodique sur une copie. La mise à jour signée est réservée aux installations existantes compatibles; ce n’est pas un installeur vierge. Vérifiez sa signature dans l’application et testez d’abord sur une copie avec une sauvegarde vérifiée.

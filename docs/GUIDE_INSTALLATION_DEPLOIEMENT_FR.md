@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.41
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.42
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide de déploiement OviCloud Notes v1.8.41. L'asset signé `ovicloud-update-v1.8.41.zip` est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
+> Guide de déploiement OviCloud Notes v1.8.42. L'asset signé `ovicloud-update-v1.8.42.zip` est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.41.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
+1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.42.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -217,6 +217,7 @@ Le menu latéral affiche le logo OviCloud et les rubriques autorisées selon le 
 - Depuis un client LAN, vérifiez l'accès à l'adresse IP du serveur.
 - Vérifiez l'année active, le nom de l'établissement et la version dans l'application.
 - Depuis un compte doté des permissions d’administration ou d’audit, consultez le panneau **Santé du serveur local** du tableau de bord : il indique le mode, le port, la durée d’activité, la licence évaluée au démarrage, les sauvegardes automatiques et le dernier état d’autodémarrage Windows. Son affichage confirme que l’application répond à la requête locale; il ne teste pas l’accès depuis Internet.
+- Le lien **Assistant de reprise** contrôle l’intégrité de la base et vérifie la dernière archive enregistrée en lecture seule. Il ne crée ni sauvegarde, ni restauration, ni redémarrage automatique. Consultez sa documentation avant toute intervention.
 - Contrôlez l'intégrité du moteur actif dans l'interface. Depuis les sources, `python run.py --check-db --data-dir <dossier>` vérifie SQLite ou PostgreSQL selon la configuration.
 - En cas d'échec réseau, vérifiez d'abord le processus serveur, l'adresse IP actuelle, le profil réseau privé, le pare-feu et l'accès des deux postes au même LAN.
 - Consultez les journaux depuis l'écran **Journaux & Diagnostic**. Ne partagez pas de fichiers de données ou d'informations nominatives lors d'une demande de support.
@@ -250,4 +251,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.41**
+**Fin du guide de déploiement · OviCloud Notes v1.8.42**

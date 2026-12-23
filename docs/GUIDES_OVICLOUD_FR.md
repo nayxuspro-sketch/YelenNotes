@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.41. La mise à jour Windows officielle est signée; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.42. La mise à jour Windows officielle est signée; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.41 (Markdown)](downloads/OviCloud_Guides_v1.8.41_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.42 (Markdown)](downloads/OviCloud_Guides_v1.8.42_FR.zip)
 
 ## Bien démarrer
 
@@ -42,7 +42,8 @@
 | Guide | À quoi il sert |
 |---|---|
 | [Santé du serveur local](GUIDE_UTILISATEUR_FR.md#10-mise-à-jour-et-dépannage) | Panneau de diagnostic du serveur, de la licence, des sauvegardes et de l’autodémarrage Windows (v1.8.41). |
-| [Notes de version v1.8.41](NOTES_DE_VERSION_1.8.41_FR.txt) | Résumé des changements et limites du nouveau diagnostic. |
+| [Assistant de reprise après incident](FONCTION_ASSISTANT_REPRISE_INCIDENT_FR.md) | Contrôles en lecture seule et étapes prudentes avant intervention manuelle (v1.8.42). |
+| [Notes de version v1.8.42](NOTES_DE_VERSION_1.8.42_FR.txt) | Résumé des changements et limites de l’assistant de reprise. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
 | [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |
