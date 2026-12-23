@@ -97,6 +97,62 @@
 </div>
 {% endif %}
 
+{% if server_health %}
+<div class="card shadow-sm border-0 mb-4" aria-labelledby="server-health-title">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div class="d-flex align-items-center gap-2">
+            {{ icon('activity', 17) }}
+            <span id="server-health-title" class="fw-semibold">Santé du serveur local</span>
+        </div>
+        <span class="badge text-bg-success">Répond · port {{ server_health.port }}</span>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 small">
+            <div class="col-sm-6 col-xl-3">
+                <div class="text-muted">Instance</div>
+                <strong>{{ server_health.mode|upper }} · {{ server_health.database_engine }}</strong>
+                <div class="text-muted">Active depuis {{ server_health.uptime_label }}</div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="text-muted">Licence au démarrage</div>
+                <span class="badge text-bg-{{ server_health.license_level }}">{{ server_health.license_label }}</span>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="text-muted">Démarrage automatique Windows</div>
+                <span class="badge text-bg-{{ server_health.autostart.level }}">{{ server_health.autostart.label }}</span>
+                <div class="text-muted mt-1">{{ server_health.autostart.detail }}</div>
+                {% if server_health.autostart.last_event_at %}
+                <div class="text-muted">Dernier journal : {{ server_health.autostart.last_event_at }}</div>
+                {% endif %}
+            </div>
+            <div class="col-sm-6 col-xl-3">
+                <div class="text-muted">Sauvegarde automatique</div>
+                {% if not server_health.auto_backup_enabled %}
+                <span class="badge text-bg-secondary">Désactivée</span>
+                {% elif server_health.last_auto_backup_at %}
+                <span class="badge text-bg-success">Exécution enregistrée</span>
+                <div class="text-muted mt-1">{{ server_health.last_auto_backup_at | datetime_fr }}</div>
+                {% else %}
+                <span class="badge text-bg-warning">Aucune exécution enregistrée</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+            <span class="small text-muted">Contrôle effectué {{ server_health.checked_at | datetime_fr }}. La page chargée confirme que l’application répond.</span>
+            <div class="ms-auto d-flex gap-2">
+                {% if can_perm('audit.view') %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin.audit_logs_view') }}">Diagnostic détaillé</a>
+                {% endif %}
+                {% if can_perm('settings.update') or can_perm('settings.manage') %}
+                <a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin.backups_manage') }}">Sauvegardes</a>
+                {% endif %}
+                <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard.index') }}">Actualiser</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- ======================================================================
      CARTES DE SYNTHÈSE KPI (§5 — Adaptées aux permissions RBAC)
      ====================================================================== -->

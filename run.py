@@ -35,8 +35,11 @@ import signal
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 import webbrowser
+
+_PROCESS_START_MONOTONIC = time.monotonic()
 
 from waitress import create_server
 from sqlalchemy.exc import SQLAlchemyError
@@ -56,6 +59,7 @@ from yelen_notes.services.audit_integrity import (
 )
 from yelen_notes.services.backup_service import run_active_database_integrity_check
 from yelen_notes.services.demo_service import populate_demo_database
+from yelen_notes.services.server_health_service import record_autostart_event
 from yelen_notes.services.license_service import (
     build_client_school_kit_zip,
     evaluate_runtime_license,
@@ -97,6 +101,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--no-browser",
         action="store_true",
         help="Ne pas ouvrir automatiquement le navigateur au démarrage.",
+    )
+    parser.add_argument(
+        "--autostart",
+        action="store_true",
+        help=argparse.SUPPRESS,
+    )
+    parser.add_argument(
+        "--autostart-delay-seconds",
+        type=float,
+        default=0.0,
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--console",
@@ -279,8 +294,42 @@ def _stop_running_instance(paths: RuntimePaths, port: int) -> bool:
     return stopped
 
 
+def _wait_for_autostart_readiness(
+    *,
+    port: int,
+    mode: str,
+    process_started_at: float,
+    scheduled_delay_seconds: float,
+    timeout_seconds: float = 120.0,
+) -> None:
+    """Sonde l'endpoint local après l'autodémarrage et journalise le délai réel de disponibilité."""
+    url = f"http://127.0.0.1:{port}/etat-sante"
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            request = urllib.request.Request(url, headers={"Cache-Control": "no-cache"})
+            with opener.open(request, timeout=1.0) as response:
+                payload = json.loads(response.read(512).decode("utf-8"))
+                if response.status == 200 and payload.get("ok") is True:
+                    elapsed = max(0.0, time.monotonic() - process_started_at + scheduled_delay_seconds)
+                    record_autostart_event(
+                        f"Serveur prêt après {elapsed:.1f} s depuis l'ouverture de session "
+                        f"(mode={mode}, port={port})."
+                    )
+                    return
+        except (OSError, ValueError, urllib.error.URLError, json.JSONDecodeError):
+            pass
+        time.sleep(0.25)
+    record_autostart_event(
+        f"ERREUR : serveur non joignable après {timeout_seconds:.0f} s "
+        f"(mode={mode}, port={port})."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    scheduled_autostart_delay = max(0.0, min(120.0, args.autostart_delay_seconds))
     ini_cfg = load_ini_config()
 
     mode = (
@@ -342,6 +391,8 @@ def main(argv: list[str] | None = None) -> int:
             same_mode = str(existing.get("mode", "")).lower() == mode
             same_demo = bool(existing.get("demo", False)) == is_demo
             if same_mode and same_demo:
+                if args.autostart:
+                    record_autostart_event("Serveur déjà actif au déclenchement automatique.")
                 if os.name == "nt" and open_browser_cfg and not args.no_browser:
                     webbrowser.open(local_url)
                 return 0
@@ -350,6 +401,7 @@ def main(argv: list[str] | None = None) -> int:
     app = create_app(
         runtime_paths=paths,
         server_mode=mode,
+        config_overrides={"SERVER_PORT": port, "APP_STARTED_MONOTONIC": _PROCESS_START_MONOTONIC},
         auto_init_db=not bool(args.verify_audit),
     )
 
@@ -443,6 +495,8 @@ def main(argv: list[str] | None = None) -> int:
         host = "0.0.0.0" if mode == "multiposte" else "127.0.0.1"
 
     lic_startup = evaluate_runtime_license(paths, server_mode=mode)
+    app.config["STARTUP_LICENSE_ALLOWED"] = bool(lic_startup.allowed)
+    app.config["STARTUP_LICENSE_STATUS"] = lic_startup.status_label
     local_url = f"http://127.0.0.1:{port}"
     print("=" * 72)
     print(f"  OVICLOUD NOTES v{app.config['APP_VERSION']} — Démarrage du serveur local")
@@ -474,7 +528,24 @@ def main(argv: list[str] | None = None) -> int:
     if os.name == "nt" and open_browser_cfg and not args.no_browser:
         threading.Timer(1.0, lambda: webbrowser.open(local_url)).start()
 
-    server = create_server(app, host=host, port=port, threads=max(2, threads))
+    try:
+        server = create_server(app, host=host, port=port, threads=max(2, threads))
+    except Exception as exc:
+        if args.autostart:
+            record_autostart_event(f"ERREUR : création du serveur impossible ({type(exc).__name__}).")
+        raise
+    if args.autostart:
+        threading.Thread(
+            target=_wait_for_autostart_readiness,
+            kwargs={
+                "port": port,
+                "mode": mode,
+                "process_started_at": _PROCESS_START_MONOTONIC,
+                "scheduled_delay_seconds": scheduled_autostart_delay,
+            },
+            name="autostart-readiness-probe",
+            daemon=True,
+        ).start()
 
     shutting_down = False
 

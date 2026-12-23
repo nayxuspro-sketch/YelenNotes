@@ -16,6 +16,8 @@ def test_monoposte_launchers_install_current_user_autostart_without_admin():
         assert 'shortcut.TargetPath' in text
         assert '"--autostart"' in text
         assert '--no-browser' in text
+        assert '--autostart --autostart-delay-seconds 10' in text
+        assert ' -NoBrowser -Autostart' in text
         assert 'WScript.Sleep 10000' in text
         assert 'autostart.log' in text
         assert 'ERREUR lancement' in text
@@ -31,7 +33,9 @@ def test_portable_monoposte_launcher_and_build_include_autostart_controls():
     assert "wscript.exe //B //NoLogo" in launcher
     assert "Lancer_Monoposte.vbs" in launcher
     assert '[switch]$NoBrowser' in build
+    assert '[switch]$Autostart' in build
     assert '$RunArgs += "--no-browser"' in build
+    assert '$RunArgs += @("--autostart", "--autostart-delay-seconds", "10")' in build
     assert 'Desactiver_Demarrage_Automatique.vbs' in build
     assert 'OviCloud Notes.lnk' in disable
     assert 'DeleteFile startupLink' in disable
@@ -51,6 +55,8 @@ def test_multiposte_launcher_configures_the_shared_startup_entry_for_network_mod
     assert 'autostart.log' in vbs
     assert 'ERREUR lancement' in vbs
     assert '--no-browser' in vbs
+    assert '--autostart --autostart-delay-seconds 10' in vbs
+    assert ' -NoBrowser -Autostart' in vbs
     assert "wscript.exe //B //NoLogo" in bat
     assert "Lancer_Multiposte_Reseau.vbs" in bat
     assert 'OviCloud Notes.lnk' in monoposte
