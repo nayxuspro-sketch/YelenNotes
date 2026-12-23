@@ -6,7 +6,7 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.39. La mise à jour Windows officielle est signée; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.40. La mise à jour Windows officielle est signée; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
