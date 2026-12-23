@@ -283,15 +283,21 @@ def _build_signature_block(
     today_str = datetime.now().strftime("%d/%m/%Y")
     place_line = f"Fait à {_safe(locality)}, le {today_str}" if locality else f"Édité le {today_str}"
 
-    left_sig = Paragraph(
-        f"<b>Le / La Titulaire de la classe</b><br/><br/><br/><br/>{_safe(titulaire_name)}",
-        styles["cell_center"],
-    )
     right_sig = Paragraph(
         f"{place_line}<br/><b>{_safe(director_title)}</b><br/><br/><br/>{_safe(director_name)}",
         styles["cell_center"],
     )
-    sig_tbl = Table([[left_sig, right_sig]], colWidths=[usable_width * 0.5, usable_width * 0.5])
+    if titulaire_name:
+        left_sig = Paragraph(
+            f"<b>Le / La Titulaire(s) de la classe</b><br/><br/><br/><br/>{_safe(titulaire_name)}",
+            styles["cell_center"],
+        )
+        signature_data = [[left_sig, right_sig]]
+        signature_widths = [usable_width * 0.5, usable_width * 0.5]
+    else:
+        signature_data = [[right_sig]]
+        signature_widths = [usable_width]
+    sig_tbl = Table(signature_data, colWidths=signature_widths)
     sig_tbl.setStyle(
         TableStyle(
             [

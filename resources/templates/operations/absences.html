@@ -15,7 +15,7 @@
         <select name="class_id" class="form-select form-select-sm" onchange="this.form.submit()">
             {% for cls in classes %}
             <option value="{{ cls.id }}" {% if selected_class and selected_class.id == cls.id %}selected{% endif %}>
-                {{ cls.name }} ({{ cls.titulaire_name }})
+                {% set titular_display = cls|class_titular_display %}{{ cls.name }}{% if titular_display %} ({{ titular_display }}){% endif %}
             </option>
             {% endfor %}
         </select>
@@ -96,7 +96,7 @@
                     </div>
                     {% else %}
                     <div class="alert alert-light border py-2 mb-3 small">
-                        Titulaire de la classe : <strong>{{ selected_class.titulaire_name }}</strong>
+                        Titulaire de la classe : <strong>{{ selected_class|class_titular_display }}</strong>
                     </div>
                     {% endif %}
                     <div class="row g-2 mb-3">
@@ -179,7 +179,7 @@
                                 <div class="fw-semibold">{{ rec.subject.name }}</div>
                                 <div class="text-muted">{{ rec.subject.teacher.full_name if rec.subject.teacher else 'Enseignant non affecté' }}</div>
                                 {% else %}
-                                <div class="fw-semibold">{{ selected_class.titulaire_name if not secondary_class else '—' }}</div>
+                                <div class="fw-semibold">{{ selected_class|class_titular_display if not secondary_class else '—' }}</div>
                                 {% endif %}
                             </td>
                             <td class="small text-nowrap">

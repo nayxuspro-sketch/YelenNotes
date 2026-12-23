@@ -2,7 +2,7 @@
 
 **Statut :** architecture retenue; un premier parcours opt-in de bail signé est maintenant présent dans le dépôt. L'hébergement central, la configuration de production et le déploiement client ne sont pas réalisés : la révocation distribuée n'est donc pas encore opérationnelle.
 
-> **Alerte préalable :** une clé privée de déploiement valide est suivie dans le dépôt public. Elle doit être considérée comme compromise. Ne l'utilisez pas pour de nouvelles émissions de licences ou de baux, en ligne ou hors ligne. Le blocage logiciel préparé dans la branche de travail n'est pas encore présent dans les versions déjà distribuées : sur ces versions, l'administrateur doit suspendre manuellement les nouvelles signatures. La rotation devra préserver la validation des licences déjà installées; ne désactivez pas les installations existantes et ne supprimez aucune donnée pendant cette préparation. Voir le [guide d'hébergement sans frais](HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md).
+> **Alerte de sécurité — rotation des clés :** une ancienne clé privée de déploiement présente dans l'historique public du dépôt est compromise et ne doit plus signer de licences ou de baux. La mise à jour Windows officielle et signée v1.8.39 fournit la nouvelle clé publique et le mécanisme de transition des licences historiques; elle ne migre pas automatiquement tous les postes clients. Suivez la [procédure de rotation compatible](PROCEDURE_ROTATION_CLE_LICENCE_FR.md) avant toute reprise des émissions. L'hébergement central décrit dans ce document reste une architecture distincte, non déployée par la release. Préservez les installations, les sauvegardes et les données scolaires.
 
 ## Objectifs
 

@@ -244,10 +244,11 @@
             Fiche générée le {{ generated_at.strftime('%d/%m/%Y à %H:%M') }}.
         </div>
         <div class="row g-3 text-center small align-items-stretch">
-            <div class="col-4">
-                <div class="fw-bold mb-5">Le / La Titulaire de la classe</div>
-                <div class="pt-2">{{ synoptic.academic_class.titulaire_name or '' }}</div>
-            </div>
+            {% set titular_display = synoptic.academic_class|class_titular_display %}
+            {% if titular_display %}<div class="col-4">
+                <div class="fw-bold mb-5">Titulaire de la classe</div>
+                <div class="pt-2">{{ titular_display }}</div>
+            </div>{% endif %}
             <div class="col-4">
                 <div class="yn-stamp-box">
                     <span class="fw-bold text-muted">Cachet de l'établissement</span>

@@ -47,7 +47,7 @@
       </div>
       <div class="class-meta{% if selected_class.cycle_name == 'Post-primaire et Secondaire' %} class-meta-without-titular{% endif %}">
         <div><span>CLASSE</span><strong>{{ selected_class.name }}{% if selected_class.level_label %} · {{ selected_class.level_label }}{% endif %}</strong></div>
-        {% if selected_class.cycle_name != 'Post-primaire et Secondaire' %}<div><span>ENSEIGNANT TITULAIRE</span><strong>{{ selected_class.titulaire_name or '—' }}</strong></div>{% endif %}
+        {% set titular_display = selected_class|class_titular_display %}{% if titular_display %}<div><span>ENSEIGNANT TITULAIRE(S)</span><strong>{{ titular_display }}</strong></div>{% endif %}
         <div><span>DATE DE RÉFÉRENCE DES ÂGES</span><strong>{{ selected_class.school_year.age_reference_date | date_fr }}</strong></div>
       </div>
     </header>

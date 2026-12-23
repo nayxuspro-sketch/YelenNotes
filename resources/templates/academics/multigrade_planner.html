@@ -47,7 +47,7 @@
                                 <input class="form-check-input" type="checkbox" id="plan-class-{{ cls.id }}" name="class_ids" value="{{ cls.id }}">
                                 <span class="fw-semibold">{{ cls.level_label or cls.name }}</span>
                                 {% if cls.level_label and cls.name != cls.level_label %}<span class="text-muted"> · {{ cls.name }}</span>{% endif %}
-                                <span class="d-block small text-muted">{{ cls.titulaire_name }}</span>
+                                <span class="d-block small text-muted">{{ cls|class_titular_display }}</span>
                             </label>
                         </div>
                         {% endfor %}

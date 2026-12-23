@@ -6,6 +6,7 @@ from yelen_notes.blueprints.operations_context import (
     _is_primary_class,
     _is_secondary_class,
 )
+from yelen_notes.services.class_titular_service import class_titular_display
 
 
 @operations_bp.route("/suivi-absences/registre/pdf")
@@ -60,7 +61,7 @@ def absences_register_pdf():
         academic_class.school_year.label,
         academic_class.name,
         primary_class,
-        academic_class.titulaire_name if primary_class else None,
+        class_titular_display(academic_class) if primary_class else None,
         date_start,
         date_end,
         records,

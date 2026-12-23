@@ -314,7 +314,8 @@
             <div class="row g-2 small mt-2">
                 <div class="col-6">
                     <div class="border rounded p-2 h-100">
-                        <div class="fw-bold">Le / La Titulaire : {{ res.academic_class.titulaire_name }}</div>
+                        {% set titular_display = res.academic_class|class_titular_display %}
+                        {% if titular_display %}<div class="fw-bold">Titulaire : {{ titular_display }}</div>{% endif %}
                         <div class="text-muted mt-1">{{ prev_row.teacher_observation or 'Observations : …' }}</div>
                     </div>
                 </div>

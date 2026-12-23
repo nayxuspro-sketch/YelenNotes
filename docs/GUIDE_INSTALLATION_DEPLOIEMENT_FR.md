@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.38.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
+1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.39.zip` est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -249,4 +249,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.38 en préparation**
+**Fin du guide de déploiement · OviCloud Notes v1.8.39**

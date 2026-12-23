@@ -34,6 +34,9 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
     assert 'name="sex"' in html
     assert 'name="cycle_names" value="Primaire"' in html
     assert 'name="cycle_names" value="Pré-scolaire"' in html
+    assert 'name="is_class_titular"' in html
+    assert 'name="user_id"' in html
+    assert "Est Titulaire de classe" in html
     assert "Gestion de Classe" in html and "Gestion des Titulaires" in html
 
     response = client.post(
@@ -43,6 +46,8 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
             "full_name": "Mme ZONGO Aïssata",
             "sex": "F",
             "cycle_names": ["Primaire", "Pré-scolaire"],
+            "user_id": str(configured_school["titulaire_id"]),
+            "is_class_titular": "1",
         },
         follow_redirects=True,
     )
@@ -51,6 +56,8 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
         titulaire = Titulaire.query.filter_by(full_name="Mme ZONGO Aïssata").one()
         titulaire_id = titulaire.id
         assert titulaire.sex == "F"
+        assert titulaire.user_id == configured_school["titulaire_id"]
+        assert titulaire.is_class_titular is True
         assert json.loads(titulaire.cycle_names_json) == ["Primaire", "Pré-scolaire"]
         assert {cycle.name for cycle in titulaire.cycles} == {"Primaire", "Pré-scolaire"}
 
@@ -72,3 +79,29 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
         assert titulaire.sex == "H"
         assert json.loads(titulaire.cycle_names_json) == ["Primaire"]
         assert titulaire.is_active is False
+
+
+def test_class_titular_flag_is_restricted_to_primary_cycle(app, client, configured_school):
+    with app.app_context():
+        settings = EstablishmentSettings.get_singleton()
+        settings.educational_cycles_json = '["primaire", "post_primaire_secondaire"]'
+        db.session.commit()
+
+    assert _login_admin(client).status_code == 200
+    page = client.get("/titulaires")
+    response = client.post(
+        "/titulaires",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "full_name": "M. ENSEIGNANT Secondaire",
+            "sex": "H",
+            "cycle_names": ["Post-primaire et Secondaire"],
+            "user_id": str(configured_school["titulaire_id"]),
+            "is_class_titular": "1",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Un titulaire de classe doit être associé au cycle Primaire." in response.get_data(as_text=True)
+    with app.app_context():
+        assert Titulaire.query.filter_by(full_name="M. ENSEIGNANT Secondaire").count() == 0

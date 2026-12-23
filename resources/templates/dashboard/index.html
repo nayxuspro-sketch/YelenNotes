@@ -405,7 +405,7 @@
                                 <div class="fw-semibold">{{ cls.name }}</div>
                                 {% if cls.level_label %}<div class="text-muted small">Niveau {{ cls.level_label }}</div>{% endif %}
                             </td>
-                            <td class="text-muted">{{ cls.titulaire_name or "—" }}</td>
+                            <td class="text-muted">{{ cls|class_titular_display or "—" }}</td>
                             <td class="text-center">
                                 <span class="badge text-bg-primary yn-tabular">{{ cls.enrollments | selectattr('is_active') | list | length }}</span>
                             </td>

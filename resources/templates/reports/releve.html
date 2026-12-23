@@ -37,7 +37,7 @@
                 <select name="class_id" class="form-select form-select-sm" onchange="this.form.submit()">
                     {% for cls in classes %}
                     <option value="{{ cls.id }}" {% if selected_class and cls.id == selected_class.id %}selected{% endif %}>
-                        Classe {{ cls.name }} ({{ cls.titulaire_name }})
+                        {% set titular_display = cls|class_titular_display %}Classe {{ cls.name }}{% if titular_display %} ({{ titular_display }}){% endif %}
                     </option>
                     {% endfor %}
                 </select>
@@ -143,11 +143,12 @@
     </div>
 
     <div class="row mt-4 small text-center">
-        <div class="col-6">
-            <div class="fw-bold">Le / La Titulaire de la classe</div>
-            <div class="mt-4">{{ results.academic_class.titulaire_name }}</div>
-        </div>
-        <div class="col-6">
+        {% set titular_display = results.academic_class|class_titular_display %}
+        {% if titular_display %}<div class="col-6">
+            <div class="fw-bold">Titulaire de la classe</div>
+            <div class="mt-4">{{ titular_display }}</div>
+        </div>{% endif %}
+        <div class="{% if titular_display %}col-6{% else %}col-12{% endif %}">
             <div class="fw-bold">{{ results.academic_class.director_title }}</div>
             <div class="mt-4">{{ results.academic_class.director_name }}</div>
         </div>

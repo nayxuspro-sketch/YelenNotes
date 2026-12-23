@@ -76,7 +76,7 @@
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" name="class_ids[]" value="{{ cls.id }}" id="new_cls_{{ cls.id }}" data-new-class-id="{{ cls.id }}" data-new-class-cycle="{{ cls.cycle_name or (cls.educational_cycle.name if cls.educational_cycle else '') }}">
                                 <label class="form-check-label small" for="new_cls_{{ cls.id }}">
-                                    {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong>{% if cls.cycle_name %}<span class="badge text-bg-light border ms-1">{{ cls.cycle_name }}</span>{% endif %} ({{ cls.titulaire_name }})
+                                    {{ cls.school_year.label }} — <strong>{{ cls.name }}</strong>{% if cls.cycle_name %}<span class="badge text-bg-light border ms-1">{{ cls.cycle_name }}</span>{% endif %} ({{ cls|class_titular_display }})
                                 </label>
                                 {% if class_subjects.get(cls.id) %}
                                 <div class="new-teacher-subjects ms-4 mt-1 mb-2" data-subject-class-id="{{ cls.id }}" hidden>

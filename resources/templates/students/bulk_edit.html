@@ -8,7 +8,7 @@
         <h1 class="yn-page-title mb-1">Modifier les identités et informations des élèves</h1>
         <p class="text-muted small mb-0">
             Classe <strong>{{ academic_class.name }}</strong> ({{ academic_class.school_year.label }}) ·
-            Titulaire : {{ academic_class.titulaire_name }} ·
+            Titulaire(s) : {{ academic_class|class_titular_display }} ·
             Âge de référence au {{ academic_class.school_year.age_reference_date | date_fr }}
         </p>
     </div>
