@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.41 — diagnostic de santé du serveur
+
+- Le tableau de bord des comptes autorisés présente le mode, le port, la durée d’activité, l’état de licence évalué au démarrage et les dernières informations de sauvegarde automatique.
+- Le diagnostic Windows distingue un raccourci absent, un lancement demandé, une disponibilité confirmée et une erreur signalée. Il mesure le délai depuis le déclenchement instrumenté de l’autodémarrage; ce n’est pas une mesure indépendante de l’heure de connexion Windows.
+- Le contrôle local confirme la réponse de l’application sur /etat-sante. Les diagnostics n’exposent pas les chemins locaux ni le contenu brut des journaux.
+- Aucun changement de schéma de base de données n’est requis.
+- Le panneau est réservé aux comptes disposant de permissions d’administration ou d’audit appropriées. Le statut du raccourci concerne l’utilisateur Windows exécutant le serveur.
+
+La mise à jour signée est destinée aux installations existantes compatibles; ce n’est pas un installeur vierge. Vérifiez la signature dans l’application avant de l’appliquer et testez d’abord sur une copie avec une sauvegarde vérifiée.
