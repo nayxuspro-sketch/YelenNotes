@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.40 — titulaires par cycle
+
+- Primaire : les titulaires de classe sont liés à leur compte enseignant et suivent ses affectations de classe; plusieurs titulaires peuvent signer pour une même classe.
+- Post-primaire et secondaire : aucun titulaire de classe n’est affiché ni utilisé comme signataire.
+- Les noms des titulaires disponibles sont présentés dans le choix de classe à l’inscription et dans les documents concernés.
+- La mise à jour conserve les données et la configuration existantes. Elle est destinée aux installations compatibles déjà en place; ce n’est pas un installeur vierge.
+- Le paquet client signé ne contient aucune clé privée de licence. La clé de signature du paquet reste protégée dans l’environnement de publication.
+
+Vérifiez la signature de la mise à jour dans l’application avant de l’appliquer. Ne décompressez pas le paquet manuellement. Testez d’abord la mise à jour sur une copie de l’installation et conservez une sauvegarde vérifiée.
