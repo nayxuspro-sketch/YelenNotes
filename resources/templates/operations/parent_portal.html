@@ -36,6 +36,10 @@
                    class="btn btn-sm btn-outline-primary">
                     {{ icon('download', 14) }} Bulletin {{ p.short_code }} (PDF)
                 </a>
+                <a href="{{ url_for('operations.parent_child_followup', enrollment_id=enr.id, period_id=p.id) }}"
+                   class="btn btn-sm btn-outline-success">
+                    {{ icon('printer', 14) }} Fiche famille {{ p.short_code }}
+                </a>
                 {% endfor %}
             </div>
             {% endif %}

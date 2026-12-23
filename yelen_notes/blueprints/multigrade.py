@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from itertools import combinations
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
@@ -27,7 +27,10 @@ from yelen_notes.security import (
     user_can_access_establishment,
     user_can_manage_class_subjects,
     user_can_view_class,
+    user_can_view_grade_class,
+    user_can_view_subject,
 )
+from yelen_notes.services.multigrade_suggestion_service import build_weekly_multigrade_suggestion
 
 multigrade_bp = Blueprint("multigrade", __name__)
 
@@ -90,6 +93,10 @@ def planner_home():
         )
     ]
     allowed_class_ids = {cls.id for cls in scoped_classes}
+    suggestion_classes = [
+        cls for cls in scoped_classes
+        if cls.is_active and user_can_view_grade_class(current_user, cls.id)
+    ]
 
     if request.method == "POST":
         if not selected_year:
@@ -179,7 +186,64 @@ def planner_home():
             and any(_can_manage_classes(list(pair)) for pair in combinations(plan_classes_available, 2))
         ),
         can_manage_plans=can_manage_plans,
+        suggestion_classes=suggestion_classes,
+        can_suggest_week=len(suggestion_classes) >= 2,
         today=date.today().isoformat(),
+        week_start_default=(date.today() - timedelta(days=date.today().weekday())).isoformat(),
+    )
+
+
+@multigrade_bp.route("/planificateur-multigrade/suggestion-semaine", methods=["POST"])
+@permission_required("classes.view", module="classes")
+def suggest_week():
+    years = _accessible_years()
+    requested_year_id = request.form.get("year_id", type=int)
+    selected_year = next((year for year in years if year.id == requested_year_id), None)
+    if selected_year is None:
+        abort(403)
+    if not user_can_access_establishment(current_user, selected_year.establishment_id):
+        abort(403)
+
+    scoped_classes = get_accessible_classes_query(current_user, selected_year.id).all()
+    class_ids = list(dict.fromkeys(
+        int(value) for value in request.form.getlist("class_ids") if value.isdigit()
+    ))
+    selected_classes = [
+        academic_class for academic_class in scoped_classes
+        if academic_class.id in class_ids and academic_class.is_active
+    ]
+    if len(class_ids) < 2 or len(selected_classes) != len(class_ids):
+        abort(403)
+    if any(not user_can_view_grade_class(current_user, academic_class.id) for academic_class in selected_classes):
+        abort(403)
+
+    try:
+        week_start = date.fromisoformat((request.form.get("week_start") or "").strip())
+    except ValueError:
+        flash("Choisissez un lundi valide pour commencer la semaine.", "danger")
+        return redirect(url_for("multigrade.planner_home", year_id=selected_year.id))
+
+    subject_ids_by_class = {
+        academic_class.id: {
+            subject.id for subject in academic_class.subjects
+            if subject.is_active and user_can_view_subject(current_user, subject)
+        }
+        for academic_class in selected_classes
+    }
+    try:
+        suggestion = build_weekly_multigrade_suggestion(
+            selected_classes,
+            week_start,
+            subject_ids_by_class,
+        )
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return redirect(url_for("multigrade.planner_home", year_id=selected_year.id))
+
+    return render_template(
+        "academics/multigrade_week_suggestion.html",
+        suggestion=suggestion,
+        selected_year=selected_year,
     )
 
 

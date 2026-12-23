@@ -15,11 +15,14 @@ from yelen_notes.models import (
     Grade,
     LicenseFeatureAvailability,
     PedagogicalResource,
+    Permission,
     ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
     Role,
     Student,
+    StudentAbsenceRecord,
     Subject,
     TeacherClassAssignment,
+    UserPermissionOverride,
     User,
     UserRole,
     LICENSE_MONOPOSTE,
@@ -100,6 +103,27 @@ def test_rule_plan_explains_triggers_and_gives_teacher_controlled_steps():
     assert "-40 points" in plan.rules[1].explanation
     assert len(plan.steps) == 3
     assert "diagnostic" not in " ".join(plan.steps).casefold()
+
+
+def test_attendance_context_never_changes_numeric_triggers_or_claims_causation():
+    signal = RemediationSignal(
+        student_name="Élève test",
+        roll_number=3,
+        subject_name="Lecture",
+        current_score=Decimal("6"),
+        reference_scale=Decimal("10"),
+        score_percent=Decimal("60"),
+        previous_score=None,
+        change_points=None,
+        reason="",
+        suggestion="",
+    )
+    without_attendance = build_remediation_plan(signal)
+    with_attendance = build_remediation_plan(signal, attendance_context=True)
+
+    assert with_attendance.rules == without_attendance.rules == ()
+    assert "ne pas supposer que cela explique le résultat" in with_attendance.steps[0]
+    assert len(with_attendance.steps) == len(without_attendance.steps) + 1
 
 
 def test_library_matching_uses_exact_normalized_subject_level_and_review_topic(app, configured_school):
@@ -194,6 +218,22 @@ def test_network_license_assistant_shows_rules_and_only_scoped_recommended_downl
             status="TO_REVIEW",
             created_by_id=admin.id,
         ))
+        db.session.add_all([
+            StudentAbsenceRecord(
+                establishment_id=academic_class.establishment_id or 1,
+                enrollment_id=enrollment.id,
+                event_date=date(2026, 11, 5),
+                event_type="ABSENCE",
+                recorded_by_id=admin.id,
+            ),
+            StudentAbsenceRecord(
+                establishment_id=academic_class.establishment_id or 1,
+                enrollment_id=enrollment.id,
+                event_date=date(2026, 11, 8),
+                event_type="RETARD",
+                recorded_by_id=admin.id,
+            ),
+        ])
         enrollment_id = enrollment.id
         db.session.commit()
         invalidate_rbac_cache()
@@ -211,6 +251,9 @@ def test_network_license_assistant_shows_rules_and_only_scoped_recommended_downl
     assert "Résultat inférieur à 50 %" in text
     assert "Baisse d&#39;au moins 15 points" in text
     assert "Exercice de compréhension" in text
+    assert "Commencer par « Compréhension »" in text
+    assert "1 absence(s), 1 retard(s)" in text
+    assert "Cette information ne constitue pas une explication du résultat" in text
     assert "Aucune décision n'est prise à la place de l'enseignant" in text
     assert "Assistant de remédiation" in page.get_data(as_text=True)
     with app.app_context():
@@ -232,6 +275,27 @@ def test_network_license_assistant_shows_rules_and_only_scoped_recommended_downl
         f"/notes/assistant-remediation/ressource/{resource_id}?class_id={configured_school['ce1_id']}&period_id={t2_id}"
     )
     assert forged_resource.status_code == 404
+
+    with app.app_context():
+        teacher = User.query.filter_by(username="assistant_reseau").one()
+        admin = User.query.filter_by(username="admin").one()
+        absence_permission = Permission.query.filter_by(code="absences.view").one()
+        db.session.add(UserPermissionOverride(
+            user_id=teacher.id,
+            permission_id=absence_permission.id,
+            effect="DENY",
+            reason="Vérifier le cloisonnement du contexte d’assiduité",
+            granted_by_id=admin.id,
+        ))
+        db.session.commit()
+        invalidate_rbac_cache()
+    page_without_attendance_right = client.get(
+        f"/notes/assistant-remediation?class_id={class_id}&period_id={t2_id}"
+    )
+    assert page_without_attendance_right.status_code == 200
+    restricted_text = page_without_attendance_right.get_data(as_text=True)
+    assert "Le contexte d’assiduité n’est pas inclus" in restricted_text
+    assert "1 absence(s), 1 retard(s)" not in restricted_text
 
 
 def test_remediation_assistant_is_unavailable_on_monoposte_even_if_override_is_enabled(

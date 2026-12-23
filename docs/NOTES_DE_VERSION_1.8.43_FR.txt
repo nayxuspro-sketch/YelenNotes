@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.43 — accompagnement pédagogique et contrôle de restauration
+
+- Ajoute un assistant hebdomadaire multigrade qui propose un canevas du lundi au vendredi à partir des dernières notes numériques accessibles et des thèmes de couverture effectivement saisis. La suggestion n'affiche ni identité ni score individuel et n'est pas enregistrée automatiquement.
+- Complète l'assistant de remédiation avec un contexte facultatif des absences et retards réellement enregistrés. Ce contexte est limité aux comptes autorisés, à la licence active et à une fenêtre datée fiable; il ne déclenche aucun repère, n'interprète aucune justification et n'est pas présenté comme une cause d'un résultat.
+- Ajoute une fiche familiale imprimable, limitée au dossier familial autorisé, avec repères explicables, sans classement de classe ni envoi automatique de SMS.
+- Ajoute un test isolé des sauvegardes SQLite : restauration d'une copie dans un répertoire temporaire, contrôles d'intégrité et suppression du bac à sable. Pour PostgreSQL, le parcours inspecte le snapshot hors ligne seulement; il ne prétend pas réaliser une vraie restauration PostgreSQL.
+- Renforce les tests de sécurité, de périmètre et de non-mutation pour ces parcours.
+
+Le paquet Windows signé correspondant à cette version doit être obtenu depuis la release officielle v1.8.43. Il met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application et faites une sauvegarde vérifiée avant toute mise à jour ou opération de restauration.

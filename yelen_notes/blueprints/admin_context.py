@@ -70,6 +70,7 @@ from yelen_notes.services.backup_service import (
     create_safe_backup,
     restore_from_backup_archive,
     run_active_database_integrity_check,
+    test_restore_archive_isolated,
     verify_backup_archive,
 )
 from yelen_notes.services.database_engine_service import (

@@ -12,7 +12,7 @@
 
 ## Ce que permet le MVP
 
-Le planificateur aide à organiser une journée où plusieurs classes/niveaux sont réunis : temps commun, groupe accompagné par l'enseignant et tâches adaptées par classe. Les plans sont enregistrés localement et peuvent être imprimés sans connexion Internet.
+Le planificateur aide à organiser des classes/niveaux réunis. Le plan journalier permet de saisir temps commun, groupe accompagné par l'enseignant et tâches adaptées par classe. L’assistant hebdomadaire de la v1.8.43 propose en lecture seule un canevas de lundi à vendredi à partir des dernières évaluations numériques disponibles et des notions enregistrées dans la couverture du programme. Les suggestions sont déterministes, sans noms ni scores individuels, et ne sont jamais enregistrées automatiquement. Les plans journaliers existants restent locaux et imprimables hors ligne.
 
 ## Accès et création
 
@@ -26,4 +26,4 @@ Le système refuse les horaires de fin antérieurs au début et les blocs qui se
 
 ## Limites actuelles
 
-Le MVP porte sur un plan journalier daté. Il ne génère pas encore automatiquement les activités à partir du programme, ne duplique pas une journée vers d'autres dates, et ne synchronise pas les plans entre écoles. La qualité pédagogique des rotations reste sous le contrôle de l'enseignant. Les tests automatisés vérifient le parcours et les droits; une recette avec des enseignants de classes multigrades réelles reste nécessaire.
+Le canevas hebdomadaire est une proposition, pas un emploi du temps minuté : il ne crée ni blocs horaires ni plans journaliers enregistrés, et ne se duplique pas automatiquement. Il utilise la dernière période comportant des notes numériques accessibles, les règles explicites « sous 50 % du barème » ou « baisse d’au moins 15 points », et uniquement les thèmes communs effectivement saisis dans la couverture des classes. Sans données, il le signale au lieu d’inventer une progression. Il ne synchronise pas les plans entre écoles. L’enseignant vérifie et adapte les pistes avant de les utiliser. Une recette avec des classes multigrades réelles reste nécessaire.

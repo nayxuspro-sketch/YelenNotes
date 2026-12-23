@@ -31,6 +31,7 @@ class BackupVerification:
     is_valid: bool
     message: str
     manifest: dict
+    operation: str = "verification"
 
 
 MAX_BACKUP_ARCHIVE_MEMBERS = 2048
@@ -503,6 +504,75 @@ def verify_backup_archive(archive_path: Path) -> BackupVerification:
         return BackupVerification(False, str(exc), {})
     except (zipfile.BadZipFile, OSError, RuntimeError, EOFError, ValueError, zlib.error) as exc:
         return BackupVerification(False, f"Archive de sauvegarde invalide : {exc}", {})
+
+
+def test_restore_archive_isolated(archive_path: Path) -> BackupVerification:
+    """Exécute un exercice de récupération dans un répertoire temporaire, sans toucher aux données actives."""
+    if not archive_path.is_file():
+        return BackupVerification(False, "Fichier de sauvegarde introuvable.", {})
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="yelen_restore_drill_") as temporary_root:
+            sandbox = Path(temporary_root)
+            immutable_archive = sandbox / "source_backup.zip"
+            shutil.copyfile(archive_path, immutable_archive)
+            pre_check = verify_backup_archive(immutable_archive)
+            if not pre_check.is_valid:
+                return pre_check
+
+            source_engine = str(pre_check.manifest.get("database_engine", "sqlite")).lower()
+            if source_engine == "postgresql":
+                # L'inspection du snapshot est hors connexion; aucune restauration
+                # PostgreSQL réelle n'est tentée sans instance jetable dédiée.
+                return BackupVerification(
+                    True,
+                    "Snapshot PostgreSQL vérifié hors connexion; aucune restauration PostgreSQL réelle n'a été exécutée.",
+                    pre_check.manifest,
+                    operation="snapshot_inspection",
+                )
+            if source_engine != "sqlite":
+                return BackupVerification(False, "Moteur de sauvegarde non pris en charge pour le test isolé.", pre_check.manifest)
+
+            with zipfile.ZipFile(immutable_archive, "r") as archive:
+                database_info, _manifest_info, logo_infos, library_infos = _validated_backup_members(archive)
+                if database_info.filename != "database/ecole.db":
+                    return BackupVerification(False, "Fichier SQLite inattendu dans l'archive.", pre_check.manifest)
+                extracted_database = sandbox / "source" / "ecole.db"
+                _copy_zip_member(archive, database_info, extracted_database)
+                for info in logo_infos:
+                    _copy_zip_member(archive, info, sandbox / "restored_files" / "logos" / Path(info.filename).name)
+                for info in library_infos:
+                    _copy_zip_member(archive, info, sandbox / "restored_files" / Path(info.filename))
+
+            isolated_database = sandbox / "isolated_restore" / "ecole.db"
+            isolated_database.parent.mkdir(parents=True, exist_ok=True)
+            source_connection = sqlite3.connect(str(extracted_database), timeout=15)
+            try:
+                destination_connection = sqlite3.connect(str(isolated_database), timeout=15)
+                try:
+                    source_connection.backup(destination_connection)
+                finally:
+                    destination_connection.close()
+            finally:
+                source_connection.close()
+
+            integrity_ok, _integrity_message = run_sqlite_integrity_check(isolated_database)
+            if not integrity_ok:
+                return BackupVerification(
+                    False,
+                    "Le test de récupération SQLite isolé n'a pas confirmé l'intégrité de la copie temporaire.",
+                    pre_check.manifest,
+                )
+            return BackupVerification(
+                True,
+                "Restauration de test SQLite isolée réussie; intégrité de la copie temporaire confirmée.",
+                pre_check.manifest,
+                operation="isolated_restore",
+            )
+    except BackupError as exc:
+        return BackupVerification(False, f"Test de récupération refusé : {exc}", {})
+    except (OSError, sqlite3.Error, zipfile.BadZipFile, RuntimeError, EOFError, ValueError, zlib.error) as exc:
+        return BackupVerification(False, f"Test de récupération impossible ({type(exc).__name__}).", {})
 
 
 def restore_from_backup_archive(

@@ -35,6 +35,7 @@ from yelen_notes.services.backup_service import (
     create_safe_backup,
     restore_from_backup_archive,
     run_sqlite_integrity_check,
+    test_restore_archive_isolated as run_isolated_restore_test,
     verify_backup_archive,
 )
 from yelen_notes.services.calculation_service import (
@@ -280,6 +281,16 @@ def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path
         ver = verify_backup_archive(archive_path)
         assert ver.is_valid is True
 
+        # Le test de récupération s'exécute dans un sandbox et ne modifie ni la base active ni les fichiers.
+        active_db_before_test = paths.db_path.read_bytes()
+        isolated_test = run_isolated_restore_test(archive_path)
+        assert isolated_test.is_valid is True
+        assert isolated_test.operation == "isolated_restore"
+        assert "isolée réussie" in isolated_test.message
+        assert Student.query.count() == 1
+        assert paths.db_path.read_bytes() == active_db_before_test
+        assert logo_path.read_bytes() == b"test-logo-before-backup"
+
         # Un ZIP qui ajoute un chemin de sortie de l'arborescence est rejeté avant restauration.
         traversal_archive = tmp_path / "backup_traversal.zip"
         with zipfile.ZipFile(archive_path, "r") as source, zipfile.ZipFile(
@@ -292,6 +303,9 @@ def test_sqlite_wal_backup_tamper_detection_restore_and_program_upgrade(tmp_path
         assert traversal_verification.is_valid is False
         pre_restore_files = sorted(paths.backups_dir.glob("yelen_notes_backup_pre_restore_*.zip"))
         monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+        rejected_drill = run_isolated_restore_test(traversal_archive)
+        assert rejected_drill.is_valid is False
+        assert list(tmp_path.glob("yelen_restore_drill_*")) == []
         escape_target = tmp_path / "restore_escape.txt"
         with pytest.raises(BackupError, match="Restauration annulée"):
             restore_from_backup_archive(traversal_archive, paths, app_version="1.0.0", restored_by="admin")

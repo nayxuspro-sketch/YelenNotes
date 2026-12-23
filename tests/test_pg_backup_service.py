@@ -9,7 +9,10 @@ from pathlib import Path
 from uuid import UUID
 
 from yelen_notes.extensions import db
-from yelen_notes.services.backup_service import verify_backup_archive
+from yelen_notes.services.backup_service import (
+    test_restore_archive_isolated as run_isolated_restore_test,
+    verify_backup_archive,
+)
 from yelen_notes.services.pg_backup_service import (
     PostgreSQLBackupError,
     _decode,
@@ -64,6 +67,12 @@ def test_postgresql_snapshot_archive_is_verified_without_a_running_server(app, t
         result = verify_backup_archive(archive)
         assert result.is_valid is True
         assert result.manifest["database_engine"] == "postgresql"
+
+        # For PostgreSQL we deliberately report inspection, not a real restore into a disposable server.
+        isolated_result = run_isolated_restore_test(archive)
+        assert isolated_result.is_valid is True
+        assert isolated_result.operation == "snapshot_inspection"
+        assert "aucune restauration PostgreSQL réelle" in isolated_result.message
 
 
 def test_postgresql_snapshot_rejects_inconsistent_row_counts(app, tmp_path):

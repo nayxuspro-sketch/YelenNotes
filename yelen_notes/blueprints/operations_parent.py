@@ -7,6 +7,7 @@ from yelen_notes.blueprints.operations_context import (
     check_smsgate_health_for_route as check_smsgate_health,
     send_smsgate_sms_for_route as send_smsgate_sms,
 )
+from yelen_notes.services.family_followup_service import build_family_followup, build_neutral_followup_sms
 
 
 @operations_bp.route("/espace-parent")
@@ -174,6 +175,89 @@ def parent_child_bulletin_pdf(enrollment_id: int):
         commit=True,
     )
     return send_file(io.BytesIO(pdf_bytes), mimetype="application/pdf", as_attachment=True, download_name=fname)
+
+
+@operations_bp.route("/espace-parent/suivi/<int:enrollment_id>")
+@permission_required("bulletins.print", module="bulletins")
+def parent_child_followup(enrollment_id: int):
+    """Fiche familiale imprimable, limitée à l'enfant rattaché au compte parent."""
+    if not is_feature_enabled("parent_portal.bulletins"):
+        abort(403)
+    enrollment = db.get_or_404(ClassEnrollment, enrollment_id)
+    if not user_can_view_enrollment(current_user, enrollment):
+        record_audit_log(
+            "ACCESS_DENIED",
+            f"Accès refusé à la fiche familiale de l'élève #{enrollment_id} pour '{current_user.username}'",
+            module="bulletins",
+            status="DENIED",
+            commit=True,
+        )
+        abort(403)
+    if is_financially_blocked(enrollment.id):
+        abort(403)
+
+    academic_class = enrollment.academic_class
+    periods = (
+        EvaluationPeriod.query.filter_by(school_year_id=academic_class.school_year_id)
+        .order_by(EvaluationPeriod.display_order)
+        .all()
+    )
+    period_id = request.args.get("period_id", type=int)
+    if period_id is None and periods:
+        period_id = periods[-1].id
+    period_index = next((index for index, item in enumerate(periods) if item.id == period_id), None)
+    if period_index is None:
+        abort(404)
+
+    period = periods[period_index]
+    current_results = compute_period_class_results(academic_class, period)
+    current_row = current_results.all_rows_by_enrollment.get(enrollment.id)
+    previous_period = periods[period_index - 1] if period_index > 0 else None
+    previous_row = None
+    if previous_period is not None:
+        previous_results = compute_period_class_results(academic_class, previous_period)
+        previous_row = previous_results.all_rows_by_enrollment.get(enrollment.id)
+
+    followup = build_family_followup(current_row, previous_row)
+    parent_link = ParentStudentLink.query.filter_by(
+        user_id=current_user.id,
+        student_id=enrollment.student_id,
+    ).first()
+    sms_preference = (
+        FamilySmsPreference.query.filter_by(parent_student_link_id=parent_link.id).first()
+        if parent_link is not None
+        else None
+    )
+    gateway_configured = FamilySmsGatewayConfig.query.filter_by(
+        establishment_id=academic_class.establishment_id
+    ).first() is not None
+    sms_preview = None
+    if (
+        gateway_configured
+        and sms_preference is not None
+        and sms_preference.allow_results
+        and is_feature_enabled("family_communication.preferences")
+    ):
+        sms_preview = build_neutral_followup_sms(enrollment.student.first_names)
+
+    record_audit_log(
+        "FAMILY_FOLLOWUP_VIEW",
+        f"Fiche familiale consultée pour l'élève #{enrollment.student_id}",
+        module="bulletins",
+        target_type="ClassEnrollment",
+        target_id=enrollment.id,
+        commit=True,
+    )
+    return render_template(
+        "operations/parent_followup.html",
+        enrollment=enrollment,
+        academic_class=academic_class,
+        period=period,
+        previous_period=previous_period,
+        followup=followup,
+        sms_preview=sms_preview,
+        school_settings=EstablishmentSettings.get_singleton(),
+    )
 
 
 @operations_bp.route("/communication-familles", methods=["GET", "POST"])

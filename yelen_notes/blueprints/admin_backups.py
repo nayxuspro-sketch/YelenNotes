@@ -230,6 +230,23 @@ def verify_existing_backup(record_id: int):
     return redirect(url_for("admin.backups_manage"))
 
 
+@admin_bp.route("/sauvegardes/<int:record_id>/test-restauration", methods=["POST"])
+@permission_required("settings.update", module="settings")
+def test_backup_restore_isolated(record_id: int):
+    rec = db.get_or_404(BackupRecord, record_id)
+    result = test_restore_archive_isolated(Path(rec.file_path))
+    if result.is_valid and result.operation == "isolated_restore":
+        flash(f"Test de restauration isolé réussi pour « {rec.filename} » : {result.message}", "success")
+    elif result.is_valid and result.operation == "snapshot_inspection":
+        flash(
+            f"Inspection du snapshot réussie pour « {rec.filename} » : {result.message}",
+            "warning",
+        )
+    else:
+        flash(f"Échec du test isolé pour « {rec.filename} » : {result.message}", "danger")
+    return redirect(url_for("admin.backups_manage"))
+
+
 @admin_bp.route("/sauvegardes/parametres", methods=["POST"])
 @permission_required("settings.manage", module="settings")
 def update_backup_settings():

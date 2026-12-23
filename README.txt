@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.42
+Écoles primaires du Burkina Faso — Version 1.8.43
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La mise à jour Windows officielle et signée v1.8.42 sera publiée sous le nom `ovicloud-update-v1.8.42.zip` après validation du build. Elle ajoute un assistant de reprise après incident en lecture seule. La v1.8.41 a introduit le diagnostic de santé du serveur et de son démarrage automatique Windows. Elle met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application avant son application. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Pour la rotation compatible des clés et la migration des licences historiques, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La version v1.8.43 regroupe un canevas hebdomadaire multigrade, une fiche familiale imprimable, un test isolé de restauration SQLite et un contexte d'assiduité limité par droits et dates dans l'assistant de remédiation. Téléchargez le paquet Windows signé `ovicloud-update-v1.8.43.zip` depuis la release officielle lorsqu'il y est publié. Ces paquets mettent à jour une installation existante compatible; ce ne sont pas des installeurs vierges. Vérifiez la signature dans l'application avant l'application. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Pour la rotation compatible des clés et la migration des licences historiques, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -93,6 +93,6 @@ signer de nouvelles licences ou de nouveaux baux. Suivez `docs/PROCEDURE_ROTATIO
 et migrez les postes clients concernés avant de reprendre les émissions. Préservez les installations
 et les données existantes. Consultez `docs/HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md` avant
 toute exposition publique. Les PDF v1.8.2 sont des archives; les sources Markdown à jour sont dans
-`docs/downloads/OviCloud_Guides_v1.8.39_FR.zip`. La version installable doit être obtenue depuis la
+`docs/downloads/OviCloud_Guides_v1.8.43_FR.zip`. La version installable doit être obtenue depuis la
 release officielle et son asset Windows signé.
 ================================================================================

@@ -16,7 +16,7 @@
     <ul class="mb-0 mt-2">
       <li>Un résultat numérique inférieur à 50 % du barème de référence déclenche un repère.</li>
       <li>Une baisse d'au moins 15 points de pourcentage par rapport à la période précédente déclenche un second repère.</li>
-      <li>Les absences, dispenses et notes manquantes ne sont pas interprétées. Ces règles ne constituent ni un diagnostic ni une étiquette sur l'élève.</li>
+      <li>Les absences et retards ne déclenchent jamais un repère et n’expliquent pas automatiquement un résultat. Ils peuvent apparaître comme simple contexte si vous avez le droit <code>absences.view</code> et si une plage de dates fiable existe. Dispenses et notes manquantes sont exclues des seuils.</li>
       <li>Les activités sont des suggestions à vérifier et adapter. Aucun résultat ni plan d'action n'est enregistré automatiquement.</li>
     </ul>
   </div>
@@ -54,6 +54,16 @@
       {{ icon('printer', 16) }} Imprimer la fiche
     </button>
   </div>
+
+  {% if can_view_absence_context %}
+    {% if absence_context_window_label %}
+    <p class="small text-secondary mb-3">Les absences et retards sont consultés uniquement pour la fenêtre « {{ absence_context_window_label }} » et affichés ci-dessous comme contexte. Ils ne déclenchent aucun repère et aucune justification ou note descriptive n’est interprétée.</p>
+    {% elif absence_context_unavailable %}
+    <p class="small text-secondary mb-3">Le contexte d’assiduité n’est pas affiché : les dates de la période et de l’année scolaire ne permettent pas de définir une fenêtre fiable.</p>
+    {% endif %}
+  {% else %}
+    <p class="small text-secondary mb-3">Le contexte d’assiduité n’est pas inclus : cette fonction reste réservée aux droits et à la licence de suivi des absences.</p>
+  {% endif %}
 
   {% if advice_items %}
     <div class="d-grid gap-3">
@@ -96,6 +106,13 @@
               {% endif %}
             </section>
           </div>
+          {% if item.absence_context %}
+          <div class="small mt-3 p-2 border rounded bg-light">
+            <strong>Contexte d’assiduité · {{ item.absence_context.window_label }} :</strong>
+            {{ item.absence_context.absence_count }} absence(s), {{ item.absence_context.lateness_count }} retard(s).
+            Ce relevé sert seulement à vérifier si une consigne ou une notion a besoin d’être reprise; il n’établit aucune cause.
+          </div>
+          {% endif %}
         </div>
       </article>
     {% endfor %}
@@ -132,7 +149,7 @@
       <div class="remediation-print-rules-title"><span>RÈGLES TRANSPARENTES</span><small>Ces seuils signalent des situations à regarder; ils ne constituent pas un diagnostic.</small></div>
       <div class="remediation-print-rule"><b>01</b><span>Résultat inférieur à <strong>50 %</strong> du barème de référence.</span></div>
       <div class="remediation-print-rule"><b>02</b><span>Baisse d’au moins <strong>15 points</strong> entre deux périodes pour le même élève et la même matière.</span></div>
-      <div class="remediation-print-rules-foot">Absences, dispenses et notes manquantes exclus. Toute proposition est à vérifier et adapter par l’enseignant.</div>
+      <div class="remediation-print-rules-foot">Les absences et retards ne déclenchent aucun repère; avec le droit absences.view et des dates fiables, ils apparaissent uniquement comme contexte. Dispenses et notes manquantes sont exclues. Toute proposition est à vérifier par l’enseignant.</div>
     </section>
 
     <div class="remediation-print-countline">
@@ -161,6 +178,7 @@
                 {% for rule in item.plan.rules %}<li><strong>{{ rule.label }}.</strong> {{ rule.explanation }}</li>{% endfor %}
               </ul>
               {% if signal.change_points is not none %}<p class="remediation-print-previous">Période précédente : {{ signal.previous_score|dec_fr(2) }} / {{ signal.reference_scale|dec_fr(2) }} · Variation {{ signal.change_points|dec_fr(0) }} points.</p>{% endif %}
+              {% if item.absence_context %}<p class="remediation-print-previous">Contexte d’assiduité ({{ item.absence_context.window_label }}) : {{ item.absence_context.absence_count }} absence(s), {{ item.absence_context.lateness_count }} retard(s). Cette information ne constitue pas une explication du résultat.</p>{% endif %}
             </section>
 
             <section class="remediation-print-section">

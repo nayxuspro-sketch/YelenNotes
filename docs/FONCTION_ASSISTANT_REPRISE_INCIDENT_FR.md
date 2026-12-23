@@ -1,6 +1,6 @@
 # Assistant de reprise après incident — OviCloud Notes
 
-> **État :** prévu pour la release v1.8.42; l’asset Windows sera disponible après validation du build signé.
+> **État :** inclus dans la mise à jour officielle v1.8.42; utilisez l’asset signé uniquement pour une installation existante compatible.
 
 ## Objectif
 
