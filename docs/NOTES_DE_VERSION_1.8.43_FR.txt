@@ -6,4 +6,4 @@ OviCloud Notes v1.8.43 — accompagnement pédagogique et contrôle de restaurat
 - Ajoute un test isolé des sauvegardes SQLite : restauration d'une copie dans un répertoire temporaire, contrôles d'intégrité et suppression du bac à sable. Pour PostgreSQL, le parcours inspecte le snapshot hors ligne seulement; il ne prétend pas réaliser une vraie restauration PostgreSQL.
 - Renforce les tests de sécurité, de périmètre et de non-mutation pour ces parcours.
 
-Le paquet Windows signé correspondant à cette version doit être obtenu depuis la release officielle v1.8.43. Il met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application et faites une sauvegarde vérifiée avant toute mise à jour ou opération de restauration.
+Le paquet Windows signé `ovicloud-update-v1.8.43.zip` est publié dans la release officielle v1.8.43. Il met à jour une installation existante compatible; ce n'est pas un installeur vierge. Vérifiez sa signature dans l'application et faites une sauvegarde vérifiée avant toute mise à jour ou opération de restauration.

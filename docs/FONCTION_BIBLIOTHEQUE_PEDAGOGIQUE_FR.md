@@ -49,4 +49,4 @@ La migration Alembic `u1d2e3f4a5b6` crée la table et ses index. La fonctionnali
 
 ## Version
 
-Candidat de version pour cette évolution fonctionnelle : **1.6.0** (proposition de version mineure). Il reste conditionné à la suite complète des tests, à la vérification de l'archive installable et à la recette métier avant publication; aucun paquet de mise à jour signé n'est produit ici.
+La bibliothèque est incluse dans la version v1.8.43. Son accès effectif dépend des permissions du compte et de la licence active; l’import/export des ressources reste un échange local par ZIP et ne certifie pas les droits d’auteur ni l’origine des fichiers. La disponibilité de l’asset Windows et les consignes de mise à jour figurent dans [la release officielle](https://github.com/nayxuspro-sketch/YelenNotes/releases/tag/v1.8.43).
