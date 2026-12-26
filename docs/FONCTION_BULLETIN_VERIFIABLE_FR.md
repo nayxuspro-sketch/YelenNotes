@@ -20,7 +20,7 @@
 
 ## Fonctionnement
 
-Chaque bulletin périodique ou annuel PDF est produit séparément, puis assemblé au besoin en un PDF de classe. Chaque page reçoit un QR de vérification et un libellé « Vérification hors ligne ». L’enveloppe QR contient un manifeste compact signé Ed25519; elle ne contient ni nom d’élève ni notes en clair. La signature couvre le texte et le rendu de chaque page. Le vérificateur contrôle toutes les pages, leur ordre/complétude, la signature, l’identité de la clé et l’absence de modification du contenu visible.
+Chaque bulletin périodique ou annuel PDF est produit séparément, puis assemblé au besoin en un PDF de classe. Chaque page reçoit un QR de vérification et un libellé « Vérification hors ligne ». L’enveloppe QR contient un manifeste compact signé Ed25519; elle ne contient ni nom d’élève ni notes en clair. La signature couvre le texte et le rendu de chaque page. Le vérificateur contrôle toutes les pages, leur ordre/complétude, la signature, l’identité de la clé et l’absence de modification du contenu visible. Depuis la v1.8.44, le bloc du responsable de cycle sur les bulletins post-primaires et secondaires réserve un espace manuscrit entre le titre et le nom complet; le bloc du primaire reste inchangé.
 
 Aucun réseau n’est nécessaire à la génération ou à la vérification. Le lecteur QR et le moteur PDF sont embarqués dans le logiciel; ils n’appellent aucun service Web.
 

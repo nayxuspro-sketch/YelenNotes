@@ -71,4 +71,13 @@ def test_post_primary_bulletins_show_local_analysis_print_place_date_and_signed_
         assert "Mariam Aïcha Traoré" in text
         assert text.index("Fait à Bobo-Dioulasso, le") < text.index("Responsable du post-primaire et du secondaire")
         assert text.index("Responsable du post-primaire et du secondaire") < text.index("Mariam Aïcha Traoré")
+        pages = fitz.open(stream=pdf_bytes, filetype="pdf")
+        signature_gap = None
+        for page in pages:
+            title_rects = page.search_for("Responsable du post-primaire et du secondaire")
+            name_rects = page.search_for("Mariam Aïcha Traoré")
+            if title_rects and name_rects:
+                signature_gap = name_rects[0].y0 - title_rects[0].y1
+                break
+        assert signature_gap is not None and signature_gap >= 40
         assert verify_bulletin_pdf(pdf_bytes, trusted_public_key_pem=trusted_public_key)["bulletin_count"] == 1

@@ -251,7 +251,7 @@ def _build_single_periodic_bulletin_flowables(
         cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
         obs_right = Paragraph(
             f"<b>{_safe(_bulletin_print_place_date(settings))}</b><br/><br/>"
-            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><br/><br/>"
             f"<b>{_safe(cycle_signatory['name'])}</b>",
             styles["cell"],
         )
@@ -591,7 +591,7 @@ def _build_single_annual_bulletin_flowables(
         cycle_signatory = _cycle_signatory_for_bulletin(settings, ac)
         obs_right = Paragraph(
             f"<b>{_safe(_bulletin_print_place_date(settings))}</b><br/><br/>"
-            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/>"
+            f"<b>{_safe(cycle_signatory['title'])}</b><br/><br/><br/><br/><br/><br/>"
             f"<b>{_safe(cycle_signatory['name'])}</b>",
             styles["cell"],
         )

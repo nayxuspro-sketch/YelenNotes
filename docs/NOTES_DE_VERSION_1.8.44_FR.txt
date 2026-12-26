@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.44 — zone de signature sur les bulletins du post-primaire et du secondaire
+
+- Agrandit l’espace entre le titre du responsable de cycle et son nom complet sur les bulletins périodiques et annuels du post-primaire et du secondaire, afin de ménager une zone pour la signature manuscrite.
+- Ne modifie pas le bloc de signature des bulletins du primaire.
+- Conserve les fonctions déjà livrées en v1.8.43 : canevas hebdomadaire multigrade, fiche familiale imprimable, test isolé de restauration SQLite et contexte facultatif d’assiduité dans l’assistant de remédiation.
+
+La mise à jour Windows signée v1.8.44 est réservée aux installations existantes compatibles; ce n’est pas un installeur vierge. Téléchargez l’asset depuis la release officielle après validation du build, vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant la mise à jour.

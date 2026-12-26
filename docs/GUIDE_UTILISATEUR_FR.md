@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.43
+# Guide utilisateur — OviCloud Notes v1.8.44
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.43. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.44. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -130,7 +130,7 @@ Le carnet sert à l’accompagnement et au dialogue, pas à noter ou sanctionner
 
 ## 6. Bulletins, relevés et décisions annuelles
 
-Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe. Pour les classes du **post-primaire et du secondaire**, le bulletin présente une analyse individuelle du travail et des recommandations pédagogiques générées localement à partir des résultats; le bloc de décision/signature est remplacé par le lieu et la date d’impression, le lieu provenant de **Localité / Ville** dans les paramètres généraux; le titre et le nom complet du responsable du cycle configuré apparaissent ensuite comme signataire. Le QR de vérification signé reste intégré au PDF. Au primaire, les observations et signatures existantes restent inchangées.
+Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe. Pour les classes du **post-primaire et du secondaire**, le bulletin présente une analyse individuelle du travail et des recommandations pédagogiques générées localement à partir des résultats; le bloc de décision/signature est remplacé par le lieu et la date d’impression, le lieu provenant de **Localité / Ville** dans les paramètres généraux; le titre et le nom complet du responsable du cycle configuré apparaissent ensuite comme signataire. Depuis la v1.8.44, un espace est réservé entre le titre et le nom pour permettre la signature manuscrite. Le QR de vérification signé reste intégré au PDF. Au primaire, les observations et signatures existantes restent inchangées.
 
 ![Aperçu de bulletin scolaire fictif](images/05-bulletins-pdf.png)
 
@@ -162,7 +162,7 @@ La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis q
 
 Les événements créent des aperçus dans la file locale. L'envoi utilise SMSGate Local Server sur Android, après vérification de disponibilité et confirmation manuelle de chaque message. L'absence ne contient que le prénom et la date; le message de résultats annonce uniquement que le bulletin est disponible. Aucun chiffre ou appréciation n'est transmis. L'utilisateur confirme que sa configuration PC–téléphone a envoyé un SMS réel, qui a été reçu. Cette validation concerne le montage essayé et ne garantit pas d'autres appareils, SIM, opérateurs ou modes de liaison. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les étapes, les précautions HTTP et les limites.
 
-La **Fiche de suivi familial** est en cours d’intégration sur la branche de développement. Elle propose une synthèse imprimable, sans classement ni diagnostic. Si SMSGate est configuré et que l’alerte de disponibilité des résultats a été choisie, elle affiche un brouillon SMS neutre à copier; la fiche n’envoie aucun SMS et aucun détail de résultat n’est transmis. Voir [la documentation de la fiche](FONCTION_FICHE_SUIVI_FAMILIAL_FR.md).
+Dans **Espace Parent / Tuteur**, chaque période autorisée de l’enfant peut proposer le bouton **Fiche famille**. Il ouvre une synthèse imprimable sans classement ni diagnostic; le compte doit être rattaché à l’enfant et disposer des droits d’impression requis. Si SMSGate est configuré et que l’alerte de disponibilité des résultats a été choisie, la fiche affiche un brouillon SMS neutre à copier; elle n’envoie aucun SMS et ne transmet aucun détail de résultat. Voir [la documentation de la fiche](FONCTION_FICHE_SUIVI_FAMILIAL_FR.md).
 
 ## 8. Sauvegarder, choisir et protéger le moteur de base de données
 
@@ -217,7 +217,7 @@ La base SQLite conservée est un **instantané antérieur** : elle ne reçoit pa
 - **Format :** les archives `.zip` contiennent la base correspondante et les éléments de logos; elles ne sont pas chiffrées au repos par l'application. Gardez-les dans un dossier protégé par ACL/BitLocker.
 - **Transport :** utilisez **Export chiffré (USB)** pour obtenir un `.ovb` protégé AES-GCM. La limite actuelle est 520 Mio; choisissez une phrase secrète d'au moins 16 caractères et gardez-la séparément.
 - **Restauration :** avant toute restauration, YelenNotes vérifie l'archive et crée une sauvegarde `PRE_RESTORE`. En mode PostgreSQL, importez le `.zip` ou le `.ovb` PostgreSQL, fournissez la phrase secrète si nécessaire et tapez **RESTAURER**. La restauration est contrôlée et réservée au Super Admin.
-- **Test isolé (branche de développement) :** l’action **Test isolé** copie et restaure une archive SQLite dans un répertoire temporaire, puis contrôle la copie. Elle ne modifie pas la base active et nettoie l’espace temporaire. Pour PostgreSQL, le résultat signifie uniquement que le snapshot a été inspecté hors connexion : aucune restauration dans un serveur PostgreSQL jetable n’est exécutée. Voir [Test isolé de restauration](FONCTION_TEST_RESTAURATION_ISOLEE_FR.md).
+- **Test isolé (v1.8.43) :** dans **Administration & Sécurité → Sauvegardes SQLite**, l’action **Test isolé** copie et restaure une archive SQLite dans un répertoire temporaire, puis contrôle la copie. Elle ne modifie pas la base active et nettoie l’espace temporaire. Pour PostgreSQL, le résultat signifie uniquement que le snapshot a été inspecté hors connexion : aucune restauration dans un serveur PostgreSQL jetable n’est exécutée. Voir [Test isolé de restauration](FONCTION_TEST_RESTAURATION_ISOLEE_FR.md).
 - Une archive PostgreSQL n'est restaurable que dans PostgreSQL avec une révision de schéma compatible; une archive SQLite ne se restaure que dans SQLite. Les exports natifs `pg_dump` ne sont pas le format d'import de cet écran.
 
 Conservez une copie séparée du serveur et vérifiez périodiquement qu'une restauration de test fonctionne. Les bases et archives contiennent des données personnelles; limitez strictement les accès.
@@ -262,4 +262,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.43**
+**Fin du guide utilisateur · OviCloud Notes v1.8.44**
