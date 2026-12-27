@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.45 — passeport scolaire sécurisé interétablissements
+
+- Ajoute le transfert hors ligne d’un élève entre deux établissements, pour les cycles standards et personnalisés.
+- Le passeport transporte uniquement l’identité minimale, les inscriptions et les décisions/résultats des années scolaires clôturées. Les coordonnées familiales, photos, absences, paiements et observations privées sont exclues.
+- Le paquet `.ovt` est chiffré et signé. L’établissement d’accueil doit vérifier l’empreinte source obtenue séparément, déchiffrer et examiner le dossier, choisir une classe locale d’une année ouverte, puis accepter explicitement l’import.
+- L’import crée un matricule et une inscription propres à l’établissement d’accueil. L’historique transféré est conservé en lecture seule, n’alimente pas les calculs locaux et ne supprime pas le dossier conservé par l’établissement de départ.
+- Ajoute les contrôles de permissions/licence, la migration de l’historique transféré, le journal d’audit et les guides utilisateurs correspondants.
+
+La version signée v1.8.45 doit être produite par le workflow de publication protégé après réussite du build Windows, de la suite de tests et des contrôles prépublication. Lorsqu’elle sera disponible, l’asset `ovicloud-update-v1.8.45.zip` mettra à jour une installation existante compatible; ce n’est pas un installeur vierge. Vérifiez la signature dans l’application et effectuez une sauvegarde vérifiée avant la mise à jour.
