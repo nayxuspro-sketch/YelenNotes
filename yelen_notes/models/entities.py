@@ -58,6 +58,7 @@ from yelen_notes.models.entities_students import (
     PaperAssessmentSheet,
     StudentPeriodObservation,
     StudentAbsenceRecord,
+    StudentTransferRecord,
 )
 
 from yelen_notes.models.entities_finance import (

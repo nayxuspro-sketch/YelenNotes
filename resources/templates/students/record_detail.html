@@ -70,6 +70,19 @@
                 {% endfor %}
             </div>
         </div>
+        {% if can_perm('students.transfer.import') and student.transferred_histories %}
+        <div class="card shadow-sm border-0 mt-4">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-3">{{ icon('file-check-2', 17) }} <span class="fw-semibold">Passeports scolaires importés</span></div>
+            <div class="list-group list-group-flush">
+                {% for transfer in student.transferred_histories %}
+                <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="{{ url_for('students.student_transfer_record_detail', record_id=transfer.id) }}">
+                    <span><strong>{{ transfer.source_establishment_name }}</strong><br><small class="text-muted">{{ transfer.imported_at | date_fr }} · {{ transfer.source_student_code }}</small></span>
+                    <span class="badge text-bg-info">Lecture seule</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

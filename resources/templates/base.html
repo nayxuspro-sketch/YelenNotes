@@ -110,7 +110,7 @@
                 {% endif %}
 
                 <!-- 3. Gestion des élèves -->
-                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view') and (feature_enabled('student_management.registry') or feature_enabled('student_management.enrollments') or feature_enabled('student_management.class_lists') or feature_enabled('student_management.statuses') or feature_enabled('student_management.year_transition') or feature_enabled('student_cards.generation') or feature_enabled('absences.register')) %}
+                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view', 'students.transfer.export', 'students.transfer.import') and (feature_enabled('student_management.registry') or feature_enabled('student_management.enrollments') or feature_enabled('student_management.class_lists') or feature_enabled('student_management.statuses') or feature_enabled('student_management.year_transition') or feature_enabled('student_management.transfer') or feature_enabled('student_cards.generation') or feature_enabled('absences.register')) %}
                 {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
                 <div class="yn-nav-category">Scolarité & Élèves</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}has-active{% endif %}">
@@ -134,6 +134,9 @@
                         {% endif %}
                         {% if feature_enabled('student_management.year_transition') and can_perm('enrollments.validate') %}
                         <a href="{{ url_for('students.year_transition') }}" class="yn-nav-sublink {% if ep == 'students.year_transition' %}active{% endif %}">Passage d'année</a>
+                        {% endif %}
+                        {% if feature_enabled('student_management.transfer') and has_any_perm('students.transfer.export', 'students.transfer.import') %}
+                        <a href="{{ url_for('students.transfer_export') if can_perm('students.transfer.export') else url_for('students.transfer_import') }}" class="yn-nav-sublink {% if ep in ('students.transfer_export', 'students.transfer_import', 'students.student_transfer_record_detail') %}active{% endif %}">Passeport scolaire · transfert</a>
                         {% endif %}
                         {% if feature_enabled('absences.register') and can_perm('absences.view') %}
                         <a href="{{ url_for('operations.absences_manage') }}" class="yn-nav-sublink {% if ep == 'operations.absences_manage' %}active{% endif %}">Absences & Discipline</a>

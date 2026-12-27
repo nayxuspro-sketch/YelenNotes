@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Importer un passeport scolaire{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <p class="text-uppercase small fw-semibold text-primary mb-1">Scolarité · Échange hors ligne</p>
+    <h1 class="yn-page-title mb-1">Passeport scolaire · import</h1>
+    <p class="text-muted mb-0">Vérifiez le fichier et l'identité de l'école source avant de créer une inscription d'accueil.</p>
+  </div>
+  {% if can_perm('students.transfer.export') %}<a class="btn btn-outline-primary" href="{{ url_for('students.transfer_export') }}">Exporter un passeport</a>{% endif %}
+</div>
+
+<div class="alert alert-warning border-0">
+  N'acceptez que les fichiers attendus. Obtenez l'empreinte de clé de l'école source par un canal distinct. La phrase secrète doit également vous être communiquée séparément. Le contrôle cryptographique ne remplace pas cette vérification d'identité.
+</div>
+
+{% if not preview %}
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3"><strong>Étape 1 · vérifier et prévisualiser</strong></div>
+  <div class="card-body">
+    {% if not destination_classes %}<div class="alert alert-info mb-0">Aucune classe active d'une année ouverte n'est disponible dans votre périmètre de création.</div>{% else %}
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('students.transfer_import') }}" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="inspect">
+      <div class="col-12">
+        <label for="transfer-file" class="form-label">Fichier de transfert (.ovt)</label>
+        <input id="transfer-file" name="transfer_file" type="file" class="form-control" accept=".ovt,application/vnd.ovicloud.student-transfer+json,application/json" required>
+        <div class="form-text">Taille maximale : 2 Mio. Le fichier est vérifié en mémoire et n'est pas archivé sur le serveur.</div>
+      </div>
+      <div class="col-md-6">
+        <label for="expected-fingerprint" class="form-label">Empreinte reçue séparément</label>
+        <input id="expected-fingerprint" name="expected_fingerprint" type="text" class="form-control font-monospace text-uppercase" minlength="64" maxlength="64" pattern="[0-9A-Fa-f]{64}" autocomplete="off" required>
+        <div class="form-text">64 caractères hexadécimaux. Elle doit être identique à celle que l'école source vous a transmise séparément.</div>
+      </div>
+      <div class="col-md-6">
+        <label for="transfer-passphrase" class="form-label">Phrase secrète reçue séparément</label>
+        <input id="transfer-passphrase" name="passphrase" type="password" class="form-control" minlength="12" maxlength="256" autocomplete="off" required>
+      </div>
+      <div class="col-12"><button type="submit" class="btn btn-primary">Vérifier la signature et afficher l'aperçu</button></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+{% set payload = preview.payload %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between flex-wrap gap-2">
+    <strong>Étape 2 · vérifier le contenu avant acceptation</strong>
+    <span class="badge text-bg-success">Signature et empreinte vérifiées</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><div class="small text-muted">Établissement source</div><strong>{{ payload.source_establishment.name }}</strong><div class="small">Code : {{ payload.source_establishment.code }}</div></div>
+      <div class="col-md-6"><div class="small text-muted">Élève</div><strong>{{ payload.student.last_name }} {{ payload.student.first_names }}</strong><div class="small">Matricule source : {{ payload.student.source_code }} · Né(e) le {{ payload.student.birth_date }}</div></div>
+      <div class="col-md-6"><div class="small text-muted">Référence du transfert</div><code>{{ payload.transfer_id }}</code></div>
+      <div class="col-md-6"><div class="small text-muted">Empreinte de l'école source</div><code class="text-break">{{ preview.package_info.fingerprint }}</code></div>
+    </div>
+    {% if payload.student.birth_place %}<p class="small"><strong>Lieu de naissance :</strong> {{ payload.student.birth_place }}</p>{% endif %}
+    <h2 class="h6 mt-4">Parcours validé transmis</h2>
+    {% if payload.school_history %}
+      {% for year in payload.school_history %}
+      <div class="border rounded p-3 mb-3">
+        <div class="d-flex flex-wrap justify-content-between gap-2"><strong>{{ year.school_year }} · {{ year.cycle }}{% if year.level %} · {{ year.level }}{% endif %}</strong><span>{{ year.class }}{% if year.annual_decision %} · Décision : {{ year.annual_decision }}{% endif %}</span></div>
+        {% if year.results %}
+        <div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0"><thead><tr><th>Période clôturée</th><th>Matière</th><th>Résultat</th><th>Barème</th></tr></thead><tbody>
+          {% for result in year.results %}<tr><td>{{ result.period }}</td><td>{{ result.subject }}</td><td>{% if result.status == 'NUMERIQUE' %}{{ result.value }}{% elif result.status == 'ABSENT' %}Absent{% else %}Dispensé{% endif %}</td><td>{{ result.max_score }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% else %}<p class="small text-muted mb-0 mt-2">Aucun résultat de période clôturée transmis pour cette année.</p>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}<p class="text-muted">Aucune année scolaire clôturée n'est incluse; le dossier ne contient que l'identité minimale.</p>{% endif %}
+    <p class="small text-muted mb-0">Les résultats importés seront archivés en lecture seule. Ils ne modifieront ni les notes ni les moyennes calculées par l'établissement d'accueil. Les informations familiales, observations privées, absences, paiements et photos ne sont pas inclus.</p>
+  </div>
+</div>
+
+<div class="card border-primary shadow-sm">
+  <div class="card-header bg-white py-3"><strong>Confirmer l'inscription dans l'établissement d'accueil</strong></div>
+  <div class="card-body">
+    {% if not destination_classes %}<div class="alert alert-warning mb-0">Aucune classe de destination autorisée n'est disponible.</div>{% else %}
+    <form method="post" action="{{ url_for('students.transfer_import') }}" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="confirm">
+      <input type="hidden" name="package_b64" value="{{ preview.package_b64 }}">
+      <input type="hidden" name="expected_fingerprint" value="{{ expected_fingerprint }}">
+      <div class="col-md-7">
+        <label for="target-class" class="form-label">Classe d'accueil · tous les cycles accessibles</label>
+        <select id="target-class" name="target_class_id" class="form-select" required>
+          <option value="">— Choisir une classe —</option>
+          {% for cls in destination_classes %}<option value="{{ cls.id }}">{{ cls.school_year.label }} · {{ cls.cycle_name or 'Cycle non précisé' }} · {{ cls.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-5">
+        <label for="confirm-passphrase" class="form-label">Saisir à nouveau la phrase secrète</label>
+        <input id="confirm-passphrase" name="passphrase" type="password" class="form-control" minlength="12" maxlength="256" autocomplete="off" required>
+      </div>
+      <div class="col-12">
+        <div class="form-check border rounded p-3 ps-5">
+          <input id="confirm-review" name="confirm_review" type="checkbox" class="form-check-input" value="1" required>
+          <label for="confirm-review" class="form-check-label">J'ai vérifié l'école source, l'identité et le parcours affichés ci-dessus. J'accepte l'importation dans la classe choisie.</label>
+        </div>
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-2"><button type="submit" class="btn btn-primary">Accepter et créer l'inscription</button><a class="btn btn-outline-secondary" href="{{ url_for('students.transfer_import') }}">Annuler</a></div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
