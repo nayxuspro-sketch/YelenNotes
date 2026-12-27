@@ -39,6 +39,11 @@ class Student(db.Model):
         back_populates="student",
         order_by="ClassEnrollment.created_at.desc()",
     )
+    transferred_histories = db.relationship(
+        "StudentTransferRecord",
+        back_populates="student",
+        order_by="StudentTransferRecord.imported_at.desc()",
+    )
 
     @property
     def full_name(self) -> str:
@@ -344,4 +349,32 @@ class StudentAbsenceRecord(db.Model):
     enrollment = db.relationship("ClassEnrollment")
     subject = db.relationship("Subject")
 
-__all__ = ['Student', 'ClassEnrollment', 'StudentStatus', 'EnrollmentStudentStatus', 'Grade', 'GradeHistory', 'PaperAssessment', 'PaperAssessmentSheet', 'StudentPeriodObservation', 'StudentAbsenceRecord']
+class StudentTransferRecord(db.Model):
+    """Historique scolaire hors ligne importé, conservé en lecture seule et hors des calculs locaux."""
+
+    __tablename__ = "student_transfer_records"
+    __table_args__ = (
+        UniqueConstraint("transfer_id", name="uq_student_transfer_id"),
+        UniqueConstraint("package_sha256", name="uq_student_transfer_package_hash"),
+        Index("ix_student_transfer_student_imported", "student_id", "imported_at"),
+    )
+
+    id = db.Column(Integer, primary_key=True)
+    transfer_id = db.Column(String(36), nullable=False)
+    package_sha256 = db.Column(String(64), nullable=False)
+    student_id = db.Column(Integer, ForeignKey("students.id", ondelete="RESTRICT"), nullable=False, index=True)
+    enrollment_id = db.Column(Integer, ForeignKey("class_enrollments.id", ondelete="RESTRICT"), nullable=False, index=True)
+    source_establishment_code = db.Column(String(50), nullable=False)
+    source_establishment_name = db.Column(String(200), nullable=False)
+    source_key_fingerprint = db.Column(String(64), nullable=False)
+    source_student_code = db.Column(String(40), nullable=False)
+    history_json = db.Column(Text, nullable=False)
+    family_authorization_confirmed = db.Column(Boolean, nullable=False, default=False)
+    imported_by_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    imported_at = db.Column(DateTime, nullable=False, default=utcnow_naive)
+
+    student = db.relationship("Student", back_populates="transferred_histories")
+    enrollment = db.relationship("ClassEnrollment")
+    imported_by = db.relationship("User")
+
+__all__ = ['Student', 'ClassEnrollment', 'StudentStatus', 'EnrollmentStudentStatus', 'Grade', 'GradeHistory', 'PaperAssessment', 'PaperAssessmentSheet', 'StudentPeriodObservation', 'StudentAbsenceRecord', 'StudentTransferRecord']

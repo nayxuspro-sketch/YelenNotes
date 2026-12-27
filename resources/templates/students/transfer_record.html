@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Historique scolaire transféré{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <p class="text-uppercase small fw-semibold text-primary mb-1">Dossier élève · archive vérifiée</p>
+    <h1 class="yn-page-title mb-1">Historique scolaire transféré</h1>
+    <p class="text-muted mb-0">{{ record.student.full_name }} · Matricule local {{ record.student.unique_code }}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('students.student_record_detail', student_id=record.student_id) }}">Retour au dossier élève</a>
+</div>
+<div class="alert alert-success border-0">Le dossier a été importé après vérification cryptographique et confirmation de l'identité source. Cet historique est conservé en lecture seule et ne participe pas aux moyennes ni aux classements locaux.</div>
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body row g-3">
+    <div class="col-md-4"><div class="small text-muted">Établissement source</div><strong>{{ record.source_establishment_name }}</strong><div class="small">{{ record.source_establishment_code }}</div></div>
+    <div class="col-md-4"><div class="small text-muted">Matricule source</div><strong>{{ record.source_student_code }}</strong></div>
+    <div class="col-md-4"><div class="small text-muted">Importé le</div><strong>{{ record.imported_at.strftime('%d/%m/%Y %H:%M') }}</strong></div>
+    <div class="col-12"><div class="small text-muted">Empreinte de signature vérifiée</div><code class="text-break">{{ record.source_key_fingerprint }}</code></div>
+    <div class="col-12"><div class="small text-muted">Référence du transfert</div><code>{{ record.transfer_id }}</code></div>
+  </div>
+</div>
+{% for year in history %}
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white d-flex flex-wrap justify-content-between gap-2"><strong>{{ year.school_year }} · {{ year.cycle }}{% if year.level %} · {{ year.level }}{% endif %}</strong><span>{{ year.class }}{% if year.annual_decision %} · Décision : {{ year.annual_decision }}{% endif %}</span></div>
+  <div class="card-body p-0">
+    {% if year.results %}<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>Période clôturée</th><th>Matière</th><th>Résultat</th><th>Barème</th></tr></thead><tbody>
+    {% for result in year.results %}<tr><td>{{ result.period }}</td><td>{{ result.subject }}</td><td>{% if result.status == 'NUMERIQUE' %}{{ result.value }}{% elif result.status == 'ABSENT' %}Absent{% else %}Dispensé{% endif %}</td><td>{{ result.max_score }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="text-muted p-3 mb-0">Aucun résultat de période clôturée pour cette année.</p>{% endif %}
+  </div>
+</div>
+{% else %}<div class="card"><div class="card-body text-muted">Aucune année scolaire clôturée n'était incluse dans le dossier.</div></div>{% endfor %}
+{% endblock %}

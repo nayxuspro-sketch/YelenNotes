@@ -31,3 +31,8 @@ from yelen_notes.blueprints.students_excel import (
     export_excel,
 )
 from yelen_notes.blueprints.students_year_transition import year_transition
+from yelen_notes.blueprints.students_transfers import (
+    transfer_export,
+    transfer_import,
+    student_transfer_record_detail,
+)

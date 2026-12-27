@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Exporter un passeport scolaire{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <p class="text-uppercase small fw-semibold text-primary mb-1">Scolarité · Échange hors ligne</p>
+    <h1 class="yn-page-title mb-1">Passeport scolaire · export</h1>
+    <p class="text-muted mb-0">Préparez un dossier vérifiable pour un transfert entre établissements, pour tous les cycles configurés.</p>
+  </div>
+  {% if can_perm('students.transfer.import') %}<a class="btn btn-outline-primary" href="{{ url_for('students.transfer_import') }}">Importer un passeport</a>{% endif %}
+</div>
+
+<div class="alert alert-info border-0">
+  <strong>Confidentialité par conception.</strong> Le fichier contient l'identité minimale, les décisions annuelles et les résultats des seules années/périodes clôturées. Il exclut les noms des parents, contacts d'urgence, observations privées, absences, paiements et photos. Le fichier est chiffré par phrase secrète et signé avec la clé de cet établissement.
+</div>
+
+{% if key_error %}
+<div class="alert alert-danger"><strong>La clé de transfert ne peut pas être protégée.</strong> {{ key_error }} L'export est donc désactivé; contactez l'administrateur sans supprimer les fichiers de clé.</div>
+{% elif source_fingerprint %}
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-body">
+    <div class="small text-uppercase text-muted fw-semibold mb-2">Empreinte de vérification de {{ establishment.name }}</div>
+    <code class="d-block p-3 rounded bg-light text-break" id="transfer-source-fingerprint">{{ source_fingerprint }}</code>
+    <p class="small text-muted mb-0 mt-2">Transmettez cette empreinte séparément du fichier et de la phrase secrète, par un canal de confiance. L'école d'accueil devra la comparer avant tout import.</p>
+  </div>
+</div>
+{% endif %}
+
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3"><strong>Préparer le dossier</strong></div>
+  <div class="card-body">
+    {% if not enrollments %}
+      <p class="text-muted mb-0">Aucune inscription active et autorisée n'est disponible pour l'export.</p>
+    {% elif key_error %}
+      <p class="text-muted mb-0">L'export est bloqué tant que la clé n'est pas sécurisée.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('students.transfer_export') }}" class="row g-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="col-12">
+        <label for="transfer-enrollment" class="form-label">Élève et inscription de référence</label>
+        <select id="transfer-enrollment" name="enrollment_id" class="form-select" required>
+          <option value="">— Choisir un élève —</option>
+          {% for enrollment in enrollments %}
+          <option value="{{ enrollment.id }}">{{ enrollment.student.full_name }} · {{ enrollment.student.unique_code }} · {{ enrollment.academic_class.cycle_name or 'Cycle non précisé' }} · {{ enrollment.academic_class.name }} · {{ enrollment.school_year.label }}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text">L'historique exporté couvre les années clôturées de cet élève dans l'établissement source, sans restriction de cycle.</div>
+      </div>
+      <div class="col-md-6">
+        <label for="transfer-passphrase" class="form-label">Phrase secrète de chiffrement</label>
+        <input id="transfer-passphrase" name="passphrase" type="password" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" required>
+        <div class="form-text">12 caractères minimum. Transmettez-la séparément du fichier et de l'empreinte.</div>
+      </div>
+      <div class="col-md-6">
+        <label for="transfer-passphrase-confirm" class="form-label">Confirmer la phrase secrète</label>
+        <input id="transfer-passphrase-confirm" name="passphrase_confirmation" type="password" class="form-control" minlength="12" maxlength="256" autocomplete="new-password" required>
+      </div>
+      <div class="col-12">
+        <div class="form-check border rounded p-3 ps-5">
+          <input id="transfer-family-authorization" name="family_authorization" type="checkbox" class="form-check-input" value="1" required>
+          <label class="form-check-label" for="transfer-family-authorization">Je confirme avoir obtenu l'autorisation familiale ou administrative requise pour transmettre ces données scolaires minimales.</label>
+        </div>
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary" {% if key_error %}disabled{% endif %}>Chiffrer et télécharger le .ovt</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('students.students_list') }}">Annuler</a>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
