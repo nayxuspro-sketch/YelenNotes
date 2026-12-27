@@ -23,6 +23,7 @@ from yelen_notes.services.student_transfer_service import (
     _canonical,
     _validate_payload,
     inspect_transfer_package,
+    transfer_key_fingerprint,
 )
 
 
@@ -151,6 +152,7 @@ def test_transfer_package_can_create_a_local_student_and_read_only_history(app, 
             paths=paths,
             passphrase=PASSPHRASE,
         )
+        assert transfer_key_fingerprint(paths, source_establishment.id) == fingerprint
         payload, package_info = inspect_transfer_package(
             raw,
             passphrase=PASSPHRASE,

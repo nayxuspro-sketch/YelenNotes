@@ -87,7 +87,7 @@ def _secure_key_directory(directory: Path) -> None:
         if identity.returncode != 0 or not account:
             raise StudentTransferError("Impossible d'identifier le compte Windows propriétaire de la clé de transfert.")
         result = subprocess.run(
-            [icacls, str(directory), "/inheritance:r", "/grant:r", f"{account}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/T", "/C"],
+            [icacls, str(directory), "/inheritance:r", "/grant:r", f"{account}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"],
             capture_output=True,
             text=True,
             timeout=12,
@@ -99,25 +99,45 @@ def _secure_key_directory(directory: Path) -> None:
         directory.chmod(0o700)
 
 
+def _read_private_key(key_path: Path) -> Ed25519PrivateKey:
+    try:
+        pem = key_path.read_bytes()
+    except OSError as exc:
+        system_code = getattr(exc, "winerror", None) or exc.errno
+        detail = f" (code système {system_code})" if system_code else ""
+        raise StudentTransferError(
+            f"La clé de signature des transferts est inaccessible{detail}; vérifiez les droits du dossier de données. Ne la supprimez pas."
+        ) from exc
+    try:
+        key = serialization.load_pem_private_key(pem, password=None)
+    except (ValueError, TypeError) as exc:
+        raise StudentTransferError(
+            "Le fichier de clé de signature des transferts est endommagé ou dans un format invalide; ne le supprimez pas."
+        ) from exc
+    if not isinstance(key, Ed25519PrivateKey):
+        raise StudentTransferError("La clé de signature des transferts n'est pas une clé Ed25519 valide.")
+    return key
+
+
 def _load_or_create_private_key(paths, establishment_id: int) -> Ed25519PrivateKey:
     key_path = _key_path(paths, establishment_id)
     with _KEY_LOCK:
+        # L'ACL est réglée au provisionnement uniquement. La rejouer à chaque lecture
+        # peut révoquer les droits hérités du compte Windows de l'installation.
         if key_path.is_file():
-            try:
-                key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
-            except (OSError, ValueError, TypeError) as exc:
-                raise StudentTransferError("La clé de signature des transferts est illisible; ne la supprimez pas.") from exc
-            if not isinstance(key, Ed25519PrivateKey):
-                raise StudentTransferError("La clé de signature des transferts n'est pas une clé Ed25519 valide.")
-            return key
+            return _read_private_key(key_path)
+
         _secure_key_directory(key_path.parent)
+        if key_path.is_file():
+            return _read_private_key(key_path)
+
         private_key = Ed25519PrivateKey.generate()
         encoded = private_key.private_bytes(
             encoding=serialization.Encoding.PEM,
             format=serialization.PrivateFormat.PKCS8,
             encryption_algorithm=serialization.NoEncryption(),
         )
-        temporary = key_path.with_suffix(key_path.suffix + ".tmp")
+        temporary = key_path.with_name(f"{key_path.name}.{uuid.uuid4().hex}.tmp")
         try:
             with temporary.open("xb") as stream:
                 stream.write(encoded)
@@ -125,16 +145,16 @@ def _load_or_create_private_key(paths, establishment_id: int) -> Ed25519PrivateK
                 os.fsync(stream.fileno())
             if os.name != "nt":
                 temporary.chmod(0o600)
-            os.replace(temporary, key_path)
-            if os.name != "nt":
-                key_path.chmod(0o600)
+            # Installe la clé sans remplacer une clé créée concurremment par un autre
+            # processus. Windows rename échoue si la cible existe; POSIX utilise link.
+            if os.name == "nt":
+                os.rename(temporary, key_path)
             else:
-                _secure_key_directory(key_path.parent)
+                os.link(temporary, key_path)
+                temporary.unlink()
         except FileExistsError:
-            try:
-                return serialization.load_pem_private_key(key_path.read_bytes(), password=None)
-            except (OSError, ValueError, TypeError) as exc:
-                raise StudentTransferError("La clé de signature des transferts est illisible.") from exc
+            temporary.unlink(missing_ok=True)
+            return _read_private_key(key_path)
         except OSError as exc:
             temporary.unlink(missing_ok=True)
             raise StudentTransferError("Impossible d'enregistrer la clé de signature des transferts.") from exc
@@ -300,7 +320,8 @@ def create_transfer_package(*, enrollment: ClassEnrollment, establishment, paths
     plain = _canonical(payload)
     salt = os.urandom(16)
     nonce = os.urandom(12)
-    public_key = _load_or_create_private_key(paths, source_id).public_key()
+    signing_key = _load_or_create_private_key(paths, source_id)
+    public_key = signing_key.public_key()
     public_bytes = public_key.public_bytes(encoding=serialization.Encoding.Raw, format=serialization.PublicFormat.Raw)
     fingerprint = hashlib.sha256(public_bytes).hexdigest().upper()
     header = {
@@ -318,7 +339,7 @@ def create_transfer_package(*, enrollment: ClassEnrollment, establishment, paths
     key = Scrypt(salt=salt, length=32, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P).derive(passphrase.encode("utf-8"))
     ciphertext = AESGCM(key).encrypt(nonce, plain, _canonical(header))
     signed_part = {"header": header, "ciphertext": _b64encode(ciphertext)}
-    signature = _load_or_create_private_key(paths, source_id).sign(_canonical(signed_part))
+    signature = signing_key.sign(_canonical(signed_part))
     package = {**signed_part, "signature": _b64encode(signature)}
     raw = _canonical(package)
     if len(raw) > MAX_TRANSFER_PACKAGE_BYTES:
