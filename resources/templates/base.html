@@ -91,7 +91,7 @@
 
                 {% if not is_parent_only %}
                 <!-- 2. Administration scolaire -->
-                {% if has_any_perm('evaluations.view', 'settings.view') and (feature_enabled('school_calendar.school_years') or feature_enabled('school_calendar.periods')) %}
+                {% if (has_any_perm('evaluations.view', 'settings.view') and (feature_enabled('school_calendar.school_years') or feature_enabled('school_calendar.periods'))) or (feature_enabled('establishment_settings.configuration') and can_perm('settings.view')) %}
                 <div class="yn-nav-category">Administration scolaire</div>
                 {% set grp_school_open = ep in ('settings.school_years', 'settings.periods') %}
                 {% if can_perm('evaluations.view') and (feature_enabled('school_calendar.school_years') or feature_enabled('school_calendar.periods')) %}
@@ -107,12 +107,22 @@
                     </div>
                 </div>
                 {% endif %}
+                {% if feature_enabled('establishment_settings.configuration') and can_perm('settings.view') %}
+                <div class="yn-nav-item">
+                    <a href="{{ url_for('settings.establishment') }}" class="yn-nav-link {% if ep == 'settings.establishment' %}active{% endif %}" title="Paramètres de l'établissement">
+                        {{ icon('settings', 17) }}
+                        <span class="yn-nav-label">Établissement & Logo</span>
+                    </a>
+                </div>
+                {% endif %}
                 {% endif %}
 
                 <!-- 3. Gestion des élèves -->
-                {% if has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view', 'students.transfer.export', 'students.transfer.import') and (feature_enabled('student_management.registry') or feature_enabled('student_management.enrollments') or feature_enabled('student_management.class_lists') or feature_enabled('student_management.statuses') or feature_enabled('student_management.year_transition') or feature_enabled('student_management.transfer') or feature_enabled('student_cards.generation') or feature_enabled('absences.register')) %}
+                {% set show_student_nav = has_any_perm('students.view', 'students.create', 'enrollments.view', 'enrollments.create', 'absences.view', 'student_cards.view', 'students.transfer.export', 'students.transfer.import') and (feature_enabled('student_management.registry') or feature_enabled('student_management.enrollments') or feature_enabled('student_management.class_lists') or feature_enabled('student_management.statuses') or feature_enabled('student_management.year_transition') or feature_enabled('student_management.transfer') or feature_enabled('student_cards.generation') or feature_enabled('absences.register')) %}
+                {% if show_student_nav or (feature_enabled('family_communication.center') and has_any_perm('users.update', 'users.manage')) %}
+                <div class="yn-nav-category">Vie scolaire & Familles</div>
+                {% if show_student_nav %}
                 {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
-                <div class="yn-nav-category">Scolarité & Élèves</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Élèves & Inscriptions">
                         {{ icon('users', 17) }}
@@ -144,10 +154,19 @@
                     </div>
                 </div>
                 {% endif %}
+                {% if feature_enabled('family_communication.center') and has_any_perm('users.update', 'users.manage') %}
+                <div class="yn-nav-item">
+                    <a href="{{ url_for('operations.family_sms_center') }}" class="yn-nav-link {% if ep == 'operations.family_sms_center' %}active{% endif %}" title="Communication avec les familles">
+                        {{ icon('message-circle', 17) }}
+                        <span class="yn-nav-label">Communication familles</span>
+                    </a>
+                </div>
+                {% endif %}
+                {% endif %}
 
                 <!-- 4. Gestion pédagogique -->
-                {% if ((feature_enabled('pedagogical_management.classes') or feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales') or feature_enabled('pedagogical_management.titulars') or feature_enabled('pedagogical_management.multigrade')) and has_any_perm('classes.view', 'subjects.view')) or (feature_enabled('timetables') and can_perm('timetables.view') and has_network_license) or (feature_enabled('pedagogical_visits') and can_perm('pedagogical_visits.view')) %}
-                {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') or ep.startswith('timetables.') or ep.startswith('pedagogical_visits.') %}
+                {% if (((feature_enabled('pedagogical_management.classes') or feature_enabled('pedagogical_management.subjects') or feature_enabled('pedagogical_management.scales') or feature_enabled('pedagogical_management.titulars') or feature_enabled('pedagogical_management.multigrade')) and has_any_perm('classes.view', 'subjects.view')) or (feature_enabled('timetables') and can_perm('timetables.view') and has_network_license) or (feature_enabled('pedagogical_visits') and can_perm('pedagogical_visits.view')) or (feature_enabled('pedagogical_library') and can_perm('library.view'))) %}
+                {% set grp_pedag_open = ep.startswith('academics.') or ep.startswith('multigrade.') or ep.startswith('titulars.') or ep.startswith('timetables.') or ep.startswith('pedagogical_visits.') or ep.startswith('pedagogical_library.') %}
                 <div class="yn-nav-category">Organisation pédagogique</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_pedag_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Gestion pédagogique">
@@ -166,17 +185,8 @@
                         {% if feature_enabled('pedagogical_management.subjects') %}<a href="{{ url_for('academics.subjects_entry_shortcut') }}" class="yn-nav-sublink {% if ep in ('academics.class_subjects', 'academics.subjects_entry_shortcut') %}active{% endif %}">Matières & Barèmes</a>{% endif %}
                         {% if feature_enabled('pedagogical_management.scales') %}<a href="{{ url_for('academics.policies_and_scales') }}" class="yn-nav-sublink {% if ep == 'academics.policies_and_scales' %}active{% endif %}">Barèmes & Appréciations</a>{% endif %}
                         {% endif %}
+                        {% if feature_enabled('pedagogical_library') and can_perm('library.view') %}<a href="{{ url_for('pedagogical_library.index') }}" class="yn-nav-sublink {% if ep.startswith('pedagogical_library.') %}active{% endif %}">Bibliothèque pédagogique</a>{% endif %}
                     </div>
-                </div>
-                {% endif %}
-
-                {% if feature_enabled('pedagogical_library') and can_perm('library.view') %}
-                <div class="yn-nav-category">Ressources</div>
-                <div class="yn-nav-item">
-                    <a href="{{ url_for('pedagogical_library.index') }}" class="yn-nav-link {% if ep.startswith('pedagogical_library.') %}active{% endif %}" title="Bibliothèque pédagogique">
-                        {{ icon('book-open', 17) }}
-                        <span class="yn-nav-label">Bibliothèque pédagogique</span>
-                    </a>
                 </div>
                 {% endif %}
 
@@ -193,7 +203,7 @@
                     <div class="yn-nav-submenu">
                         {% if feature_enabled('grades.entry') %}<a href="{{ url_for('grades.grade_entry') }}" class="yn-nav-sublink {% if ep == 'grades.grade_entry' %}active{% endif %}">Saisie des notes</a>{% endif %}
                         {% if feature_enabled('grades.class_balance') and not is_multipostes_network_teacher %}<a href="{{ url_for('grades.class_period_balance') }}" class="yn-nav-sublink {% if ep == 'grades.class_period_balance' %}active{% endif %}">Bilan trimestriel</a>{% endif %}
-                        {% if feature_enabled('grades.print_sheets') %}<a href="{{ url_for('grades.print_subject_grade_sheet') }}" class="yn-nav-sublink {% if ep in ('grades.print_subject_grade_sheet', 'grades.print_blank_subject_grade_sheet') %}active{% endif %}">Relevés / grilles vierges</a>{% endif %}
+                        {% if feature_enabled('grades.print_sheets') %}<a href="{{ url_for('grades.print_subject_grade_sheet') }}" class="yn-nav-sublink {% if ep in ('grades.print_subject_grade_sheet', 'grades.print_blank_subject_grade_sheet') %}active{% endif %}">Fiches de notes / grilles vierges</a>{% endif %}
                         {% if feature_enabled('grades.photo_scanning') and can_perm('paper_assessments.manage') %}<a href="{{ url_for('paper_assessments.home') }}" class="yn-nav-sublink {% if ep.startswith('paper_assessments.') %}active{% endif %}">Évaluations papier par photo</a>{% endif %}
                         {% if feature_enabled('grades.remediation_assistant') and can_perm('grades.remediation_assistant.view') %}<a href="{{ url_for('grades.remediation_assistant') }}" class="yn-nav-sublink {% if ep in ('grades.remediation_assistant', 'grades.remediation_assistant_resource') %}active{% endif %}">Assistant de remédiation</a>{% endif %}
                         {% if not is_multipostes_network_teacher %}
@@ -205,13 +215,15 @@
                 </div>
                 {% endif %}
 
-                <!-- 6. Bulletins et résultats & 8. Rapports et statistiques -->
-                {% if has_any_perm('bulletins.view', 'proposition.view') and (feature_enabled('bulletins_results.bulletins') or feature_enabled('bulletins_results.releves') or feature_enabled('bulletins_results.rankings') or feature_enabled('end_year_proposition.review') or feature_enabled('end_year_proposition.validation') or feature_enabled('end_year_proposition.exports')) %}
-                {% set grp_reports_open = ep in ('reports.bulletins_center', 'reports.period_releve', 'reports.merit_ranking', 'reports.end_of_year_proposition') %}
+                <!-- 6. Bulletins, résultats et rapports -->
+                {% set show_bulletins_reports_nav = has_any_perm('bulletins.view', 'proposition.view') and (feature_enabled('bulletins_results.bulletins') or feature_enabled('bulletins_results.releves') or feature_enabled('bulletins_results.rankings') or feature_enabled('end_year_proposition.review') or feature_enabled('end_year_proposition.validation') or feature_enabled('end_year_proposition.exports')) %}
+                {% set show_synoptic_nav = (feature_enabled('synoptic.view') or feature_enabled('synoptic.exports')) and has_any_perm('bulletins.view', 'synoptic.view') %}
+                {% if show_bulletins_reports_nav or show_synoptic_nav %}
+                {% set grp_reports_open = ep in ('reports.bulletins_center', 'reports.period_releve', 'reports.merit_ranking', 'reports.end_of_year_proposition', 'reports.synoptic_report') %}
                 <div class="yn-nav-item yn-nav-group {% if grp_reports_open %}has-active{% endif %}">
-                    <button type="button" class="yn-nav-group-btn" title="Bulletins et résultats">
+                    <button type="button" class="yn-nav-group-btn" title="Résultats et rapports">
                         {{ icon('award', 17) }}
-                        <span class="yn-nav-label">Bulletins et résultats</span>
+                        <span class="yn-nav-label">Résultats & Rapports</span>
                         <span class="yn-nav-chevron">{{ icon('chevron-right', 14) }}</span>
                     </button>
                     <div class="yn-nav-submenu">
@@ -223,16 +235,8 @@
                         {% if (feature_enabled('end_year_proposition.review') or feature_enabled('end_year_proposition.validation') or feature_enabled('end_year_proposition.exports')) and can_perm('proposition.view') %}
                         {% if feature_enabled('end_year_proposition.review') %}<a href="{{ url_for('reports.end_of_year_proposition') }}" class="yn-nav-sublink {% if ep == 'reports.end_of_year_proposition' %}active{% endif %}">Proposition de fin d'année</a>{% endif %}
                         {% endif %}
+                        {% if show_synoptic_nav %}<a href="{{ url_for('reports.synoptic_report') }}" class="yn-nav-sublink {% if ep == 'reports.synoptic_report' %}active{% endif %}">Tableau synoptique</a>{% endif %}
                     </div>
-                </div>
-                {% endif %}
-
-                {% if (feature_enabled('synoptic.view') or feature_enabled('synoptic.exports')) and has_any_perm('bulletins.view', 'synoptic.view') %}
-                <div class="yn-nav-item">
-                    <a href="{{ url_for('reports.synoptic_report') }}" class="yn-nav-link {% if ep == 'reports.synoptic_report' %}active{% endif %}" title="Rapports et statistiques">
-                        {{ icon('bar-chart-3', 17) }}
-                        <span class="yn-nav-label">Tableau synoptique</span>
-                    </a>
                 </div>
                 {% endif %}
 
@@ -260,7 +264,7 @@
 
                 <!-- 9. Administration et sécurité -->
                 {% if is_super_admin_user or has_any_perm('rbac.view', 'users.view', 'users.update', 'users.manage', 'settings.update', 'settings.manage', 'audit.view', 'online_updates.check', 'online_updates.install') %}
-                {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') or ep == 'operations.family_sms_center' %}
+                {% set grp_sec_open = ep.startswith('rbac_admin.') or ep.startswith('admin.') or ep.startswith('licensing.') %}
                 <div class="yn-nav-category">Gouvernance & Système</div>
                 <div class="yn-nav-item yn-nav-group {% if grp_sec_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Administration et sécurité">
@@ -282,9 +286,6 @@
                         {% if (feature_enabled('user_management.accounts') or feature_enabled('user_management.password_reset')) and can_perm('users.view') %}
                         <a href="{{ url_for('admin.users_manage') }}" class="yn-nav-sublink {% if ep == 'admin.users_manage' %}active{% endif %}">Comptes utilisateurs</a>
                         {% endif %}
-                        {% if feature_enabled('family_communication.center') and has_any_perm('users.update', 'users.manage') %}
-                        <a href="{{ url_for('operations.family_sms_center') }}" class="yn-nav-sublink {% if ep == 'operations.family_sms_center' %}active{% endif %}">Communication familles</a>
-                        {% endif %}
                         {% if (feature_enabled('backups.create') or feature_enabled('backups.download') or feature_enabled('backups.verify') or feature_enabled('backups.restore') or feature_enabled('backups.settings')) and has_any_perm('settings.update', 'settings.manage') %}
                         <a href="{{ url_for('admin.backups_manage') }}" class="yn-nav-sublink {% if ep == 'admin.backups_manage' %}active{% endif %}">Sauvegardes SQLite</a>
                         {% endif %}
@@ -295,16 +296,8 @@
                 </div>
                 {% endif %}
 
-                <!-- 10. Paramètres -->
-                <div class="yn-nav-category">Paramètres</div>
-                {% if feature_enabled('establishment_settings.configuration') and can_perm('settings.view') and not is_parent_only %}
-                <div class="yn-nav-item">
-                    <a href="{{ url_for('settings.establishment') }}" class="yn-nav-link {% if ep == 'settings.establishment' %}active{% endif %}" title="Paramètres de l'établissement">
-                        {{ icon('settings', 17) }}
-                        <span class="yn-nav-label">Établissement & Logo</span>
-                    </a>
-                </div>
-                {% endif %}
+                <!-- 10. Compte utilisateur -->
+                <div class="yn-nav-category">Mon compte</div>
                 <div class="yn-nav-item">
                     <a href="{{ url_for('auth.change_password') }}" class="yn-nav-link {% if ep == 'auth.change_password' %}active{% endif %}" title="Sécurité du mot de passe">
                         {{ icon('key-round', 17) }}

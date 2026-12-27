@@ -142,8 +142,8 @@ def test_secondary_network_teacher_only_sees_allowed_menus_and_grade_page(app, c
     for hidden_menu_markup in (
         '<span class="yn-nav-label">Années & Périodes</span>',
         '<span class="yn-nav-label">Gestion pédagogique</span>',
-        '<span class="yn-nav-label">Bulletins et résultats</span>',
-        '<span class="yn-nav-label">Tableau synoptique</span>',
+        '<span class="yn-nav-label">Résultats & Rapports</span>',
+        '>Tableau synoptique</a>',
         '<span class="yn-nav-label">Établissement & Logo</span>',
         'title="Paramètres de l\'établissement"',
     ):
@@ -299,9 +299,9 @@ def test_primary_network_teacher_gets_synoptic_but_not_bulletins(app, client, co
     assert "Titulaire de la classe" in absence_html
     assert "Mme SAWADOGO Rasmata" in absence_html
     assert "08:00 – 10:00" in absence_html
-    assert '<span class="yn-nav-label">Tableau synoptique</span>' in absence_html
+    assert '<span class="yn-nav-label">Résultats & Rapports</span>' in absence_html
+    assert ">Tableau synoptique</a>" in absence_html
     for hidden_menu_markup in (
-        '<span class="yn-nav-label">Bulletins et résultats</span>',
         '<span class="yn-nav-label">Tableau de bord</span>',
         '<span class="yn-nav-label">Années & Périodes</span>',
         '<span class="yn-nav-label">Gestion pédagogique</span>',
