@@ -6,21 +6,27 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources de ce guide sont actualisées pour OviCloud Notes v1.8.44. Le paquet Windows signé v1.8.44 est à télécharger depuis la release officielle une fois le build validé; vérifiez toujours sa signature avant de l’appliquer. Les PDF v1.8.2 restent des archives documentaires historiques et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.45. La release Windows signée v1.8.45 ne sera disponible qu’après réussite du build protégé et de la recette requise; vérifiez toujours la signature avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet (archive v1.8.2)](downloads/OviCloud_Guides_Complets_v1.8.2_FR.pdf) · [PDF individuels (archive v1.8.2)](downloads/OviCloud_Guides_PDF_v1.8.2_FR.zip) · [Sources des guides v1.8.44 (Markdown)](downloads/OviCloud_Guides_v1.8.44_FR.zip)
+> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes du passeport scolaire.
 
 ## Bien démarrer
 
 | Guide | À quoi il sert |
 |---|---|
-| [Guide utilisateur](GUIDE_UTILISATEUR_FR.md) | Parcours quotidien : navigation, élèves, notes, bulletins, remédiation et sauvegardes. |
+| [Guide utilisateur](GUIDE_UTILISATEUR_FR.md) | Parcours quotidien : navigation, élèves, notes, bulletins, remédiation, transfert scolaire et sauvegardes. |
 | [Installation et déploiement](GUIDE_INSTALLATION_DEPLOIEMENT_FR.md) | Installation Windows, monoposte, serveur réseau local et configuration initiale. |
 | [Rotation compatible des clés de licence](PROCEDURE_ROTATION_CLE_LICENCE_FR.md) | Mise à jour v1.8.39, activation Super Admin, migration des postes clients et conditions avant reprise des émissions. |
 | [Hébergement de l’autorité de licences sans frais](HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md) | Option d’auto-hébergement sans abonnement, HTTPS, échange USB et prérequis de sécurité. |
 | [README Windows](../README.txt) | Mémo rapide fourni avec le logiciel et commandes de lancement. |
+
+## Dossiers élèves et transferts
+
+| Guide | À quoi il sert |
+|---|---|
+| [Passeport scolaire sécurisé — transfert interétablissements](FONCTION_PASSEPORT_SCOLAIRE_FR.md) | Export minimal chiffré et signé, vérification hors bande, examen humain et archivage en lecture seule pour tous les cycles. |
 
 ## Fonctions pédagogiques et résultats
 
@@ -45,7 +51,8 @@
 | [Santé du serveur local](GUIDE_UTILISATEUR_FR.md#10-mise-à-jour-et-dépannage) | Panneau de diagnostic du serveur, de la licence, des sauvegardes et de l’autodémarrage Windows (v1.8.41). |
 | [Assistant de reprise après incident](FONCTION_ASSISTANT_REPRISE_INCIDENT_FR.md) | Contrôles en lecture seule et étapes prudentes avant intervention manuelle (v1.8.42). |
 | [Test isolé de restauration](FONCTION_TEST_RESTAURATION_ISOLEE_FR.md) | Restauration SQLite jetable; inspection seule pour les snapshots PostgreSQL; inclus dans la release v1.8.43. |
-| [Notes de version v1.8.44](NOTES_DE_VERSION_1.8.44_FR.txt) | Amélioration de la zone de signature sur les bulletins du post-primaire et du secondaire. |
+| [Notes de version v1.8.44](NOTES_DE_VERSION_1.8.44_FR.txt) | Zone de signature manuscrite sur les bulletins du post-primaire et du secondaire. |
+| [Notes de version v1.8.45](NOTES_DE_VERSION_1.8.45_FR.txt) | Passeport scolaire sécurisé hors ligne pour transferts interétablissements. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
 | [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |

@@ -1,4 +1,4 @@
-# Guide d'installation et de déploiement — OviCloud Notes v1.8.44
+# Guide d'installation et de déploiement — OviCloud Notes v1.8.45
 
 <table>
   <tr>
@@ -21,7 +21,7 @@
 - [7. Vérification de fonctionnement et diagnostic](#7-vérification-de-fonctionnement-et-diagnostic)
 - [8. Sauvegardes, mises à jour, arrêt et reprise](#8-sauvegardes-mises-à-jour-arrêt-et-reprise)
 
-> Guide de déploiement OviCloud Notes v1.8.44. L'asset signé `ovicloud-update-v1.8.44.zip` de la release officielle est un paquet de mise à jour pour une installation existante compatible, pas un installeur vierge. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n'utilisez que des sources validées.
+> Guide de déploiement OviCloud Notes v1.8.45. Lorsque la release v1.8.45 sera publiée après validation du build Windows signé, son asset `ovicloud-update-v1.8.45.zip` sera réservé à la mise à jour d’une installation existante compatible, pas à une nouvelle installation. Pour une nouvelle école cliente, suivez la procédure de création du dossier portable ou du Kit Client ci-dessous; n’utilisez que des sources validées.
 
 **Édition française · Windows 10/11 64 bits · Monoposte et réseau local multiposte**
 
@@ -44,7 +44,7 @@ En multiposte, utilisez un ordinateur fiable, un SSD si possible, une alimentati
 
 La distribution Windows produite par PyInstaller est un dossier autonome; Python et Docker ne sont pas requis sur le poste de destination.
 
-1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.44.zip` de la release officielle est réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
+1. Pour une première installation dédiée à une école cliente, demandez au Super administrateur le dossier complet `dist/YELEN-NOTES/` compilé depuis une source validée. L'asset signé `ovicloud-update-v1.8.45.zip`, lorsqu'il sera publié, sera réservé à la mise à jour d'une installation existante compatible; ne l'utilisez pas comme installeur vierge.
 2. Extrayez le dossier complet, sans supprimer ni renommer ses éléments. Par exemple : `C:\Applications\YELEN-NOTES\`.
 3. Vérifiez que les répertoires de ressources et les fichiers d'exécution sont présents; n'exécutez pas le programme depuis l'intérieur de l'archive ZIP.
 4. Pour une utilisation monoposte, lancez le raccourci ou le script **Lancer_Monoposte.bat** inclus dans le paquet. Au premier démarrage, autorisez l'initialisation de la base et créez/configurez les comptes de l'établissement.
@@ -54,7 +54,7 @@ Le paquet portable généré place les lanceurs Windows à la racine du dossier 
 
 ### Emplacements des données
 
-Le dossier du programme et les données métier sont séparés. Sous Windows, le répertoire de données par défaut est `C:\ProgramData\YelenNotes\` si cet emplacement est accessible en écriture; sinon l'application utilise `%LOCALAPPDATA%\YelenNotes\`. En mode SQLite, la base locale est `database\ecole.db`; en mode PostgreSQL, les données résident dans le cluster géré par le service PostgreSQL et les paramètres de connexion chiffrés sont conservés dans le dossier de données YelenNotes. Les archives, documents, logos et journaux restent dans les dossiers applicatifs. Confirmez le moteur actif et les chemins effectifs avant d'organiser les sauvegardes.
+Le dossier du programme et les données métier sont séparés. Sous Windows, le répertoire de données par défaut est `C:\ProgramData\YelenNotes\` si cet emplacement est accessible en écriture; sinon l'application utilise `%LOCALAPPDATA%\YelenNotes\`. En mode SQLite, la base locale est `database\ecole.db`; en mode PostgreSQL, les données résident dans le cluster géré par le service PostgreSQL et les paramètres de connexion chiffrés sont conservés dans le dossier de données YelenNotes. Les archives, documents, logos et journaux restent dans les dossiers applicatifs. Confirmez le moteur actif et les chemins effectifs avant d'organiser les sauvegardes. La clé Ed25519 du passeport scolaire se trouve dans le sous-dossier `keys/` du dossier de données de l’établissement source. Une mise à jour normale doit conserver ce dossier. Sauvegardez-le séparément sous contrôle d’accès; les sauvegardes de base seules ne garantissent pas sa conservation. Ne copiez jamais la clé privée sur les postes destinataires. Sa perte entraîne une nouvelle empreinte pour les prochains passeports, qu’il faudra communiquer aux établissements destinataires par un canal de confiance.
 
 **Ne supprimez, ne déplacez et ne synchronisez pas une base active pendant que le service tourne.** Le fichier SQLite doit rester sur le disque local du serveur; n'ouvrez jamais le cluster PostgreSQL à partir d'un partage de fichiers. Pour la sauvegarde et la restauration, utilisez les fonctions intégrées et la procédure dédiée.
 
@@ -251,4 +251,4 @@ Pour arrêter le serveur, utilisez la procédure d'arrêt du lanceur ou fermez-l
 
 ---
 
-**Fin du guide de déploiement · OviCloud Notes v1.8.44**
+**Fin du guide de déploiement · OviCloud Notes v1.8.45**

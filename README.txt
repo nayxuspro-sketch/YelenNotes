@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.44
+Écoles primaires du Burkina Faso — Version 1.8.45
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La version v1.8.44 améliore le bloc de signature des bulletins périodiques et annuels du post-primaire et du secondaire en laissant un espace manuscrit entre le titre et le nom complet du signataire. Elle conserve les fonctions v1.8.43 : canevas hebdomadaire multigrade, fiche familiale imprimable, test isolé de restauration SQLite et contexte d'assiduité limité par droits et dates dans l'assistant de remédiation. Téléchargez le paquet Windows signé `ovicloud-update-v1.8.44.zip` depuis la release officielle. Ces paquets mettent à jour une installation existante compatible; ce ne sont pas des installeurs vierges. Vérifiez la signature dans l'application avant l'application. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Pour la rotation compatible des clés et la migration des licences historiques, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La version v1.8.45 ajoute le passeport scolaire sécurisé pour un transfert hors ligne entre établissements, tous cycles configurés confondus. Le paquet signé et chiffré ne contient que l’identité minimale, les inscriptions et les résultats des années clôturées. L’établissement d’accueil vérifie l’empreinte transmise séparément, examine le parcours puis accepte manuellement; l’historique reste en lecture seule. Le dossier source n’est pas supprimé. La version v1.8.44 avait amélioré la zone manuscrite des bulletins du post-primaire et du secondaire. Lorsque l’asset Windows signé `ovicloud-update-v1.8.45.zip` sera disponible dans la release officielle, vérifiez sa signature dans l’application avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
@@ -80,6 +80,10 @@ DÉPLOIEMENT ET ACTIVATION D’UN POSTE CLIENT ÉCOLE
      le navigateur assemble le WAV et n’envoie ni n’archive l’enregistrement.
    - Pour les évaluations papier par photo, vérifiez et confirmez vous-même chaque lecture
      avant l'enregistrement : aucune note n'est sauvegardée par la reconnaissance seule.
+   - Le passeport scolaire exporte un dossier minimal chiffré et signé pour un autre
+     établissement. Transmettez fichier, phrase secrète et empreinte par des canaux distincts;
+     l’école d’accueil doit vérifier l’identité, examiner le dossier et accepter l’import.
+     Les résultats importés restent archivés en lecture seule et ne modifient pas les moyennes.
    - Le Super administrateur peut suspendre temporairement un établissement avec un motif
      et une date de fin depuis Rôles & Permissions. Les nouvelles connexions sont refusées,
      les sessions concernées sont fermées à leur prochaine requête et la suspension expire
@@ -93,6 +97,7 @@ signer de nouvelles licences ou de nouveaux baux. Suivez `docs/PROCEDURE_ROTATIO
 et migrez les postes clients concernés avant de reprendre les émissions. Préservez les installations
 et les données existantes. Consultez `docs/HEBERGEMENT_AUTORITE_LICENCE_SANS_FRAIS_FR.md` avant
 toute exposition publique. Les PDF v1.8.2 sont des archives; les sources Markdown à jour sont dans
-`docs/downloads/OviCloud_Guides_v1.8.44_FR.zip`. La version installable doit être obtenue depuis la
+Le guide du passeport scolaire et les autres sources Markdown se trouvent dans `docs/` et dans
+`docs/downloads/OviCloud_Guides_v1.8.45_FR.zip`. La version installable doit être obtenue depuis la
 release officielle et son asset Windows signé.
 ================================================================================

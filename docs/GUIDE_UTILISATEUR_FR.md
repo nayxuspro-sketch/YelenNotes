@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.44
+# Guide utilisateur — OviCloud Notes v1.8.45
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.44. Téléchargez la mise à jour uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.45. Quand la mise à jour signée v1.8.45 sera publiée, téléchargez-la uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -82,6 +82,14 @@ Ouvrez **Gestion des élèves → Élèves & Inscriptions**. Sélectionnez l'ann
 Vous pouvez rechercher par nom, prénom ou matricule, filtrer les élèves, ouvrir un dossier ou créer une inscription. Pour une importation, téléchargez le modèle Excel depuis la page, respectez ses en-têtes et formats, puis utilisez **Importer Excel (.xlsx)**. Relisez le bilan d'importation et corrigez les lignes signalées avant de poursuivre. Contrôlez en particulier les dates de naissance, le sexe, la classe et les doublons.
 
 Si un élève quitte l'école, utilisez la fonction de désactivation prévue plutôt que de supprimer son historique pédagogique. Les procédures de passage d'année et de redoublement sont accessibles depuis le module élèves : vérifiez chaque décision avant validation.
+
+### 4.1. Transférer un élève vers un autre établissement
+
+Le **Passeport scolaire · transfert** sert au changement d’établissement, quel que soit le cycle configuré. À l’école de départ, un compte autorisé choisit l’inscription active, confirme l’autorisation familiale ou administrative requise et crée un paquet `.ovt` chiffré et signé. Le système ne transmet que l’identité minimale, les inscriptions et les résultats des années scolaires clôturées; les coordonnées familiales, photos, absences, paiements et observations privées sont exclus. L’export ne supprime pas le dossier source.
+
+Transmettez le fichier, la phrase secrète (12 caractères minimum) et l’empreinte de l’école source par des canaux distincts. À l’école d’accueil, ouvrez **Scolarité & Élèves → Passeport scolaire · transfert**, saisissez l’empreinte reçue séparément et la phrase secrète, puis examinez l’école source, l’identité et le parcours avant de choisir une classe active d’une année ouverte. Les cycles, niveaux et noms de classes n’ont pas à correspondre à ceux de l’école de départ. L’import n’a lieu qu’après confirmation humaine; il crée un matricule local et une inscription d’accueil.
+
+L’historique importé demeure en lecture seule, n’alimente ni les notes ni les moyennes locales, et reste consultable dans le dossier de l’élève par les comptes autorisés. Si une identité locale exactement correspondante existe déjà, l’import s’arrête : faites vérifier le dossier, aucune fusion automatique n’est proposée. La case d’autorisation conserve la trace de la déclaration du personnel mais ne remplace pas les démarches exigées par les règles de l’établissement. Voir [Passeport scolaire sécurisé](FONCTION_PASSEPORT_SCOLAIRE_FR.md) pour les étapes détaillées et la protection des clés.
 
 En cas d’erreur d’inscription dans une classe **pendant la même année scolaire**, ouvrez la fiche de l’élève puis cliquez sur **Corriger la classe**. Choisissez la classe d’accueil et le numéro d’ordre (ou laissez-le vide pour l’attribution automatique). Si des notes ou des absences par matière existent, associez chaque matière source à celle de la classe cible et vérifiez la compatibilité des barèmes. L’inscription existante est déplacée sans changer son identifiant, ce qui conserve les notes, leur historique, les observations et les paiements; l’opération est journalisée. Une inscription ayant déjà une grille d’évaluation papier doit être traitée par l’administration avant ce déplacement.
 
@@ -262,4 +270,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.44**
+**Fin du guide utilisateur · OviCloud Notes v1.8.45**
