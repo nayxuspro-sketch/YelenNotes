@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.46 — navigation latérale réorganisée
+
+- Regroupe les bulletins, relevés, classements, propositions et le tableau synoptique sous « Résultats & Rapports ».
+- Intègre la bibliothèque pédagogique au menu « Organisation pédagogique ».
+- Place la communication avec les familles sous « Vie scolaire & Familles » et les paramètres de l’établissement sous « Administration scolaire ».
+- Clarifie le lien « Fiches de notes / grilles vierges » pour le distinguer des relevés de notes.
+- Conserve le filtrage des menus selon les permissions, le rôle et les fonctions incluses dans la licence.
+
+La release Windows v1.8.46 doit être produite par le workflow protégé de publication après réussite du build Windows et de la suite de tests. L’asset signé `ovicloud-update-v1.8.46.zip`, lorsqu’il sera publié, est destiné à la mise à jour d’une installation existante compatible, pas à une nouvelle installation. Avant l’application, effectuez une sauvegarde vérifiée et vérifiez la signature Ed25519 dans l’application. Aucune recette d’installation sur un poste client réel n’est affirmée par ces notes.
