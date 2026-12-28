@@ -308,11 +308,15 @@ def _build_signature_block(
     )
     return sig_tbl
 
-def _footer_canvas_callback(canvas, doc):
+def _footer_canvas_callback(canvas, doc, *, printed_by: str | None = None, printed_at: datetime | None = None):
     canvas.saveState()
     canvas.setFont(FONT_REGULAR if _FONTS_REGISTERED else "Helvetica", 7.5)
     canvas.setFillColor(colors.HexColor("#4B5563"))
-    canvas.drawString(12 * mm, 4 * mm, f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')}")
+    issued_at = (printed_at or datetime.now()).strftime('%d/%m/%Y %H:%M')
+    edition_line = f"{APP_NAME} — Édition du {issued_at}"
+    if printed_by:
+        edition_line += f" par {printed_by}"
+    canvas.drawString(12 * mm, 4 * mm, edition_line)
     canvas.restoreState()
 
 def _stamp_pdf_page_numbers(pdf_bytes: bytes, first_page_number: int, total_pages: int) -> bytes:

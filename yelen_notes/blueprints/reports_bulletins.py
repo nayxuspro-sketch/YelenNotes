@@ -198,7 +198,13 @@ def bulletins_pdf():
     if scope == "ANNUEL":
         ann_res = compute_annual_class_results(ac)
         try:
-            pdf_bytes = generate_annual_bulletins_pdf(settings, paths, ann_res, enrollment_ids=selected_ids)
+            pdf_bytes = generate_annual_bulletins_pdf(
+                settings,
+                paths,
+                ann_res,
+                enrollment_ids=selected_ids,
+                printed_by=(current_user.full_name or current_user.username),
+            )
         except BulletinSignatureError as exc:
             flash(f"Signature du bulletin impossible : {exc}", "danger")
             return redirect(url_for("reports.bulletins_center", class_id=ac.id, scope=scope))
@@ -210,7 +216,13 @@ def bulletins_pdf():
             abort(403)
         p_res = compute_period_class_results(ac, period)
         try:
-            pdf_bytes = generate_periodic_bulletins_pdf(settings, paths, p_res, enrollment_ids=selected_ids)
+            pdf_bytes = generate_periodic_bulletins_pdf(
+                settings,
+                paths,
+                p_res,
+                enrollment_ids=selected_ids,
+                printed_by=(current_user.full_name or current_user.username),
+            )
         except BulletinSignatureError as exc:
             flash(f"Signature du bulletin impossible : {exc}", "danger")
             return redirect(
