@@ -25,23 +25,25 @@ def normalize_first_names(raw: str) -> str:
 
 
 def generate_student_code(reference_year: int | None = None) -> str:
+    """Generate a compact yearly matricule such as ``E26-001`` for new records."""
     year_num = reference_year or date.today().year
-    prefix = f"ELV-{year_num}-"
-    last = (
-        Student.query.filter(Student.unique_code.like(f"{prefix}%"))
-        .order_by(Student.id.desc())
-        .first()
+    prefix = f"E{year_num % 100:02d}-"
+    existing_codes = Student.query.with_entities(Student.unique_code).filter(
+        Student.unique_code.like(f"{prefix}%")
     )
-    next_seq = 1
-    if last and last.unique_code.startswith(prefix):
-        tail = last.unique_code[len(prefix) :]
-        if tail.isdigit():
-            next_seq = int(tail) + 1
+    highest_sequence = 0
+    for (existing_code,) in existing_codes:
+        suffix = existing_code[len(prefix) :]
+        if suffix.isdigit():
+            highest_sequence = max(highest_sequence, int(suffix))
+
+    next_sequence = highest_sequence + 1
     while True:
-        code = f"{prefix}{next_seq:04d}"
+        # Three digits keep ordinary matricules short; the field expands safely above 999.
+        code = f"{prefix}{next_sequence:03d}"
         if not Student.query.filter_by(unique_code=code).first():
             return code
-        next_seq += 1
+        next_sequence += 1
 
 
 def next_roll_number(class_id: int) -> int:

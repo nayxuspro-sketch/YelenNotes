@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
+
 import pytest
 
 from tests.conftest import extract_csrf_token
@@ -310,7 +312,7 @@ def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app
 
     with app.app_context():
         refreshed = db.session.get(ClassEnrollment, enr_cm2_1_id)
-        assert refreshed.student.unique_code.startswith("ELV-")
+        assert re.fullmatch(r"E\d{2}-\d{3,}", refreshed.student.unique_code)
         assert refreshed.student.last_name == "ZONGO"
         assert refreshed.student.first_names == "Ibrahim"
         assert refreshed.student.birth_date == date(2015, 5, 10)
@@ -371,7 +373,7 @@ def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app
         assert permanent_record.last_name == "SAWADOGO"
         assert permanent_record.first_names == "Ibrahim Wendkouni"
         assert permanent_record.birth_date == date(2014, 8, 15)
-        assert permanent_record.unique_code.startswith("ELV-")
+        assert re.fullmatch(r"E\d{2}-\d{3,}", permanent_record.unique_code)
 
     renum_resp = client.post(
         f"/eleves/renumeroter/{cm2_id}",

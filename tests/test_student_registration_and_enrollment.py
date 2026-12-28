@@ -1,6 +1,68 @@
+import re
+from datetime import date
+
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, Student
+from yelen_notes.services.student_service import generate_student_code
+
+
+def test_compact_student_code_generation_uses_year_and_highest_sequence(app):
+    with app.app_context():
+        db.session.add_all(
+            [
+                Student(
+                    unique_code="E26-009",
+                    last_name="TEST",
+                    first_names="Premier",
+                    sex="F",
+                    birth_date=date(2015, 1, 1),
+                ),
+                Student(
+                    unique_code="E26-003",
+                    last_name="TEST",
+                    first_names="Second",
+                    sex="M",
+                    birth_date=date(2015, 1, 2),
+                ),
+                Student(
+                    unique_code="ELV-2026-0010",
+                    last_name="TEST",
+                    first_names="Legacy",
+                    sex="F",
+                    birth_date=date(2015, 1, 3),
+                ),
+            ]
+        )
+        db.session.flush()
+
+        next_code = generate_student_code(2026)
+        assert next_code == "E26-010"
+        db.session.add(
+            Student(
+                unique_code=next_code,
+                last_name="TEST",
+                first_names="Third",
+                sex="F",
+                birth_date=date(2015, 1, 4),
+            )
+        )
+        db.session.flush()
+        assert generate_student_code(2026) == "E26-011"
+        assert generate_student_code(2027) == "E27-001"
+
+        db.session.add(
+            Student(
+                unique_code="E26-999",
+                last_name="TEST",
+                first_names="Four digits",
+                sex="M",
+                birth_date=date(2015, 1, 5),
+            )
+        )
+        db.session.flush()
+        assert generate_student_code(2026) == "E26-1000"
+        db.session.rollback()
 
 
 def _login_admin(client):
@@ -42,7 +104,7 @@ def test_student_record_is_created_unassigned_then_enrolled_by_matricule(app, cl
         student = Student.query.filter_by(last_name="KABORÉ", first_names="Awa").one()
         student_id = student.id
         matricule = student.unique_code
-        assert matricule.startswith("ELV-")
+        assert re.fullmatch(r"E\d{2}-\d{3,}", matricule)
         assert student.enrollments == []
 
     enrollment_page = client.get(

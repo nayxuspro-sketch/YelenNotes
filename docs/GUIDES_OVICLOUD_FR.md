@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.47. La release Windows signée v1.8.47 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.48. La release Windows signée v1.8.48 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont la portée par cycle du passeport scolaire en v1.8.47.
+> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont les matricules compacts introduits en v1.8.48.
 
 ## Bien démarrer
 
@@ -55,6 +55,7 @@
 | [Notes de version v1.8.45](NOTES_DE_VERSION_1.8.45_FR.txt) | Passeport scolaire sécurisé hors ligne pour transferts interétablissements. |
 | [Notes de version v1.8.46](NOTES_DE_VERSION_1.8.46_FR.txt) | Réorganisation de la barre de navigation latérale. |
 | [Notes de version v1.8.47](NOTES_DE_VERSION_1.8.47_FR.txt) | Portée des transferts scolaires par cycle. |
+| [Notes de version v1.8.48](NOTES_DE_VERSION_1.8.48_FR.txt) | Matricules compacts pour les nouveaux dossiers. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
 | [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |
