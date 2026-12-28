@@ -52,7 +52,7 @@
     <table class="grade-sheet-table">
         <thead>
             <tr>
-                <th class="number">N°</th>
+                <th class="number">N° d’ordre</th>
                 <th>Nom et prénoms de l’élève</th>
                 {% for subj in subjects %}
                 <th class="score subject-score">{{ subj.name }}<small>/ {{ subj.max_score | compact_fr }}</small></th>
@@ -68,7 +68,7 @@
         <tbody>
             {% for row in rows %}
             <tr>
-                <td class="number">{{ row.enrollment.roll_number }}</td>
+                <td class="number">{{ loop.index }}</td>
                 <td class="student-name">{{ row.enrollment.student.full_name }}</td>
                 {% for subj in subjects %}
                 {% set cell = row.subject_cells[subj.id] %}

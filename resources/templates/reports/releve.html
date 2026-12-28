@@ -90,7 +90,7 @@
         <table class="table table-bordered table-sm align-middle mb-3">
             <thead>
                 <tr>
-                    <th class="text-center">N°</th>
+                    <th class="text-center">N° d’ordre</th>
                     <th>Nom et Prénoms</th>
                     <th class="text-center">S</th>
                     {% for subj in results.subjects %}
@@ -109,7 +109,7 @@
             <tbody>
                 {% for row in results.active_rows %}
                 <tr>
-                    <td class="text-center yn-tabular">{{ row.enrollment.roll_number }}</td>
+                    <td class="text-center yn-tabular">{{ loop.index }}</td>
                     <td class="fw-semibold">{{ row.enrollment.student.full_name }}</td>
                     <td class="text-center">{{ row.enrollment.student.sex }}</td>
                     {% for subj in results.subjects %}

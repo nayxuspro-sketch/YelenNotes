@@ -338,7 +338,7 @@ def export_period_releve_to_excel(
     ws["A1"].font = Font(name="Calibri", size=12, bold=True)
     ws["A2"].font = BOLD_FONT
 
-    headers = ["N°", "Nom et Prénoms", "Sexe"]
+    headers = ["N° d’ordre", "Nom et Prénoms", "Sexe"]
     for subj in results.subjects:
         headers.append(
             f"{subj.short_label or subj.name} (/{format_compact_decimal_fr(subj.max_score)}, coef {format_compact_decimal_fr(subj.coefficient)})"
@@ -361,9 +361,9 @@ def export_period_releve_to_excel(
         c.alignment = Alignment(horizontal="center", wrap_text=True)
         c.border = CELL_BORDER
 
-    for row in results.active_rows:
+    for order_number, row in enumerate(results.active_rows, start=1):
         st = row.enrollment.student
-        line = [row.enrollment.roll_number, st.full_name, st.sex]
+        line = [order_number, st.full_name, st.sex]
         for subj in results.subjects:
             cell = row.subject_cells[subj.id]
             line.append(cell.display_raw)

@@ -119,7 +119,7 @@ def generate_period_releve_pdf(
 
     # Construction du tableau principal
     header_row = [
-        Paragraph("<b>N°</b>", styles["cell_bold_center"]),
+        Paragraph("<b>N°<br/>d’ordre</b>", styles["cell_bold_center"]),
         Paragraph("<b>Nom et Prénoms</b>", styles["cell_bold"]),
         Paragraph("<b>S</b>", styles["cell_bold_center"]),
     ]
@@ -143,10 +143,10 @@ def generate_period_releve_pdf(
     )
 
     table_data = [header_row]
-    for row in results.active_rows:
+    for order_number, row in enumerate(results.active_rows, start=1):
         st = row.enrollment.student
         r_cells = [
-            Paragraph(str(row.enrollment.roll_number), styles["cell_center"]),
+            Paragraph(str(order_number), styles["cell_center"]),
             Paragraph(_safe(st.full_name), styles["cell"]),
             Paragraph(st.sex, styles["cell_center"]),
         ]

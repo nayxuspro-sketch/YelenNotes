@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.50. La release Windows signée v1.8.50 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.51. La release Windows signée v1.8.51 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont la recherche rapide d’élève dans le formulaire de paiement en v1.8.49 et l’attribution d’impression sur le reçu en v1.8.50.
+> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont la recherche rapide d’élève dans le formulaire de paiement en v1.8.49 et l’attribution d’impression sur le reçu en v1.8.50, ainsi que la numérotation séquentielle du N° d’ordre sur le relevé en v1.8.51.
 
 ## Bien démarrer
 
@@ -58,6 +58,7 @@
 | [Notes de version v1.8.48](NOTES_DE_VERSION_1.8.48_FR.txt) | Matricules compacts pour les nouveaux dossiers. |
 | [Notes de version v1.8.49](NOTES_DE_VERSION_1.8.49_FR.txt) | Recherche de l’élève inscrit au formulaire de paiement. |
 | [Notes de version v1.8.50](NOTES_DE_VERSION_1.8.50_FR.txt) | Espace de signature et identification de l’imprimeur sur le reçu de paiement. |
+| [Notes de version v1.8.51](NOTES_DE_VERSION_1.8.51_FR.txt) | N° d’ordre séquentiel sur la fiche de relevé de notes et ses exports. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
 | [Publication des mises à jour](PROCEDURE_PUBLICATION_MISES_A_JOUR_FR.md) | Compilation Windows, création et publication du paquet unique signé. |
 | [Signature des mises à jour](PROCEDURE_SIGNATURE_MISES_A_JOUR_FR.md) | Protection de la clé privée et procédure réservée au responsable de publication. |
