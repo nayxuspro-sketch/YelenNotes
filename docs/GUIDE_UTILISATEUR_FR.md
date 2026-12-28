@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.45
+# Guide utilisateur — OviCloud Notes v1.8.46
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.45. Quand la mise à jour signée v1.8.45 sera publiée, téléchargez-la uniquement depuis la release officielle et vérifiez sa signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.46. Lorsque l’asset signé v1.8.46 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -45,16 +45,16 @@ Après connexion, le tableau de bord présente l'école et l'année sélectionn�
 
 ![Tableau de bord OviCloud Notes — données fictives](images/02-tableau-de-bord.png)
 
-La navigation latérale porte le logo OviCloud et regroupe les outils par domaines : pilotage, administration scolaire, scolarité, organisation pédagogique, ressources, évaluations et résultats, finances, gouvernance et paramètres. Les menus et les actions visibles dépendent des permissions de votre compte. Sur ordinateur, utilisez le bouton en haut de page pour réduire ou développer le menu; le groupe correspondant à la page courante s'ouvre automatiquement. Sur téléphone ou tablette, le bouton menu ouvre un panneau latéral que l'on peut fermer en touchant l'arrière-plan, en choisissant une page ou avec la touche Échap. Le sélecteur d'année en haut de page permet de travailler sur l'année active souhaitée.
+La navigation latérale porte le logo OviCloud et regroupe les outils par domaines : pilotage, administration scolaire, vie scolaire et familles, organisation pédagogique, évaluations et résultats, finances, gouvernance et compte utilisateur. Depuis la v1.8.46, le tableau synoptique se trouve avec les bulletins et rapports, la bibliothèque dans l’organisation pédagogique et la communication familles avec la vie scolaire. Les menus et les actions visibles dépendent des permissions de votre compte et de la licence. Sur ordinateur, utilisez le bouton en haut de page pour réduire ou développer le menu; le groupe correspondant à la page courante s'ouvre automatiquement. Sur téléphone ou tablette, le bouton menu ouvre un panneau latéral que l'on peut fermer en touchant l'arrière-plan, en choisissant une page ou avec la touche Échap. Le sélecteur d'année en haut de page permet de travailler sur l'année active souhaitée.
 
 ## 2. Préparer l'année et l'établissement
 
 Lors de la première utilisation d'une base vierge, créez ou vérifiez d'abord l'année scolaire et les périodes d'évaluation, puis les classes, les matières et les coefficients. Complétez les coordonnées et le logo de l'établissement. Vérifiez les noms de direction et les titulaires associés aux documents selon le cycle : chaque classe du primaire doit avoir au moins un titulaire; aucune classe du post-primaire et du secondaire ne doit porter le nom d'un enseignant comme titulaire de classe. Dans ces cycles, affectez les enseignants aux matières qu'ils enseignent, pas comme titulaires de classe.
 
 Ordre de préparation recommandé :
-1. **Établissement & Logo** : nom officiel, localité, CEB, contacts et logo.
-2. **Années & Périodes** : année scolaire, date de référence de calcul de l'âge, trimestres/périodes et leur état.
-3. **Classes & Titulaires** : classes, niveaux et direction. Au primaire, vérifiez qu'au moins un titulaire est associé à chaque classe; au post-primaire et au secondaire, n'associez aucun enseignant comme titulaire de classe. Les enseignants de ces cycles restent affectés à leurs matières.
+1. **Administration scolaire → Établissement & Logo** : nom officiel, localité, CEB, contacts et logo.
+2. **Administration scolaire → Années & Périodes** : année scolaire, date de référence de calcul de l'âge, trimestres/périodes et leur état.
+3. **Organisation pédagogique → Gestion pédagogique → Classes & Titulaires** : classes, niveaux et direction. Au primaire, vérifiez qu'au moins un titulaire est associé à chaque classe; au post-primaire et au secondaire, n'associez aucun enseignant comme titulaire de classe. Les enseignants de ces cycles restent affectés à leurs matières.
 4. **Matières & Barèmes** : disciplines, notes maximales et coefficients.
 5. **Barèmes & Appréciations** : échelle de calcul, arrondi, règles d'absences/dispenses et libellés d'appréciation.
 6. **Élèves & Inscriptions** : saisie individuelle ou import du modèle Excel fourni.
@@ -75,7 +75,7 @@ Pour créer ou modifier un utilisateur, ouvrez **Administration & Sécurité →
 
 ## 4. Gérer les élèves
 
-Ouvrez **Gestion des élèves → Élèves & Inscriptions**. Sélectionnez l'année et la classe avant de rechercher ou d'ajouter un dossier.
+Ouvrez **Vie scolaire & Familles → Élèves & Inscriptions**. Sélectionnez l'année et la classe avant de rechercher ou d'ajouter un dossier.
 
 ![Liste des élèves fictifs — gestion des inscriptions](images/03-eleves-inscriptions.png)
 
@@ -87,7 +87,7 @@ Si un élève quitte l'école, utilisez la fonction de désactivation prévue pl
 
 Le **Passeport scolaire · transfert** sert au changement d’établissement, quel que soit le cycle configuré. À l’école de départ, un compte autorisé choisit l’inscription active, confirme l’autorisation familiale ou administrative requise et crée un paquet `.ovt` chiffré et signé. Le système ne transmet que l’identité minimale, les inscriptions et les résultats des années scolaires clôturées; les coordonnées familiales, photos, absences, paiements et observations privées sont exclus. L’export ne supprime pas le dossier source.
 
-Transmettez le fichier, la phrase secrète (12 caractères minimum) et l’empreinte de l’école source par des canaux distincts. À l’école d’accueil, ouvrez **Scolarité & Élèves → Passeport scolaire · transfert**, saisissez l’empreinte reçue séparément et la phrase secrète, puis examinez l’école source, l’identité et le parcours avant de choisir une classe active d’une année ouverte. Les cycles, niveaux et noms de classes n’ont pas à correspondre à ceux de l’école de départ. L’import n’a lieu qu’après confirmation humaine; il crée un matricule local et une inscription d’accueil.
+Transmettez le fichier, la phrase secrète (12 caractères minimum) et l’empreinte de l’école source par des canaux distincts. À l’école d’accueil, ouvrez **Vie scolaire & Familles → Élèves & Inscriptions → Passeport scolaire · transfert**, saisissez l’empreinte reçue séparément et la phrase secrète, puis examinez l’école source, l’identité et le parcours avant de choisir une classe active d’une année ouverte. Les cycles, niveaux et noms de classes n’ont pas à correspondre à ceux de l’école de départ. L’import n’a lieu qu’après confirmation humaine; il crée un matricule local et une inscription d’accueil.
 
 L’historique importé demeure en lecture seule, n’alimente ni les notes ni les moyennes locales, et reste consultable dans le dossier de l’élève par les comptes autorisés. Si une identité locale exactement correspondante existe déjà, l’import s’arrête : faites vérifier le dossier, aucune fusion automatique n’est proposée. La case d’autorisation conserve la trace de la déclaration du personnel mais ne remplace pas les démarches exigées par les règles de l’établissement. Voir [Passeport scolaire sécurisé](FONCTION_PASSEPORT_SCOLAIRE_FR.md) pour les étapes détaillées et la protection des clés.
 
@@ -138,7 +138,7 @@ Le carnet sert à l’accompagnement et au dialogue, pas à noter ou sanctionner
 
 ## 6. Bulletins, relevés et décisions annuelles
 
-Dans **Bulletins et résultats → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe. Pour les classes du **post-primaire et du secondaire**, le bulletin présente une analyse individuelle du travail et des recommandations pédagogiques générées localement à partir des résultats; le bloc de décision/signature est remplacé par le lieu et la date d’impression, le lieu provenant de **Localité / Ville** dans les paramètres généraux; le titre et le nom complet du responsable du cycle configuré apparaissent ensuite comme signataire. Depuis la v1.8.44, un espace est réservé entre le titre et le nom pour permettre la signature manuscrite. Le QR de vérification signé reste intégré au PDF. Au primaire, les observations et signatures existantes restent inchangées.
+Dans **Résultats & Rapports → Bulletins scolaires PDF**, sélectionnez la classe, le type de bulletin (périodique ou annuel), la période et éventuellement un élève. Contrôlez l'aperçu avant impression, puis générez le PDF individuel, pour une sélection ou pour toute la classe. Pour les classes du **post-primaire et du secondaire**, le bulletin présente une analyse individuelle du travail et des recommandations pédagogiques générées localement à partir des résultats; le bloc de décision/signature est remplacé par le lieu et la date d’impression, le lieu provenant de **Localité / Ville** dans les paramètres généraux; le titre et le nom complet du responsable du cycle configuré apparaissent ensuite comme signataire. Depuis la v1.8.44, un espace est réservé entre le titre et le nom pour permettre la signature manuscrite. Le QR de vérification signé reste intégré au PDF. Au primaire, les observations et signatures existantes restent inchangées.
 
 ![Aperçu de bulletin scolaire fictif](images/05-bulletins-pdf.png)
 
@@ -166,7 +166,7 @@ La direction et les comptes ayant les droits de gestion organisent les séances;
 
 ## 7. Communication familiale par SMS — file locale et SMSGate
 
-La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner hors ligne le choix recueilli auprès de la famille dans **Administration & Sécurité → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
+La page **Espace Parent / Tuteur** permet à chaque parent de choisir les avis qu'il souhaite recevoir : bulletin disponible et/ou absence. Un personnel autorisé peut consigner hors ligne le choix recueilli auprès de la famille dans **Vie scolaire & Familles → Communication familles**. Le consentement est désactivé par défaut; le numéro doit être saisi au format international.
 
 Les événements créent des aperçus dans la file locale. L'envoi utilise SMSGate Local Server sur Android, après vérification de disponibilité et confirmation manuelle de chaque message. L'absence ne contient que le prénom et la date; le message de résultats annonce uniquement que le bulletin est disponible. Aucun chiffre ou appréciation n'est transmis. L'utilisateur confirme que sa configuration PC–téléphone a envoyé un SMS réel, qui a été reçu. Cette validation concerne le montage essayé et ne garantit pas d'autres appareils, SIM, opérateurs ou modes de liaison. Consultez [Communication familiale adaptée au faible réseau](FONCTION_COMMUNICATION_FAMILLES_FAIBLE_RESEAU_FR.md) pour les étapes, les précautions HTTP et les limites.
 
@@ -270,4 +270,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.45**
+**Fin du guide utilisateur · OviCloud Notes v1.8.46**
