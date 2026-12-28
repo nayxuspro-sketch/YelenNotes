@@ -274,6 +274,7 @@ def test_complete_school_workflow_over_http(app, client):
     assert "Total points" in ranking_pdf_text
     assert ranking_pdf_text.index("ZONGO") < ranking_pdf_text.index("SAWADOGO")
 
+    bulletin_pdf_texts = []
     for pdf_url in [
         "/resultats/releve/pdf?class_id=1&period_id=1",
         "/resultats/tableau-synoptique/pdf?class_id=1&period_id=1&orientation=landscape",
@@ -286,6 +287,15 @@ def test_complete_school_workflow_over_http(app, client):
         pdf_resp = client.get(pdf_url)
         assert pdf_resp.status_code == 200
         assert pdf_resp.data.startswith(b"%PDF-")
+        if "/resultats/bulletins/pdf" in pdf_url:
+            bulletin_pdf_texts.append(
+                " ".join(page.get_text() for page in fitz.open(stream=pdf_resp.data, filetype="pdf"))
+            )
+
+    assert len(bulletin_pdf_texts) == 2
+    for bulletin_pdf_text in bulletin_pdf_texts:
+        assert "OviCloud Notes — Édition du " in bulletin_pdf_text
+        assert " par M. KABORÉ Adama" in bulletin_pdf_text
 
     # Vérification explicite de l'ordre des colonnes (N° en 1re position) et de la renumérotation 1..N
     import io

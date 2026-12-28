@@ -288,8 +288,14 @@ def _generate_signed_bulletin_batch(
     document_type: str,
     empty_message: str,
     build_flowables: Callable[[Any, dict[str, ParagraphStyle], float], list],
+    printed_by: str | None = None,
 ) -> bytes:
     """Construit chaque bulletin séparément, le signe page par page puis assemble le lot."""
+    printed_at = datetime.now()
+
+    def bulletin_footer(canvas, doc):
+        _footer_canvas_callback(canvas, doc, printed_by=printed_by, printed_at=printed_at)
+
     font_reg, font_bold = ensure_pdf_fonts(paths.fonts_dir)
     styles = _build_styles(font_reg, font_bold)
     margin = 11 * mm
@@ -310,8 +316,8 @@ def _generate_signed_bulletin_batch(
         )
         empty_doc.build(
             [Paragraph(empty_message, styles["doc_title"])],
-            onFirstPage=_footer_canvas_callback,
-            onLaterPages=_footer_canvas_callback,
+            onFirstPage=bulletin_footer,
+            onLaterPages=bulletin_footer,
             canvasmaker=NumberedCanvas,
         )
         empty_pdf = fitz.open(stream=buffer.getvalue(), filetype="pdf")
@@ -339,8 +345,8 @@ def _generate_signed_bulletin_batch(
             )
             single_doc.build(
                 build_flowables(row, styles, usable_width),
-                onFirstPage=_footer_canvas_callback,
-                onLaterPages=_footer_canvas_callback,
+                onFirstPage=bulletin_footer,
+                onLaterPages=bulletin_footer,
                 canvasmaker=unsigned_canvasmaker,
             )
             bulletin_pdf = buffer.getvalue()
@@ -382,6 +388,8 @@ def generate_periodic_bulletins_pdf(
     paths: RuntimePaths,
     results: PeriodClassResults,
     enrollment_ids: Sequence[int] | None = None,
+    *,
+    printed_by: str | None = None,
 ) -> bytes:
     """Produit des bulletins périodiques A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
@@ -402,6 +410,7 @@ def generate_periodic_bulletins_pdf(
         build_flowables=lambda row, styles, width: _build_single_periodic_bulletin_flowables(
             settings, paths, results, row, styles, width
         ),
+        printed_by=printed_by,
     )
 
 def _build_single_annual_bulletin_flowables(
@@ -624,6 +633,8 @@ def generate_annual_bulletins_pdf(
     paths: RuntimePaths,
     annual_results: AnnualClassResults,
     enrollment_ids: Sequence[int] | None = None,
+    *,
+    printed_by: str | None = None,
 ) -> bytes:
     """Produit des bulletins annuels A4 signés, chacun avec un QR sur chaque page."""
     if enrollment_ids:
@@ -646,4 +657,5 @@ def generate_annual_bulletins_pdf(
         build_flowables=lambda row, styles, width: _build_single_annual_bulletin_flowables(
             settings, paths, annual_results, row, styles, width
         ),
+        printed_by=printed_by,
     )

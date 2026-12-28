@@ -156,13 +156,21 @@ def parent_child_bulletin_pdf(enrollment_id: int):
             abort(400)
         p_res = compute_period_class_results(ac, period)
         pdf_bytes = generate_periodic_bulletins_pdf(
-            settings, paths, p_res, enrollment_ids=[enrollment.id]
+            settings,
+            paths,
+            p_res,
+            enrollment_ids=[enrollment.id],
+            printed_by=(current_user.full_name or current_user.username),
         )
         fname = f"bulletin_{enrollment.student.last_name}_{period.short_code}.pdf"
     else:
         ann_res = compute_annual_class_results(ac)
         pdf_bytes = generate_annual_bulletins_pdf(
-            settings, paths, ann_res, enrollment_ids=[enrollment.id]
+            settings,
+            paths,
+            ann_res,
+            enrollment_ids=[enrollment.id],
+            printed_by=(current_user.full_name or current_user.username),
         )
         fname = f"bulletin_annuel_{enrollment.student.last_name}_{ac.school_year.label}.pdf"
 
