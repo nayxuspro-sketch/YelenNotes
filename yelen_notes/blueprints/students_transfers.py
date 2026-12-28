@@ -13,7 +13,16 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from yelen_notes.blueprints.students_context import *  # noqa: F401,F403
-from yelen_notes.models import AcademicClass, ClassEnrollment, Establishment, SchoolYear, Student, StudentTransferRecord
+from yelen_notes.models import (
+    AcademicClass,
+    ClassEnrollment,
+    CycleDirector,
+    EducationalCycle,
+    Establishment,
+    SchoolYear,
+    Student,
+    StudentTransferRecord,
+)
 from yelen_notes.services.student_transfer_service import (
     MAX_TRANSFER_PACKAGE_BYTES,
     StudentTransferError,
@@ -32,7 +41,36 @@ def _current_establishment():
     return establishment
 
 
-def _available_transfer_enrollments(establishment_id: int):
+def _cycle_director_scope(user, establishment_id: int) -> dict:
+    """Return cycle IDs assigned to this account for the active establishment, if any."""
+    cycles = (
+        EducationalCycle.query.join(CycleDirector, CycleDirector.cycle_id == EducationalCycle.id)
+        .filter(
+            EducationalCycle.establishment_id == establishment_id,
+            CycleDirector.user_id == user.id,
+        )
+        .order_by(EducationalCycle.name)
+        .all()
+    )
+    active_cycles = [cycle for cycle in cycles if cycle.is_active]
+    return {
+        "is_cycle_responsible": bool(cycles),
+        "cycle_ids": {cycle.id for cycle in active_cycles},
+        "cycle_names": {cycle.name.strip().casefold() for cycle in active_cycles},
+        "labels": [cycle.name for cycle in active_cycles],
+    }
+
+
+def _class_in_cycle_scope(academic_class: AcademicClass, cycle_scope: dict | None) -> bool:
+    if not cycle_scope or not cycle_scope["is_cycle_responsible"]:
+        return True
+    if academic_class.cycle_id is not None:
+        return academic_class.cycle_id in cycle_scope["cycle_ids"]
+    cycle_name = (academic_class.cycle_name or "").strip().casefold()
+    return bool(cycle_name and cycle_name in cycle_scope["cycle_names"])
+
+
+def _available_transfer_enrollments(establishment_id: int, cycle_scope: dict | None = None):
     rows = (
         ClassEnrollment.query.join(Student)
         .join(AcademicClass)
@@ -45,10 +83,15 @@ def _available_transfer_enrollments(establishment_id: int):
         .order_by(AcademicClass.name, ClassEnrollment.roll_number)
         .all()
     )
-    return [item for item in rows if user_can_view_enrollment(current_user, item)]
+    return [
+        item
+        for item in rows
+        if user_can_view_enrollment(current_user, item)
+        and _class_in_cycle_scope(item.academic_class, cycle_scope)
+    ]
 
 
-def _available_destination_classes(establishment_id: int):
+def _available_destination_classes(establishment_id: int, cycle_scope: dict | None = None):
     rows = (
         AcademicClass.query.join(SchoolYear)
         .filter(
@@ -62,7 +105,9 @@ def _available_destination_classes(establishment_id: int):
     return [
         item
         for item in rows
-        if user_can_view_class(current_user, item.id) and user_can_create_enrollment(current_user, item)
+        if user_can_view_class(current_user, item.id)
+        and user_can_create_enrollment(current_user, item)
+        and _class_in_cycle_scope(item, cycle_scope)
     ]
 
 
@@ -70,7 +115,8 @@ def _available_destination_classes(establishment_id: int):
 @permission_required("students.transfer.export", module="students")
 def transfer_export():
     establishment = _current_establishment()
-    enrollments = _available_transfer_enrollments(establishment.id)
+    cycle_scope = _cycle_director_scope(current_user, establishment.id)
+    enrollments = _available_transfer_enrollments(establishment.id, cycle_scope)
     paths = current_app.config["RUNTIME_PATHS"]
     try:
         fingerprint = transfer_key_fingerprint(paths, establishment.id)
@@ -132,6 +178,8 @@ def transfer_export():
         source_fingerprint=fingerprint,
         key_error=key_error,
         max_passphrase_length=256,
+        is_cycle_responsible=cycle_scope["is_cycle_responsible"],
+        responsible_cycles=cycle_scope["labels"],
     )
 
 
@@ -139,7 +187,8 @@ def transfer_export():
 @permission_required("students.transfer.import", module="students")
 def transfer_import():
     establishment = _current_establishment()
-    destination_classes = _available_destination_classes(establishment.id)
+    cycle_scope = _cycle_director_scope(current_user, establishment.id)
+    destination_classes = _available_destination_classes(establishment.id, cycle_scope)
     paths = current_app.config["RUNTIME_PATHS"]
     preview = None
 
@@ -189,6 +238,8 @@ def transfer_import():
                 destination_classes=destination_classes,
                 preview=preview,
                 expected_fingerprint=expected_fingerprint.strip(),
+                is_cycle_responsible=cycle_scope["is_cycle_responsible"],
+                responsible_cycles=cycle_scope["labels"],
             )
 
         target_class_id = request.form.get("target_class_id", type=int)
@@ -243,6 +294,8 @@ def transfer_import():
         destination_classes=destination_classes,
         preview=preview,
         expected_fingerprint="",
+        is_cycle_responsible=cycle_scope["is_cycle_responsible"],
+        responsible_cycles=cycle_scope["labels"],
     )
 
 
@@ -251,7 +304,12 @@ def transfer_import():
 def student_transfer_record_detail(record_id: int):
     establishment = _current_establishment()
     record = db.get_or_404(StudentTransferRecord, record_id)
-    if (record.student.establishment_id or 1) != establishment.id or not user_can_view_enrollment(current_user, record.enrollment):
+    cycle_scope = _cycle_director_scope(current_user, establishment.id)
+    if (
+        (record.student.establishment_id or 1) != establishment.id
+        or not user_can_view_enrollment(current_user, record.enrollment)
+        or not _class_in_cycle_scope(record.enrollment.academic_class, cycle_scope)
+    ):
         abort(403)
     try:
         history = json.loads(record.history_json)

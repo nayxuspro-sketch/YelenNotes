@@ -31,8 +31,10 @@ from yelen_notes.models import (
     STATUS_OUVERTE,
     Establishment,
     EstablishmentSettings,
+    EducationalCycle,
     EvaluationPeriod,
     SchoolYear,
+    User,
     utcnow_naive,
 )
 from yelen_notes.paths import RuntimePaths
@@ -91,3 +93,29 @@ def _cycle_director_form_values(active_cycles: list[str], previous: dict[str, di
             continue
         result[cycle] = {"title": profile["title"], "name": profile["name"]}
     return result, errors
+
+
+def _cycle_director_user_form_values(active_cycles: list[str], allowed_user_ids: set[int]):
+    labels = request.form.getlist("cycle_director_cycle")
+    user_ids = request.form.getlist("cycle_director_user_id")
+    active = {cycle.casefold(): cycle for cycle in active_cycles}
+    submitted: dict[str, int | None] = {}
+    errors = []
+    for index, raw_cycle in enumerate(labels):
+        cycle = active.get((raw_cycle or "").strip().casefold())
+        if not cycle:
+            continue
+        raw_user_id = (user_ids[index] if index < len(user_ids) else "").strip()
+        if not raw_user_id:
+            submitted[cycle] = None
+            continue
+        try:
+            user_id = int(raw_user_id)
+        except (TypeError, ValueError):
+            errors.append(f"Le compte sélectionné pour le cycle « {cycle} » est invalide.")
+            continue
+        if user_id not in allowed_user_ids:
+            errors.append(f"Le compte sélectionné pour le cycle « {cycle} » n'est pas actif ou accessible dans cet établissement.")
+            continue
+        submitted[cycle] = user_id
+    return submitted, errors

@@ -13,6 +13,12 @@
 <div class="alert alert-warning border-0">
   N'acceptez que les fichiers attendus. Obtenez l'empreinte de clé de l'école source par un canal distinct. La phrase secrète doit également vous être communiquée séparément. Le contrôle cryptographique ne remplace pas cette vérification d'identité.
 </div>
+{% if is_cycle_responsible %}
+<div class="alert {% if responsible_cycles %}alert-info{% else %}alert-warning{% endif %} border-0">
+  <strong>Portée de votre compte :</strong>
+  {% if responsible_cycles %}votre compte est associé aux cycles {{ responsible_cycles|join(', ') }}. Vous ne pouvez créer l'inscription d'accueil que dans ces cycles.{% else %}aucun cycle actif ne vous est attribué; l'import est indisponible.{% endif %}
+</div>
+{% endif %}
 
 {% if not preview %}
 <div class="card border-0 shadow-sm">
@@ -83,7 +89,7 @@
       <input type="hidden" name="package_b64" value="{{ preview.package_b64 }}">
       <input type="hidden" name="expected_fingerprint" value="{{ expected_fingerprint }}">
       <div class="col-md-7">
-        <label for="target-class" class="form-label">Classe d'accueil · tous les cycles accessibles</label>
+        <label for="target-class" class="form-label">Classe d'accueil · cycles accessibles à votre compte</label>
         <select id="target-class" name="target_class_id" class="form-select" required>
           <option value="">— Choisir une classe —</option>
           {% for cls in destination_classes %}<option value="{{ cls.id }}">{{ cls.school_year.label }} · {{ cls.cycle_name or 'Cycle non précisé' }} · {{ cls.name }}</option>{% endfor %}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import uuid
@@ -13,7 +14,14 @@ from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, User
+from yelen_notes.models import (
+    AcademicClass,
+    ClassEnrollment,
+    CycleDirector,
+    EducationalCycle,
+    Student,
+    User,
+)
 from yelen_notes.services.student_transfer_service import (
     StudentTransferError,
     create_transfer_package,
@@ -192,3 +200,118 @@ def test_transfer_routes_are_registered_and_pages_render(client, configured_scho
     assert import_page.status_code == 200
     assert "Passeport scolaire" in export_page.get_data(as_text=True)
     assert "vérifier et prévisualiser" in import_page.get_data(as_text=True).lower()
+
+
+def test_cycle_responsible_can_transfer_only_its_cycle(app, client, configured_school):
+    with app.app_context():
+        primary_cycle = EducationalCycle(establishment_id=1, name="Primaire", is_active=True)
+        secondary_cycle = EducationalCycle(
+            establishment_id=1,
+            name="Post-primaire et Secondaire",
+            is_active=True,
+        )
+        db.session.add_all([primary_cycle, secondary_cycle])
+        db.session.flush()
+
+        primary_class = db.session.get(AcademicClass, configured_school["cm2_id"])
+        primary_class.cycle_name = primary_cycle.name
+        primary_class.cycle_id = primary_cycle.id
+        secondary_class = AcademicClass(
+            establishment_id=1,
+            school_year_id=configured_school["year_id"],
+            name="6e A",
+            cycle_name=secondary_cycle.name,
+            cycle_id=secondary_cycle.id,
+            director_name="Direction Test",
+            director_title="Le Directeur",
+            titulaire_name="",
+        )
+        db.session.add(secondary_class)
+        db.session.flush()
+
+        primary_student = Student(
+            unique_code="CYCLE-PRIMARY-001",
+            last_name="SAWADOGO",
+            first_names="Awa Primaire",
+            sex="F",
+            birth_date=date(2015, 1, 1),
+        )
+        secondary_student = Student(
+            unique_code="CYCLE-SECONDARY-001",
+            last_name="TRAORE",
+            first_names="Moussa Secondaire",
+            sex="M",
+            birth_date=date(2010, 2, 2),
+        )
+        db.session.add_all([primary_student, secondary_student])
+        db.session.flush()
+        primary_enrollment = ClassEnrollment(
+            student_id=primary_student.id,
+            class_id=primary_class.id,
+            roll_number=101,
+        )
+        secondary_enrollment = ClassEnrollment(
+            student_id=secondary_student.id,
+            class_id=secondary_class.id,
+            roll_number=102,
+        )
+        db.session.add_all([primary_enrollment, secondary_enrollment])
+        db.session.add(
+            CycleDirector(
+                cycle_id=primary_cycle.id,
+                title="Le Directeur",
+                full_name="Directeur Primaire",
+                user_id=configured_school["admin_id"],
+            )
+        )
+        db.session.commit()
+        secondary_enrollment_id = secondary_enrollment.id
+        primary_class_id = primary_class.id
+        secondary_class_id = secondary_class.id
+
+    login_token = extract_csrf_token(client.get("/connexion").data)
+    login_response = client.post(
+        "/connexion",
+        data={"csrf_token": login_token, "username": "admin", "password": "AdminPass2026!"},
+        follow_redirects=True,
+    )
+    assert login_response.status_code == 200
+
+    export_page = client.get("/eleves/transfert-hors-ligne/exporter")
+    export_html = export_page.get_data(as_text=True)
+    assert export_page.status_code == 200
+    assert "Primaire" in export_html
+    assert "Awa Primaire" in export_html
+    assert "Moussa Secondaire" not in export_html
+    export_response = client.post(
+        "/eleves/transfert-hors-ligne/exporter",
+        data={
+            "csrf_token": extract_csrf_token(export_page.data),
+            "enrollment_id": str(secondary_enrollment_id),
+            "family_authorization": "1",
+            "passphrase": PASSPHRASE,
+            "passphrase_confirmation": PASSPHRASE,
+        },
+    )
+    assert export_response.status_code == 403
+
+    import_page = client.get("/eleves/transfert-hors-ligne/importer")
+    import_html = import_page.get_data(as_text=True)
+    assert import_page.status_code == 200
+    assert f'value="{primary_class_id}"' in import_html
+    assert "6e A" not in import_html
+
+    raw, fingerprint = _signed_encrypted_package(_payload())
+    import_response = client.post(
+        "/eleves/transfert-hors-ligne/importer",
+        data={
+            "csrf_token": extract_csrf_token(import_page.data),
+            "action": "confirm",
+            "package_b64": base64.urlsafe_b64encode(raw).decode("ascii"),
+            "expected_fingerprint": fingerprint,
+            "passphrase": PASSPHRASE,
+            "target_class_id": str(secondary_class_id),
+            "confirm_review": "1",
+        },
+    )
+    assert import_response.status_code == 403
