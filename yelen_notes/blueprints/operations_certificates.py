@@ -259,7 +259,7 @@ def school_enrollment_certificate_pdf(enrollment_id: int):
         issue_date=issue_date,
         signatory_name=signatory_name,
         signatory_title=signatory_title,
-        printed_by=current_user.full_name,
+        printed_by=(current_user.full_name or current_user.username),
         birth_place=enrollment.student.birth_place,
         father_name=enrollment.student.father_name,
         mother_name=enrollment.student.mother_name,

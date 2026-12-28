@@ -89,6 +89,8 @@ def test_school_certificate_uses_selected_year_and_exact_student_matricule(
     assert "EXCELLENCE, DISCIPLINE, RÉUSSITE" in text
     assert "DEVISE NATIONALE À NE PAS IMPRIMER" not in text
     assert "DIRECTEUR DE TEST" in text
+    assert "OviCloud Notes — Édition du " in text
+    assert " par Admin Test" in text
 
     location_word = next(word for word in page.get_text("words") if word[4].startswith("Fait"))
     assert location_word[0] > page.rect.width / 2
