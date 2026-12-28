@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.47
+# Guide utilisateur — OviCloud Notes v1.8.48
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.47. Lorsque l’asset signé v1.8.47 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.48. Lorsque l’asset signé v1.8.48 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -76,6 +76,8 @@ Pour créer ou modifier un utilisateur, ouvrez **Administration & Sécurité →
 ## 4. Gérer les élèves
 
 Ouvrez **Vie scolaire & Familles → Élèves & Inscriptions**. Sélectionnez l'année et la classe avant de rechercher ou d'ajouter un dossier.
+
+Les nouveaux dossiers créés automatiquement reçoivent un matricule compact au format `EAA-NNN`, par exemple `E26-001` pour la première séquence de 2026. Au-delà de 999, le numéro s’allonge automatiquement. Les matricules existants ne sont pas convertis et restent utilisables; les saisies manuelles restent possibles.
 
 ![Liste des élèves fictifs — gestion des inscriptions](images/03-eleves-inscriptions.png)
 
@@ -270,4 +272,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.47**
+**Fin du guide utilisateur · OviCloud Notes v1.8.48**

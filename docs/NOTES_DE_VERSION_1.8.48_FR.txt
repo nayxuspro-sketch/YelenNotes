@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.48 — matricules compacts pour les nouveaux dossiers
+
+- Génère les nouveaux matricules sous la forme compacte `EAA-NNN`, par exemple `E26-001`.
+- Détermine la séquence à partir du numéro le plus élevé déjà attribué pour l’année, même si les dossiers ont été créés dans un ordre différent.
+- Agrandit la séquence au-delà de trois chiffres si nécessaire, sans blocage après 999 élèves.
+- Conserve tous les matricules existants tels quels; aucune conversion des dossiers en base n’est effectuée.
+- Actualise les exemples de matricule dans les écrans de recherche, de certificat et dans les guides.
+
+La release Windows v1.8.48 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.
