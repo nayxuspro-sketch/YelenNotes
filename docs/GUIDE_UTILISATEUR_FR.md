@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.49
+# Guide utilisateur — OviCloud Notes v1.8.50
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.49. Lorsque l’asset signé v1.8.49 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.50. Lorsque l’asset signé v1.8.50 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -272,4 +272,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.49**
+**Fin du guide utilisateur · OviCloud Notes v1.8.50**

@@ -498,6 +498,7 @@ def student_payment_receipt(payment_id: int):
         receipt_method=receipt.payment_method if receipt else payment.payment_method,
         assigned_statuses=", ".join(assigned_statuses) if assigned_statuses else "Non Affecté",
         cashier_name=(receipt.recorded_by.full_name if receipt and receipt.recorded_by else payment.recorded_by.full_name if payment.recorded_by else "Agent comptable"),
+        printed_by=(current_user.full_name or current_user.username),
         qr_data_uri=qr_data_uri,
         auto_print=request.args.get("print") == "1",
         settings=EstablishmentSettings.get_singleton(),
