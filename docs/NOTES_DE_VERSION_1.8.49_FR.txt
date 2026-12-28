@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.49 — recherche rapide dans le formulaire de paiement élève
+
+- Ajoute un champ de recherche sur la page « Enregistrer un paiement élève ».
+- Filtre la liste des élèves inscrits à mesure que le texte est saisi, par nom, matricule, classe ou numéro d’ordre.
+- La recherche ignore les accents et ne nécessite aucune bibliothèque ou connexion réseau.
+- La sélection de l’élève conserve le parcours de paiement et l’affichage des rubriques existants.
+
+La release Windows v1.8.49 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.

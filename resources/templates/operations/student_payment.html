@@ -12,7 +12,16 @@
     <div class="card-body">
         <form method="get" class="row g-3 align-items-end">
             <div class="col-md-4"><label class="form-label">Année scolaire de la rubrique</label><select class="form-select" name="school_year_id" onchange="this.form.submit()" required>{% for year in available_school_years %}<option value="{{ year.id }}" {% if year.id == selected_year.id %}selected{% endif %}>{{ year.label }}{% if year.is_closed %} · clôturée{% endif %}</option>{% endfor %}</select></div>
-            <div class="col-md-8"><label class="form-label">Élève inscrit cette année</label><select class="form-select" name="enrollment_id" onchange="this.form.submit()"><option value="">Choisir un élève…</option>{% for item in enrollments %}<option value="{{ item.id }}" {% if selected_enrollment and item.id == selected_enrollment.id %}selected{% endif %}>{{ item.academic_class.name }} · N° {{ item.roll_number }} · {{ item.student.full_name }} ({{ item.student.unique_code }})</option>{% endfor %}</select></div>
+            <div class="col-md-8">
+                <label class="form-label" for="enrollment-search">Rechercher un élève inscrit</label>
+                <input class="form-control mb-2" type="search" id="enrollment-search" placeholder="Nom, matricule, classe ou numéro…" autocomplete="off" aria-controls="enrollment-select">
+                <label class="form-label" for="enrollment-select">Élève inscrit cette année</label>
+                <select class="form-select" id="enrollment-select" name="enrollment_id" onchange="this.form.submit()">
+                    <option value="">Choisir un élève…</option>
+                    {% for item in enrollments %}<option value="{{ item.id }}" {% if selected_enrollment and item.id == selected_enrollment.id %}selected{% endif %}>{{ item.academic_class.name }} · N° {{ item.roll_number }} · {{ item.student.full_name }} ({{ item.student.unique_code }})</option>{% endfor %}
+                </select>
+                <div id="enrollment-search-empty" class="form-text text-warning" aria-live="polite" hidden>Aucun élève ne correspond à cette recherche.</div>
+            </div>
         </form>
         {% if historical_credit_mode %}<div class="alert alert-warning mt-3 mb-0">Vous réglez un solde d’une année antérieure. Le paiement sera rattaché à l’inscription et à la rubrique de {{ selected_year.label }}, avec sa date réelle d’encaissement.</div>{% endif %}
     </div>
@@ -44,6 +53,33 @@
 </div>
 {% endif %}
 
+<script>
+(() => {
+  const search = document.getElementById('enrollment-search');
+  const select = document.getElementById('enrollment-select');
+  const emptyMessage = document.getElementById('enrollment-search-empty');
+  if (!search || !select) return;
+
+  const normalize = (value) => (value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase();
+  const searchableOptions = [...select.options].slice(1).map((option) => ({
+    option,
+    text: normalize(option.textContent),
+  }));
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') event.preventDefault();
+  });
+  search.addEventListener('input', () => {
+    const query = normalize(search.value.trim());
+    let matches = 0;
+    searchableOptions.forEach(({ option, text }) => {
+      const matchesQuery = !query || text.includes(query);
+      option.hidden = !(matchesQuery || option.selected);
+      if (matchesQuery) matches += 1;
+    });
+    if (emptyMessage) emptyMessage.hidden = !query || matches > 0;
+  });
+})();
+</script>
 <script>
 (() => {
   const amounts = [...document.querySelectorAll('.payment-line-amount')];
