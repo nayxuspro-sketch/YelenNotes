@@ -62,7 +62,7 @@ from yelen_notes.services.pdf_support import (
     _make_logo_flowable, _build_official_header,
     _is_post_primary_or_secondary_class, _bulletin_print_place_date,
     _cycle_signatory_for_bulletin, _build_signature_block,
-    _footer_canvas_callback, _stamp_pdf_page_numbers,
+    _stamp_pdf_page_numbers,
 )
 
 def generate_school_enrollment_certificate_pdf(
@@ -308,9 +308,13 @@ def generate_school_enrollment_certificate_pdf(
         ImageReader(qr_buffer), qr_box_x + (qr_box_width - qr_size) / 2,
         qr_box_y + 3 * mm, width=qr_size, height=qr_size, mask="auto",
     )
+    edition_line = f"{APP_NAME} — Édition du {datetime.now().strftime('%d/%m/%Y %H:%M')} par {printed_by}"
+    footer_font_size = 7.2
+    while pdfmetrics.stringWidth(edition_line, font_reg, footer_font_size) > usable_width and footer_font_size > 5.5:
+        footer_font_size -= 0.25
     pdf.setFillColor(muted)
-    pdf.setFont(font_reg, 6.5)
-    pdf.drawString(left + 32 * mm, 8 * mm, f"Édité par : {printed_by}")
+    pdf.setFont(font_reg, footer_font_size)
+    pdf.drawCentredString(center_x, 4 * mm, edition_line)
 
     pdf.save()
     return buffer.getvalue()
