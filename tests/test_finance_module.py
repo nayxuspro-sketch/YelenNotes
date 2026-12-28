@@ -173,7 +173,10 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "Rubriques et catégories de frais" in catalog.get_data(as_text=True)
     payment_page = client.get("/comptabilite/paiement")
     assert payment_page.status_code == 200
-    assert "Enregistrer un paiement élève" in payment_page.get_data(as_text=True)
+    payment_page_html = payment_page.get_data(as_text=True)
+    assert "Enregistrer un paiement élève" in payment_page_html
+    assert 'id="enrollment-search"' in payment_page_html
+    assert "Rechercher un élève inscrit" in payment_page_html
 
     pay_page = client.get(f"/comptabilite/paiement?enrollment_id={enrollment_id}&schedule_id={schedule_id}")
     assert pay_page.status_code == 200
