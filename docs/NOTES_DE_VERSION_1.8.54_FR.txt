@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.54 — visibilité des emplois du temps pour le Super administrateur
+
+- Corrige le menu « Organisation pédagogique > Gestion pédagogique > Emplois du temps » en édition Super administrateur.
+- Le lien suit les mêmes contrôles effectifs de fonctionnalité et de permission que l’accès à la page; la condition supplémentaire sur le type strict de licence réseau ne le masque plus à tort.
+
+La release Windows v1.8.54 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.
