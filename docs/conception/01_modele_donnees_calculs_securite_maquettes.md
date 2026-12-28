@@ -173,7 +173,7 @@ Rattachée à l'année scolaire (`school_year_id`), avec surcharge facultative p
 
 #### 10. `students` — Identité permanente de l'élève (§7 CdC)
 - `id` : `INTEGER PK AUTOINCREMENT`
-- `unique_code` : `VARCHAR(40) UNIQUE NOT NULL` (identifiant interne généré ex. `ELV-2026-0001` ou matricule saisi, facilitant le suivi pluriannuel et la détection de doublons Excel)
+- `unique_code` : `VARCHAR(40) UNIQUE NOT NULL` (identifiant interne généré pour les nouveaux dossiers au format compact `E26-001`, ou matricule saisi; les anciennes valeurs comme `ELV-2026-0001` restent valides et inchangées, facilitant le suivi pluriannuel et la détection de doublons Excel)
 - `last_name` : `VARCHAR(100) NOT NULL` (Nom de famille, stocké normalisé en majuscules pour le tri alphabétique)
 - `first_names` : `VARCHAR(150) NOT NULL` (Prénoms)
 - `sex` : `CHAR(1) NOT NULL` — `CHECK (sex IN ('M', 'F'))`
