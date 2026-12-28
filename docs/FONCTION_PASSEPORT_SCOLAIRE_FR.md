@@ -19,6 +19,12 @@ Il exclut les noms et contacts des parents, les contacts d’urgence, les photos
 
 La case de confirmation d’autorisation est une trace de la déclaration du personnel; elle ne remplace pas le consentement, les pièces ou les démarches exigés par les règles applicables à l’établissement.
 
+## Permissions et portée par cycle
+
+L’export et l’import requièrent des permissions distinctes : `students.transfer.export` pour créer un passeport et `students.transfer.import` pour accepter un passeport et créer l’inscription d’accueil. Les permissions habituelles des rôles et les restrictions de licence restent applicables.
+
+Dans **Administration scolaire → Établissement & Logo**, l’administrateur autorisé peut associer un compte utilisateur au responsable de chaque cycle actif. Cette association ne donne pas la permission de transfert : elle restreint côté serveur l’export aux inscriptions de ces cycles et l’import aux classes de destination de ces cycles. Les accès directs aux routes sont soumis aux mêmes limites. Un compte sans association de cycle conserve son périmètre normal déterminé par ses permissions et ses autres rattachements.
+
 ## Préparer l’export à l’établissement de départ
 
 1. Vérifiez que le dossier et l’inscription de l’élève sont dans le bon établissement et que le transfert est autorisé.
@@ -34,7 +40,7 @@ Le paquet est limité à 2 Mio. Il est chiffré par AES-256-GCM avec une clé d�
 1. Ouvrez **Scolarité & Élèves → Passeport scolaire · transfert** et sélectionnez le fichier `.ovt` reçu.
 2. Saisissez l’empreinte fournie séparément et la phrase secrète reçue par un canal distinct. Le serveur ne conserve pas le fichier importé.
 3. Contrôlez le résultat de la vérification cryptographique, l’établissement source, l’identité de l’élève et le parcours affiché. Si l’empreinte, l’identité, la signature ou le déchiffrement ne correspondent pas, n’acceptez pas le dossier; demandez une vérification à l’école source.
-4. Choisissez une classe active d’une année ouverte dans votre établissement. Le choix dépend des classes locales accessibles, pas de l’égalité des cycles, niveaux ou noms de classe transmis.
+4. Choisissez une classe active d’une année ouverte parmi les classes locales autorisées, pas selon l’égalité des cycles, niveaux ou noms de classe transmis. Pour un compte associé à un responsable de cycle, seules les classes des cycles actifs attribués sont proposées et acceptées.
 5. Après examen humain, cochez la confirmation et acceptez l’importation. Cette étape crée un dossier et un matricule propres à l’établissement d’accueil ainsi qu’une inscription locale.
 
 L’historique transféré est conservé en lecture seule dans une archive rattachée à l’élève. Il ne devient pas une note locale, ne modifie pas les moyennes ou les classements et ne remplace pas les inscriptions locales. Un matricule source n’est jamais réutilisé comme matricule d’accueil. Si une identité locale identique est déjà détectée, l’import s’arrête pour permettre une vérification manuelle; aucune fusion automatique n’est effectuée.
