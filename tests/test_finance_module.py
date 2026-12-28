@@ -223,6 +223,9 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "TOTAL DÛ" in receipt_html and "TOTAL VERSÉ" in receipt_html and "RESTE À PAYER" in receipt_html
     assert "data:image/png;base64," in receipt_html
     assert "OviCloud Notes — Logiciel de gestion scolaire" in receipt_html
+    assert "Imprimé par Admin Test" in receipt_html
+    assert ".receipt-signature b{margin-top:64px" in receipt_html
+    assert ".receipt-signature b{margin-top:48px" in receipt_html
     assert "École Primaire Publique de Tanghin" in receipt_html
     assert ".receipt-paid-hero" in receipt_html and "MONTANT ENCAISSÉ SUR CE REÇU" in receipt_html
     assert ".receipt-school h1{margin:0 0 5px;font-size:22px;font-weight:900" in receipt_html

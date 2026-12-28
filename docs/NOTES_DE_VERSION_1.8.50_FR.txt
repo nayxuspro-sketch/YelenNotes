@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.50 — amélioration du reçu de paiement élève
+
+- Réserve un espace manuscrit plus grand entre le titre du signataire et son nom, à l’écran et à l’impression.
+- Identifie au pied du reçu la personne connectée qui l’a imprimé : « OviCloud Notes — Logiciel de gestion scolaire: Imprimé par Nom ».
+- Conserve les fonctions précédentes, notamment la recherche rapide d’élève dans le formulaire de paiement.
+
+La release Windows v1.8.50 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.
