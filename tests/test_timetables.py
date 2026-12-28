@@ -4,8 +4,18 @@ from datetime import date
 
 from tests.conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, EstablishmentSettings, LicenseFeatureAvailability, TeacherClassAssignment, TimetableEntry, utcnow_naive
+from yelen_notes.models import (
+    ROLE_SUPER_ADMIN,
+    AcademicClass,
+    EstablishmentSettings,
+    LicenseFeatureAvailability,
+    TeacherClassAssignment,
+    TimetableEntry,
+    User,
+    utcnow_naive,
+)
 from yelen_notes.services.license_feature_service import is_feature_enabled
+from yelen_notes.services.license_service import LicenseEvaluation
 from yelen_notes.models import LICENSE_MONOPOSTE, LICENSE_MULTIPOSTE
 
 
@@ -49,6 +59,48 @@ def test_timetable_feature_is_hard_gated_to_network_license(app):
         db.session.commit()
         assert not is_feature_enabled("timetables", LICENSE_MONOPOSTE)
         assert is_feature_enabled("timetables", LICENSE_MULTIPOSTE)
+
+
+def test_super_admin_deployment_edition_sees_timetable_navigation(app, client, monkeypatch):
+    app.config["SERVER_MODE"] = "multiposte"
+    evaluation = LicenseEvaluation(
+        is_deployment_edition=True,
+        allowed=True,
+        status_code="VALID",
+        status_label="Version de déploiement (Super Admin)",
+        reason="Édition de déploiement valide.",
+        current_machine_fingerprint="YNM-TEST",
+        hostname="test-host",
+        os_label="test",
+    )
+    monkeypatch.setattr("yelen_notes.evaluate_runtime_license", lambda *args, **kwargs: evaluation)
+
+    with app.app_context():
+        super_admin = User(
+            username="superadmin_timetables",
+            full_name="Super Administrateur Test",
+            role=ROLE_SUPER_ADMIN,
+            is_active=True,
+        )
+        super_admin.set_password("SuperAdminTimetables2026!")
+        db.session.add(super_admin)
+        db.session.commit()
+
+    login_page = client.get("/connexion")
+    login = client.post(
+        "/connexion",
+        data={
+            "csrf_token": extract_csrf_token(login_page.data),
+            "username": "superadmin_timetables",
+            "password": "SuperAdminTimetables2026!",
+        },
+        follow_redirects=True,
+    )
+    assert login.status_code == 200
+
+    timetable_page = client.get("/emplois-temps")
+    assert timetable_page.status_code == 200
+    assert 'href="/emplois-temps"' in timetable_page.get_data(as_text=True)
 
 
 def test_teacher_timetable_print_filter_matches_teacher_and_selected_class(
