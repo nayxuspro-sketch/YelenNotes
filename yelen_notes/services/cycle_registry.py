@@ -64,12 +64,23 @@ def sync_cycle_registry(
     return cycles
 
 
-def save_cycle_director(cycle: EducationalCycle, title: str, full_name: str) -> CycleDirector:
+def save_cycle_director(
+    cycle: EducationalCycle,
+    title: str,
+    full_name: str,
+    user_id: int | None = None,
+) -> CycleDirector:
     director = db.session.get(CycleDirector, cycle.id)
     if director is None:
-        director = CycleDirector(cycle_id=cycle.id, title=title.strip()[:100], full_name=full_name.strip()[:150])
+        director = CycleDirector(
+            cycle_id=cycle.id,
+            title=title.strip()[:100],
+            full_name=full_name.strip()[:150],
+            user_id=user_id,
+        )
         db.session.add(director)
     else:
         director.title = title.strip()[:100]
         director.full_name = full_name.strip()[:150]
+        director.user_id = user_id
     return director

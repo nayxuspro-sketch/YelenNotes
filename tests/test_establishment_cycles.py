@@ -2,7 +2,7 @@ import json
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import AcademicClass, CycleDirector, EducationalCycle, EstablishmentSettings
+from yelen_notes.models import AcademicClass, CycleDirector, EducationalCycle, EstablishmentSettings, User
 
 
 def _login_admin(client):
@@ -16,6 +16,8 @@ def _login_admin(client):
 
 
 def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, client, configured_school):
+    with app.app_context():
+        director_user_id = User.query.filter_by(username="directeur").one().id
     assert _login_admin(client).status_code == 200
     page = client.get("/etablissement")
     assert page.status_code == 200
@@ -45,6 +47,7 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
             "cycle_director_cycle": ["Pré-scolaire", "Primaire", "Post-primaire et Secondaire", "Formation professionnelle"],
             "cycle_director_title": ["La Directrice", "Le Directeur", "Le Proviseur", "Le Directeur de formation"],
             "cycle_director_name": ["Mme Préscolaire", "M. Primaire", "M. Secondaire", "Mme Formation"],
+            "cycle_director_user_id": ["", str(director_user_id), "", ""],
         },
         follow_redirects=True,
     )
@@ -65,6 +68,7 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
         assert primary_cycle.is_active is True
         assert primary_director.title == "Le Directeur"
         assert primary_director.full_name == "M. Primaire"
+        assert primary_director.user_id == director_user_id
         db.session.add(
             AcademicClass(
                 establishment_id=1,
@@ -84,6 +88,8 @@ def test_establishment_cycles_can_be_selected_and_custom_cycles_saved(app, clien
     assert 'id="cycle_primaire" name="educational_cycles" value="primaire" checked' in saved_html
     assert 'name="selected_custom_cycles" value="Formation professionnelle" checked' in saved_html
     assert 'name="selected_custom_cycles" value="Arts et métiers" checked' not in saved_html
+    assert 'name="cycle_director_user_id"' in saved_html
+    assert "Directeur Test · directeur" in saved_html
 
     class_page = client.get(f"/classes?year_id={configured_school['year_id']}")
     class_html = class_page.get_data(as_text=True)

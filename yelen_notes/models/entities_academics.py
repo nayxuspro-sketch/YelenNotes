@@ -46,9 +46,11 @@ class CycleDirector(db.Model):
     cycle_id = db.Column(Integer, ForeignKey("educational_cycles.id", ondelete="CASCADE"), primary_key=True)
     title = db.Column(String(100), nullable=False)
     full_name = db.Column(String(150), nullable=False)
+    user_id = db.Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     updated_at = db.Column(DateTime, nullable=False, default=utcnow_naive, onupdate=utcnow_naive)
 
     cycle = db.relationship("EducationalCycle", back_populates="director")
+    user = db.relationship("User", foreign_keys=[user_id])
 
 class Titulaire(db.Model):
     """Titulaire identifié, avec son sexe et les cycles d'enseignement auxquels il est lié."""

@@ -103,7 +103,7 @@
 
                     <section class="mb-4 p-3 border rounded" aria-labelledby="cycle-directors-heading">
                         <h2 id="cycle-directors-heading" class="h6 mb-1">Responsable de l'établissement par cycle</h2>
-                        <p class="form-text mt-0 mb-3">Pour chaque cycle proposé, renseignez obligatoirement le titre et le nom du responsable. Ces informations seront reprises par les classes du cycle.</p>
+                        <p class="form-text mt-0 mb-3">Renseignez le titre et le nom affichés. Associez aussi le compte de connexion du responsable pour limiter ses exports de passeports et ses inscriptions d'accueil au cycle concerné. Sans compte associé, les permissions et portées habituelles du compte s'appliquent.</p>
                         <div id="cycle-director-list">
                             {% for cycle in director_cycle_catalog %}
                             {% set profile = cycle_directors.get(cycle, {}) %}
@@ -112,13 +112,22 @@
                                 <input type="hidden" name="cycle_director_cycle" value="{{ cycle }}" {% if not can_edit or not cycle_active %}disabled{% endif %}>
                                 <h3 class="h6 mb-3" data-director-cycle-label>{{ cycle }}</h3>
                                 <div class="row g-3">
-                                    <div class="col-md-5">
+                                    <div class="col-md-3">
                                         <label class="form-label">Titre du responsable d'établissement <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" name="cycle_director_title" maxlength="100" value="{{ profile.get('title', '') }}" {% if cycle_active and can_edit %}required{% else %}disabled{% endif %}>
                                     </div>
-                                    <div class="col-md-7">
+                                    <div class="col-md-5">
                                         <label class="form-label">Nom &amp; prénoms du directeur / directrice <span class="text-danger">*</span></label>
                                         <input type="text" class="form-control" name="cycle_director_name" maxlength="150" value="{{ profile.get('name', '') }}" {% if cycle_active and can_edit %}required{% else %}disabled{% endif %}>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Compte de connexion associé</label>
+                                        <select class="form-select" name="cycle_director_user_id" {% if not cycle_active or not can_edit %}disabled{% endif %}>
+                                            <option value="">Non associé</option>
+                                            {% for user in cycle_director_users %}
+                                            <option value="{{ user.id }}" {% if cycle_director_user_ids.get(cycle) == user.id %}selected{% endif %}>{{ user.full_name }} · {{ user.username }}</option>
+                                            {% endfor %}
+                                        </select>
                                     </div>
                                 </div>
                             </div>
@@ -222,6 +231,10 @@
     const addButton = document.getElementById('add-custom-cycle');
     const directorList = document.getElementById('cycle-director-list');
     const savedCycleDirectors = {{ cycle_directors | tojson }};
+    const savedCycleDirectorUserIds = {{ cycle_director_user_ids | tojson }};
+    const cycleDirectorUsers = [
+        {% for user in cycle_director_users %}{ id: {{ user.id }}, fullName: {{ user.full_name | tojson }}, username: {{ user.username | tojson }} },{% endfor %}
+    ];
     if (!list || !addButton || !directorList) return;
 
     const cycleKey = (value) => (value || '').trim().toLocaleLowerCase();
@@ -258,7 +271,7 @@
         fields.className = 'row g-3';
         [["Titre du responsable d'établissement", 'title', 100], ['Nom & prénoms du directeur / directrice', 'name', 150]].forEach(([labelText, key, maxLength]) => {
             const column = document.createElement('div');
-            column.className = key === 'title' ? 'col-md-5' : 'col-md-7';
+            column.className = key === 'title' ? 'col-md-3' : 'col-md-5';
             const label = document.createElement('label');
             label.className = 'form-label';
             label.textContent = `${labelText} *`;
@@ -272,6 +285,27 @@
             column.append(label, input);
             fields.append(column);
         });
+        const accountColumn = document.createElement('div');
+        accountColumn.className = 'col-md-4';
+        const accountLabel = document.createElement('label');
+        accountLabel.className = 'form-label';
+        accountLabel.textContent = 'Compte utilisateur associé';
+        const accountSelect = document.createElement('select');
+        accountSelect.className = 'form-select';
+        accountSelect.name = 'cycle_director_user_id';
+        const emptyOption = document.createElement('option');
+        emptyOption.value = '';
+        emptyOption.textContent = 'Aucun compte associé';
+        accountSelect.append(emptyOption);
+        cycleDirectorUsers.forEach((user) => {
+            const option = document.createElement('option');
+            option.value = String(user.id);
+            option.textContent = user.fullName ? `${user.fullName} (${user.username})` : user.username;
+            accountSelect.append(option);
+        });
+        accountSelect.value = savedCycleDirectorUserIds[profileKey] || '';
+        accountColumn.append(accountLabel, accountSelect);
+        fields.append(accountColumn);
         row.append(hidden, heading, fields);
         directorList.append(row);
         return row;

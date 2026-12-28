@@ -5,11 +5,17 @@
   <div>
     <p class="text-uppercase small fw-semibold text-primary mb-1">Scolarité · Échange hors ligne</p>
     <h1 class="yn-page-title mb-1">Passeport scolaire · export</h1>
-    <p class="text-muted mb-0">Préparez un dossier vérifiable pour un transfert entre établissements, pour tous les cycles configurés.</p>
+    <p class="text-muted mb-0">Préparez un dossier vérifiable pour le transfert d'un élève de votre périmètre autorisé.</p>
   </div>
   {% if can_perm('students.transfer.import') %}<a class="btn btn-outline-primary" href="{{ url_for('students.transfer_import') }}">Importer un passeport</a>{% endif %}
 </div>
 
+{% if is_cycle_responsible %}
+<div class="alert {% if responsible_cycles %}alert-info{% else %}alert-warning{% endif %} border-0">
+  <strong>Portée de votre compte :</strong>
+  {% if responsible_cycles %}votre compte est associé aux cycles {{ responsible_cycles|join(', ') }}. Vous ne pouvez exporter que les inscriptions de référence de ces cycles.{% else %}aucun cycle actif ne vous est attribué; l'export est indisponible.{% endif %}
+</div>
+{% endif %}
 <div class="alert alert-info border-0">
   <strong>Confidentialité par conception.</strong> Le fichier contient l'identité minimale, les décisions annuelles et les résultats des seules années/périodes clôturées. Il exclut les noms des parents, contacts d'urgence, observations privées, absences, paiements et photos. Le fichier est chiffré par phrase secrète et signé avec la clé de cet établissement.
 </div>
@@ -44,7 +50,7 @@
           <option value="{{ enrollment.id }}">{{ enrollment.student.full_name }} · {{ enrollment.student.unique_code }} · {{ enrollment.academic_class.cycle_name or 'Cycle non précisé' }} · {{ enrollment.academic_class.name }} · {{ enrollment.school_year.label }}</option>
           {% endfor %}
         </select>
-        <div class="form-text">L'historique exporté couvre les années clôturées de cet élève dans l'établissement source, sans restriction de cycle.</div>
+        <div class="form-text">La sélection respecte le cycle attribué au compte du responsable. Une fois l'élève autorisé, l'historique exporté couvre ses années clôturées dans l'établissement source.</div>
       </div>
       <div class="col-md-6">
         <label for="transfer-passphrase" class="form-label">Phrase secrète de chiffrement</label>

@@ -4,6 +4,7 @@ from __future__ import annotations
 from yelen_notes.blueprints.settings_context import *  # noqa: F401,F403
 from yelen_notes.blueprints.settings_context import (
     _cycle_director_form_values,
+    _cycle_director_user_form_values,
 )
 
 
@@ -31,6 +32,19 @@ def establishment():
     cycle_directors = read_cycle_directors(settings.cycle_directors_json)
     director_cycle_catalog = [label for _code, label in ESTABLISHMENT_CYCLES] + read_cycle_list(settings.custom_cycles_json)
     available_cycle_labels = available_cycles(settings)
+    cycle_records = EducationalCycle.query.filter_by(establishment_id=cur_est_id).all()
+    cycle_director_user_ids = {
+        cycle.name: cycle.director.user_id if cycle.director else None
+        for cycle in cycle_records
+    }
+    linked_user_ids = {user_id for user_id in cycle_director_user_ids.values() if user_id is not None}
+    cycle_director_users = [
+        user
+        for user in User.query.order_by(User.full_name, User.username).all()
+        if user.id in linked_user_ids
+        or (user.is_active and not user.is_suspended() and user_can_access_establishment(user, cur_est_id))
+    ]
+    eligible_cycle_director_user_ids = {user.id for user in cycle_director_users}
 
     if request.method == "POST":
         if not can_edit:
@@ -71,6 +85,11 @@ def establishment():
             active_cycle_labels,
             read_cycle_directors(settings.cycle_directors_json),
         )
+        director_account_ids, account_errors = _cycle_director_user_form_values(
+            active_cycle_labels,
+            eligible_cycle_director_user_ids,
+        )
+        director_errors.extend(account_errors)
         if director_errors:
             for error in director_errors:
                 flash(error, "danger")
@@ -81,7 +100,13 @@ def establishment():
         for cycle_label in active_cycle_labels:
             profile = cycle_directors[cycle_label]
             cycle_record = registered_cycles[cycle_label.casefold()]
-            save_cycle_director(cycle_record, profile["title"], profile["name"])
+            save_cycle_director(
+                cycle_record,
+                profile["title"],
+                profile["name"],
+                user_id=director_account_ids.get(cycle_label),
+            )
+        cycle_director_user_ids.update(director_account_ids)
 
         settings.cycle_directors_json = json.dumps(cycle_directors, ensure_ascii=False)
         settings.educational_cycles_json = json.dumps(selected_cycle_codes, ensure_ascii=False)
@@ -152,6 +177,8 @@ def establishment():
                     custom_cycle_names=custom_cycle_names,
                     selected_custom_cycle_names=selected_custom_cycle_names,
                     cycle_directors=cycle_directors,
+                    cycle_director_user_ids=cycle_director_user_ids,
+                    cycle_director_users=cycle_director_users,
                     director_cycle_catalog=director_cycle_catalog,
                     available_cycle_labels=active_cycle_labels,
                 )
@@ -176,6 +203,8 @@ def establishment():
         custom_cycle_names=read_cycle_list(settings.custom_cycles_json),
         selected_custom_cycle_names=read_cycle_list(settings.selected_custom_cycles_json),
         cycle_directors=cycle_directors,
+        cycle_director_user_ids=cycle_director_user_ids,
+        cycle_director_users=cycle_director_users,
         director_cycle_catalog=director_cycle_catalog,
         available_cycle_labels=available_cycle_labels,
     )
