@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.50
+Écoles primaires du Burkina Faso — Version 1.8.51
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La version v1.8.50 améliore le reçu de paiement élève en réservant un espace manuscrit pour la signature et en affichant le nom de l’utilisateur ayant imprimé le reçu. Elle conserve la recherche du sélecteur d’élève introduite en v1.8.49. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.50.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La version v1.8.51 numérote le N° d’ordre de 1 au dernier élève sur la fiche de relevé de notes et ses exports PDF/Excel, sans modifier les numéros d’inscription enregistrés. Elle conserve les améliorations du reçu de paiement v1.8.50. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.51.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)

@@ -52,6 +52,7 @@ def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, 
             sex="F",
             birth_date=date(2015, 8, 8),
         )
+        enrollment.roll_number = 8
         upsert_single_grade(
             enrollment=enrollment,
             period=period,
@@ -79,9 +80,20 @@ def test_grade_entry_offers_teacher_signed_printable_subject_sheet(app, client, 
     html = sheet.data.decode("utf-8")
     assert sheet.status_code == 200
     assert "DIALLO Fatou" in html
+    assert 'class="number">1</td>' in html
+    assert "N° d’ordre" in html
     assert "8,5" in html
     assert "Titulaire CM2" in html
     assert "Imprimer la fiche" in html
+
+    report = client.get(
+        "/resultats/releve"
+        f"?class_id={configured_school['cm2_id']}&period_id={configured_school['t1_id']}"
+    )
+    report_html = report.get_data(as_text=True)
+    assert report.status_code == 200
+    assert "N° d’ordre" in report_html
+    assert '<td class="text-center yn-tabular">1</td>' in report_html
 
 
 def test_primary_prints_all_subjects_with_class_teacher_as_signatory(app, client, configured_school):

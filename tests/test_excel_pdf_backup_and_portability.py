@@ -121,6 +121,9 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         b = io.BytesIO()
         wb.save(b)
         import_students_from_excel(b.getvalue(), cm2)
+        for enrollment, roll_number in zip(sorted(cm2.enrollments, key=lambda item: item.roll_number), (8, 14)):
+            enrollment.roll_number = roll_number
+        db.session.commit()
 
         for enr, t1_vals, t2_vals in zip(
             cm2.enrollments,
@@ -152,7 +155,6 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
         for doc_bytes in (pdf_releve, pdf_rank_p, pdf_rank_a, pdf_bul_p, pdf_bul_a):
             assert doc_bytes.startswith(b"%PDF-")
             assert len(doc_bytes) > 1500
-
         for ranking_pdf, ranking_rows in (
             (pdf_rank_p, p_res.ranked_rows),
             (pdf_rank_a, ann_res.ranked_rows),
@@ -176,6 +178,9 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
                     assert ranking_text.index(first_name) < ranking_text.index(second_name)
 
         period_releve_book = load_workbook(io.BytesIO(export_period_releve_to_excel(settings, p_res)))
+        period_releve_sheet = period_releve_book["Relevé de notes"]
+        assert period_releve_sheet["A3"].value == "N° d’ordre"
+        assert [period_releve_sheet.cell(row=row, column=1).value for row in (4, 5)] == [1, 2]
         period_rank_sheet = period_releve_book["Ordre de mérite"]
         period_headers = [cell.value for cell in period_rank_sheet[3]]
         assert period_headers.index("Total points") < next(
