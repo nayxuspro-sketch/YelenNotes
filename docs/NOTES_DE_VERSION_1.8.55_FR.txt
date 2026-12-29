@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.55 — total à payer des tranches de frais par niveau
+
+- Dans « Rubriques et catégories de frais » → « Tranches de frais », chaque groupe de niveau affiche désormais clairement le total à payer.
+- Le montant additionne les tranches actives du niveau; les tranches désactivées ne sont pas comptées. Le groupe « Tous les niveaux » affiche son propre total.
+
+La release Windows v1.8.55 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.
