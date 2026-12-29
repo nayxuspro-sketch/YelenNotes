@@ -266,6 +266,7 @@ def students_list():
             status_rows = validate_student_status_ids(
                 request.form.getlist("student_status_ids"),
                 selected_class.establishment_id or selected_class.school_year.establishment_id or 1,
+                require_at_least_one=True,
             )
             enrollment = enroll_registered_student(
                 student=student,

@@ -213,6 +213,7 @@ def student_detail(enrollment_id: int):
                 request.form.getlist("student_status_ids"),
                 ac.establishment_id or ac.school_year.establishment_id or 1,
                 previously_assigned_ids=current_status_ids,
+                require_at_least_one=True,
             )
             changes = update_student_and_enrollment(
                 enrollment=enrollment,

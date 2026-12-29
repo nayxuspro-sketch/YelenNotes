@@ -186,6 +186,10 @@ def test_complete_school_workflow_over_http(app, client):
             matricule = Student.query.filter_by(last_name=ln).one().unique_code
         enrollment_page = client.get(f"/inscriptions?class_id=1&matricule={matricule}")
         tok = extract_csrf_token(enrollment_page.data)
+        with app.app_context():
+            from yelen_notes.services.student_status_service import ensure_default_student_statuses
+
+            default_status_id = ensure_default_student_statuses(1)[0].id
         r = client.post(
             "/inscriptions",
             data={
@@ -193,6 +197,7 @@ def test_complete_school_workflow_over_http(app, client):
                 "class_id": "1",
                 "unique_code": matricule,
                 "schooling_status": "Public",
+                "student_status_ids": [str(default_status_id)],
             },
             follow_redirects=True,
         )

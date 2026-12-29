@@ -170,19 +170,25 @@
                 <label class="form-label">Observations liées à cette inscription</label>
                 <input type="text" name="observations" class="form-control">
             </div>
-            <div class="col-12">
-                <label class="form-label">Statuts de l’inscription <span class="small text-muted">(facultatif, plusieurs choix possibles)</span></label>
-                <div class="d-flex flex-wrap gap-3">
-                    {% for student_status in student_statuses if student_status.is_active %}
-                    <label class="form-check form-check-inline mb-0">
-                        <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}">
-                        <span class="form-check-label">{{ student_status.label }}{% if student_status.is_schooling_mandatory %}<span class="badge text-bg-warning ms-1">Scolarité obligatoire</span>{% endif %}</span>
-                    </label>
-                    {% endfor %}
-                </div>
+            <div class="col-12" data-student-status-required data-required-message="Choisissez au moins un statut pour inscrire l’élève.">
+                <fieldset class="border-0 p-0 m-0" aria-required="true">
+                    <legend class="form-label">Statuts de l’inscription <span class="text-danger">*</span> <span class="small text-muted">(obligatoire, plusieurs choix possibles)</span></legend>
+                    <div class="d-flex flex-wrap gap-3">
+                        {% for student_status in student_statuses if student_status.is_active %}
+                        <label class="form-check form-check-inline mb-0">
+                            <input class="form-check-input" type="checkbox" name="student_status_ids" value="{{ student_status.id }}">
+                            <span class="form-check-label">{{ student_status.label }}{% if student_status.is_schooling_mandatory %}<span class="badge text-bg-warning ms-1">Scolarité obligatoire</span>{% endif %}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    {% if not student_statuses | selectattr('is_active') | list %}
+                    <div class="alert alert-warning mt-2 mb-0">Aucun statut actif n’est disponible. Créez ou réactivez un statut avant d’inscrire cet élève.</div>
+                    {% endif %}
+                    <div class="invalid-feedback d-block" data-status-feedback hidden>Choisissez au moins un statut pour inscrire l’élève.</div>
+                </fieldset>
             </div>
             <div class="col-12 d-flex justify-content-end">
-                <button type="submit" class="btn btn-primary">{{ icon('check', 15) }} Confirmer l’inscription</button>
+                <button type="submit" class="btn btn-primary" {% if not student_statuses | selectattr('is_active') | list %}disabled{% endif %}>{{ icon('check', 15) }} Confirmer l’inscription</button>
             </div>
         </form>
         {% endif %}
@@ -235,7 +241,7 @@
                     <td class="small">
                         {% for student_status in enr.student_statuses %}
                             <span class="badge text-bg-info me-1">{{ student_status.label }}</span>
-                        {% else %}—{% endfor %}
+                        {% else %}<span class="badge text-bg-warning">Statut manquant</span>{% endfor %}
                     </td>
                     <td class="text-center">
                         {% if enr.is_active %}
@@ -262,4 +268,18 @@
     </div>
 </div>
 {% endif %}
+<script>
+document.querySelectorAll('[data-student-status-required]').forEach(function (group) {
+    const checkboxes = Array.from(group.querySelectorAll('input[type="checkbox"][name="student_status_ids"]'));
+    const feedback = group.querySelector('[data-status-feedback]');
+    if (!checkboxes.length) return;
+    const updateValidity = function () {
+        const selected = checkboxes.some(function (checkbox) { return checkbox.checked; });
+        checkboxes[0].setCustomValidity(selected ? '' : group.dataset.requiredMessage);
+        if (feedback) feedback.hidden = selected;
+    };
+    checkboxes.forEach(function (checkbox) { checkbox.addEventListener('change', updateValidity); });
+    updateValidity();
+});
+</script>
 {% endblock %}

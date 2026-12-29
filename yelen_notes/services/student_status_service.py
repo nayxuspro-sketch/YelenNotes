@@ -57,6 +57,7 @@ def validate_student_status_ids(
     establishment_id: int,
     *,
     previously_assigned_ids: set[int] | None = None,
+    require_at_least_one: bool = False,
 ) -> list[StudentStatus]:
     """Vérifie que les identifiants appartiennent au catalogue de l'école et sont actifs."""
     previous = previously_assigned_ids or set()
@@ -69,6 +70,8 @@ def validate_student_status_ids(
         if status_id not in ids:
             ids.append(status_id)
     if not ids:
+        if require_at_least_one:
+            raise StudentStatusError("Choisissez au moins un statut pour cette inscription.")
         return []
 
     statuses = StudentStatus.query.filter(
@@ -89,6 +92,8 @@ def replace_enrollment_student_statuses(
     statuses: list[StudentStatus],
 ) -> None:
     """Remplace la sélection sans toucher aux autres informations de l'inscription."""
+    if not statuses:
+        raise StudentStatusError("Une inscription doit conserver au moins un statut.")
     current_links = EnrollmentStudentStatus.query.filter_by(enrollment_id=enrollment_id).all()
     current_by_status = {link.status_id: link for link in current_links}
     target_ids = {status.id for status in statuses}

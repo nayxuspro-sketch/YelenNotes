@@ -68,10 +68,10 @@ def test_excel_import_duplicate_detection_and_export(app, configured_school):
 
     wb = Workbook()
     ws = wb.active
-    ws.append(["Numéro", "Nom", "Prénoms", "Sexe", "Date de naissance", "Scolarité", "Classe redoublée"])
-    ws.append([1, "OUÉDRAOGO", "Aminata", "F", "14/05/2015", "Public", ""])
-    ws.append([2, "ouédraogo", "Aminata", "F", "14/05/2015", "Public", ""])  # Doublon interne au fichier
-    ws.append([3, "KABORÉ", "Boureima", "M", "20/08/2014", "Public", "CE2 (2024-2025)"])
+    ws.append(["Numéro", "Nom", "Prénoms", "Sexe", "Date de naissance", "Scolarité", "Classe redoublée", "Statuts de l'inscription"])
+    ws.append([1, "OUÉDRAOGO", "Aminata", "F", "14/05/2015", "Public", "", "PDI; Affecté"])
+    ws.append([2, "ouédraogo", "Aminata", "F", "14/05/2015", "Public", "", "PDI"])  # Doublon interne au fichier
+    ws.append([3, "KABORÉ", "Boureima", "M", "20/08/2014", "Public", "CE2 (2024-2025)", "PDI"])
     buf = io.BytesIO()
     wb.save(buf)
     raw_xlsx = buf.getvalue()
@@ -87,6 +87,16 @@ def test_excel_import_duplicate_detection_and_export(app, configured_school):
         res2 = import_students_from_excel(raw_xlsx, cm2)
         assert res2.imported_count == 0
         assert len(res2.skipped_duplicates) >= 2
+
+        missing_status_wb = Workbook()
+        missing_status_ws = missing_status_wb.active
+        missing_status_ws.append(["Nom", "Prénoms", "Sexe", "Date de naissance", "Statuts de l'inscription"])
+        missing_status_ws.append(["TRAORÉ", "Élève", "F", "01/01/2015", ""])
+        missing_status_buf = io.BytesIO()
+        missing_status_wb.save(missing_status_buf)
+        missing_status_result = import_students_from_excel(missing_status_buf.getvalue(), cm2)
+        assert missing_status_result.imported_count == 0
+        assert any("au moins un statut" in message for message in missing_status_result.errors)
 
         exported = export_students_to_excel(cm2)
         assert exported[:2] == b"PK"  # signature ZIP/XLSX valide
@@ -115,9 +125,9 @@ def test_pdf_and_excel_reports_generation_and_multiyear_historization(app, confi
 
         wb = Workbook()
         ws = wb.active
-        ws.append(["Nom", "Prénoms", "Sexe", "Date de naissance"])
-        ws.append(["SAWADOGO", "Rasmata", "F", "10/03/2015"])
-        ws.append(["ZONGO", "Adama", "M", "22/07/2015"])
+        ws.append(["Nom", "Prénoms", "Sexe", "Date de naissance", "Statuts de l'inscription"])
+        ws.append(["SAWADOGO", "Rasmata", "F", "10/03/2015", "PDI"])
+        ws.append(["ZONGO", "Adama", "M", "22/07/2015", "PDI"])
         b = io.BytesIO()
         wb.save(b)
         import_students_from_excel(b.getvalue(), cm2)

@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.57 — statut obligatoire pour chaque inscription
+
+- Toute nouvelle inscription doit recevoir au moins un statut; le formulaire le signale et le serveur refuse une inscription sans statut.
+- Une fiche d’inscription ne peut plus être enregistrée après suppression de tous ses statuts.
+- Les imports Excel et les passeports scolaires exigent aussi un statut; le passage d’année reprend les statuts de l’inscription source.
+- Les inscriptions historiques sans statut sont signalées « Statut manquant » afin de permettre leur régularisation, sans attribution automatique d’un statut potentiellement inexact.
+
+La release Windows v1.8.57 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.

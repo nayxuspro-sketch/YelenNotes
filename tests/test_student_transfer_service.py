@@ -169,12 +169,25 @@ def test_transfer_package_can_create_a_local_student_and_read_only_history(app, 
 
         target_class = db.session.get(AcademicClass, configured_school["cm2_id"])
         actor = db.session.get(User, configured_school["admin_id"])
+        from yelen_notes.services.student_status_service import ensure_default_student_statuses
+
+        status_id = ensure_default_student_statuses(1)[0].id
+        with pytest.raises(StudentTransferError, match="au moins un statut"):
+            import_transfer_payload(
+                payload=payload,
+                package_info=package_info,
+                target_class=target_class,
+                actor=actor,
+                destination_establishment_id=1,
+                status_ids=[],
+            )
         student, enrollment, record = import_transfer_payload(
             payload=payload,
             package_info=package_info,
             target_class=target_class,
             actor=actor,
             destination_establishment_id=1,
+            status_ids=[str(status_id)],
         )
         db.session.commit()
 
@@ -199,7 +212,8 @@ def test_transfer_routes_are_registered_and_pages_render(client, configured_scho
     assert export_page.status_code == 200
     assert import_page.status_code == 200
     assert "Passeport scolaire" in export_page.get_data(as_text=True)
-    assert "vérifier et prévisualiser" in import_page.get_data(as_text=True).lower()
+    import_html = import_page.get_data(as_text=True)
+    assert "vérifier et prévisualiser" in import_html.lower()
 
 
 def test_cycle_responsible_can_transfer_only_its_cycle(app, client, configured_school):
