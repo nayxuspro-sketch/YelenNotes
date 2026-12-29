@@ -738,6 +738,13 @@ def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_sch
     assert "Total à payer (tranches actives) : 1000,00 FCFA" in html
     assert "Total à payer (tranches actives) : 1500,00 FCFA" in html
     assert "Total à payer (tranches actives) : 2500,00 FCFA" in html
+    assert "Imprimer la fiche des tranches" in html
+    print_sheet = html.split('<section class="fee-schedules-print"', 1)[1].split("</section>", 1)[0]
+    for heading in ("Tranche", "Catégorie", "Niveau", "Montant de la tranche", "Échéance initiale"):
+        assert f"<th>{heading}</th>" in print_sheet
+    assert "Tranche CM2 désactivée" not in print_sheet
+    assert "Tranche CM2" in print_sheet and "2000,00 FCFA" in print_sheet
+    assert "Tous les niveaux" in print_sheet
 
 
 def test_payment_report_filters_school_year_and_inclusive_date_range(app, client, configured_school, monkeypatch):
