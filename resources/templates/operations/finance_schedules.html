@@ -2,9 +2,13 @@
 {% from "components/ui.html" import icon %}
 {% block title %}Rubriques de frais · Comptabilité{% endblock %}
 {% block content %}
+<div class="finance-schedules-screen">
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
     <div><h1 class="h3 mb-1">Rubriques et catégories de frais</h1><p class="text-muted mb-0">Année scolaire {{ selected_year.label }} · Montants par élève et par niveau</p></div>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-sm btn-primary no-print" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche des tranches</button>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('operations.accounting_manage') }}">Retour à la comptabilité</a>
+    </div>
 </div>
 
 {% if can_create %}
@@ -121,4 +125,53 @@
         </tbody>
     </table></div>
 </div>
+</div>
+
+<section class="fee-schedules-print" aria-label="Fiche imprimable des tranches de frais">
+    <header class="fee-schedules-print-header">
+        <p>{{ app_name }} · Comptabilité scolaire</p>
+        <h1>FICHE DES TRANCHES DE FRAIS</h1>
+        <div>Année scolaire {{ selected_year.label }}</div>
+        <small>Tranches actives</small>
+    </header>
+    <table class="fee-schedules-print-table">
+        <thead>
+            <tr><th>Tranche</th><th>Catégorie</th><th>Niveau</th><th>Montant de la tranche</th><th>Échéance initiale</th></tr>
+        </thead>
+        <tbody>
+        {% for schedule in schedules if schedule.is_active %}
+            <tr>
+                <td>{{ schedule.name }}</td>
+                <td>{{ schedule.category.name }}</td>
+                <td>{{ schedule.academic_level or 'Tous les niveaux' }}</td>
+                <td class="fee-schedules-print-amount">{{ schedule.amount_due | dec_fr }} FCFA</td>
+                <td>{{ schedule.due_date | date_fr }}</td>
+            </tr>
+        {% else %}
+            <tr><td colspan="5" class="fee-schedules-print-empty">Aucune tranche active n’est configurée pour cette année scolaire.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<style>
+.fee-schedules-print{display:none}
+@page{size:A4 landscape;margin:12mm}
+@media print{
+    .finance-schedules-screen{display:none!important}
+    .fee-schedules-print{display:block!important;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:10pt}
+    .fee-schedules-print-header{margin-bottom:8mm;text-align:center}
+    .fee-schedules-print-header p{margin:0 0 2mm;font-size:9pt;color:#444}
+    .fee-schedules-print-header h1{margin:0 0 2mm;font-size:19pt;font-weight:800;letter-spacing:.5pt}
+    .fee-schedules-print-header div{font-size:12pt;font-weight:700}
+    .fee-schedules-print-header small{display:block;margin-top:1mm;font-size:9pt}
+    .fee-schedules-print-table{width:100%;border-collapse:collapse;table-layout:fixed}
+    .fee-schedules-print-table thead{display:table-header-group}
+    .fee-schedules-print-table th,.fee-schedules-print-table td{padding:7pt 8pt;border:1px solid #444;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+    .fee-schedules-print-table th{background:#e8edf2!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .fee-schedules-print-table tbody tr{break-inside:avoid;page-break-inside:avoid}
+    .fee-schedules-print-amount{font-weight:700;text-align:right!important;white-space:nowrap}
+    .fee-schedules-print-empty{text-align:center!important;padding:16pt!important}
+}
+</style>
 {% endblock %}

@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.56 — impression de la fiche des tranches de frais
+
+- Ajoute le bouton « Imprimer la fiche des tranches » dans « Rubriques et catégories de frais ».
+- La fiche imprimable en format paysage affiche les colonnes Tranche, Catégorie, Niveau, Montant de la tranche et Échéance initiale.
+- Seules les tranches actives sont incluses; une échéance non définie apparaît par un tiret.
+
+La release Windows v1.8.56 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.

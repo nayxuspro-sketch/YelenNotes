@@ -6,11 +6,11 @@
 
 > **Documentation française** · Guides pratiques, fonctions et opérations · Application locale et hors ligne
 >
-> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.55. La release Windows signée v1.8.55 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
+> Les menus et les fonctions visibles dans l’application varient selon le rôle, les permissions et la licence. Les sources Markdown de ce guide sont actualisées pour OviCloud Notes v1.8.56. La release Windows signée v1.8.56 sera publiée après réussite du build et de la signature protégés; vérifiez toujours la signature et faites une sauvegarde vérifiée avant d’appliquer une mise à jour. Les PDF des versions antérieures restent des archives documentaires et ne remplacent pas les sources Markdown ci-dessous.
 
 ---
 
-> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont la recherche rapide d’élève dans le formulaire de paiement en v1.8.49 et l’attribution d’impression sur le reçu en v1.8.50, ainsi que la numérotation séquentielle du N° d’ordre sur le relevé en v1.8.51 et l’attribution de l’impression sur les bulletins en v1.8.52, puis sur le certificat de scolarité en v1.8.53, puis le lien de navigation des emplois du temps pour le Super administrateur en v1.8.54, et le total des tranches de frais par niveau en v1.8.55.
+> **Téléchargements :** [Guides en PDF — volume complet v1.8.44](downloads/OviCloud_Guides_Complets_v1.8.44_FR.pdf) · [Sources Markdown des guides v1.8.45](downloads/OviCloud_Guides_v1.8.45_FR.zip). Les PDF v1.8.44 et l’archive Markdown v1.8.45 sont conservés comme archives; les sources Markdown ci-dessous contiennent les instructions récentes, dont la recherche rapide d’élève dans le formulaire de paiement en v1.8.49 et l’attribution d’impression sur le reçu en v1.8.50, ainsi que la numérotation séquentielle du N° d’ordre sur le relevé en v1.8.51 et l’attribution de l’impression sur les bulletins en v1.8.52, puis sur le certificat de scolarité en v1.8.53, puis le lien de navigation des emplois du temps pour le Super administrateur en v1.8.54, et le total des tranches de frais par niveau en v1.8.55, ainsi que leur fiche imprimable en v1.8.56.
 
 ## Bien démarrer
 
@@ -61,6 +61,7 @@
 | [Notes de version v1.8.51](NOTES_DE_VERSION_1.8.51_FR.txt) | N° d’ordre séquentiel sur la fiche de relevé de notes et ses exports. |
 | [Notes de version v1.8.52](NOTES_DE_VERSION_1.8.52_FR.txt) | Nom de l’imprimeur et horodatage sur les bulletins périodiques et annuels. |
 | [Notes de version v1.8.53](NOTES_DE_VERSION_1.8.53_FR.txt) | Nom de l’imprimeur et horodatage sur le certificat de scolarité. |
+| [Notes de version v1.8.56](NOTES_DE_VERSION_1.8.56_FR.txt) | Impression de la fiche des tranches de frais. |
 | [Notes de version v1.8.55](NOTES_DE_VERSION_1.8.55_FR.txt) | Total à payer des tranches actives affiché par niveau. |
 | [Notes de version v1.8.54](NOTES_DE_VERSION_1.8.54_FR.txt) | Correction de visibilité du lien des emplois du temps pour le Super administrateur. |
 | [Sauvegarde, restauration, récupération et mise à jour](PROCEDURE_SAUVEGARDE_MISE_A_JOUR_FR.md) | Opérations de sauvegarde et reprise selon le moteur de base actif. |
