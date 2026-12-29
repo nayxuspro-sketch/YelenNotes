@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.57** impose au moins un statut à chaque inscription et empêche de tous les retirer; les imports, passages d’année et transferts suivent également cette règle. L’asset Windows signé `ovicloud-update-v1.8.57.zip`, une fois publié, met à jour une installation existante compatible; vérifiez sa signature dans l’application et effectuez une sauvegarde vérifiée avant l’installation. Ce n’est pas un installeur vierge. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md); pour les détails du transfert et de sa portée, consultez le [guide du passeport scolaire](docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md); pour la migration compatible des clés de licence, suivez la [procédure de rotation](docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md).
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.58** améliore la fiche imprimable des tranches de frais : les tranches actives sont regroupées par niveau et chaque groupe affiche son total à payer. L’asset Windows signé `ovicloud-update-v1.8.58.zip`, une fois publié, met à jour une installation existante compatible; vérifiez sa signature dans l’application et effectuez une sauvegarde vérifiée avant l’installation. Ce n’est pas un installeur vierge. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md); pour les détails du transfert et de sa portée, consultez le [guide du passeport scolaire](docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md); pour la migration compatible des clés de licence, suivez la [procédure de rotation](docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md).
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -30,6 +30,7 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **États officiels imprimables (ReportLab PDF A4 & OpenPyXL Excel) :** relevés de notes, classements par ordre de mérite (périodiques et annuels), bulletins scolaires périodiques et annuels (individuels, par sélection ou classe entière) avec aperçu avant impression et historisation pluriannuelle de la direction et du titulariat. Depuis la v1.8.44, le bloc du signataire au post-primaire/secondaire réserve une zone manuscrite entre son titre et son nom.
 - **Passeport scolaire sécurisé (v1.8.45) :** transfert interétablissements hors ligne, signé et chiffré, limité à l’identité minimale, aux inscriptions et aux résultats des années clôturées. L’établissement d’accueil vérifie séparément l’empreinte source, examine le contenu et accepte manuellement; l’historique reste en lecture seule et n’affecte pas les calculs locaux.
 - **Statuts d’inscription obligatoires (v1.8.57) :** chaque nouvelle inscription doit avoir au moins un statut; les imports et passages d’année préservent cette exigence.
+- **Fiche des tranches de frais (v1.8.58) :** regroupe les tranches actives par niveau et affiche un total à payer par groupe sur la fiche imprimable.
 - **Fiche des tranches de frais (v1.8.56) :** impression en format paysage des colonnes tranche, catégorie, niveau, montant et échéance initiale.
 - **Rubriques de frais (v1.8.55) :** total à payer affiché en évidence pour chaque niveau, calculé en additionnant les tranches actives.
 - **Emplois du temps (v1.8.54) :** le lien de navigation apparaît correctement pour le Super administrateur lorsque la fonctionnalité et la permission sont actives.
@@ -138,6 +139,7 @@ Pour une installation multiposte centralisée, installez le programme uniquement
 - [Notes de version v1.8.51](docs/NOTES_DE_VERSION_1.8.51_FR.txt)
 - [Notes de version v1.8.52](docs/NOTES_DE_VERSION_1.8.52_FR.txt)
 - [Notes de version v1.8.53](docs/NOTES_DE_VERSION_1.8.53_FR.txt)
+- [Notes de version v1.8.58](docs/NOTES_DE_VERSION_1.8.58_FR.txt)
 - [Notes de version v1.8.57](docs/NOTES_DE_VERSION_1.8.57_FR.txt)
 - [Notes de version v1.8.56](docs/NOTES_DE_VERSION_1.8.56_FR.txt)
 - [Notes de version v1.8.55](docs/NOTES_DE_VERSION_1.8.55_FR.txt)

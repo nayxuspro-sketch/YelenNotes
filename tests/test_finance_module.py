@@ -745,6 +745,11 @@ def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_sch
     assert "Tranche CM2 désactivée" not in print_sheet
     assert "Tranche CM2" in print_sheet and "2000,00 FCFA" in print_sheet
     assert "Tous les niveaux" in print_sheet
+    assert "Niveau · Tous les niveaux" in print_sheet
+    assert "Niveau · CE1" in print_sheet and "Niveau · CM2" in print_sheet
+    assert "<strong>1000,00 FCFA</strong>" in print_sheet
+    assert "<strong>1500,00 FCFA</strong>" in print_sheet
+    assert "<strong>2500,00 FCFA</strong>" in print_sheet
 
 
 def test_payment_report_filters_school_year_and_inclusive_date_range(app, client, configured_school, monkeypatch):

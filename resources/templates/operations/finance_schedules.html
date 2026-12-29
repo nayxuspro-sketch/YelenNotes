@@ -139,17 +139,35 @@
             <tr><th>Tranche</th><th>Catégorie</th><th>Niveau</th><th>Montant de la tranche</th><th>Échéance initiale</th></tr>
         </thead>
         <tbody>
-        {% for schedule in schedules if schedule.is_active %}
-            <tr>
-                <td>{{ schedule.name }}</td>
-                <td>{{ schedule.category.name }}</td>
-                <td>{{ schedule.academic_level or 'Tous les niveaux' }}</td>
-                <td class="fee-schedules-print-amount">{{ schedule.amount_due | dec_fr }} FCFA</td>
-                <td>{{ schedule.due_date | date_fr }}</td>
-            </tr>
+        {% set active_schedule_count = schedules | selectattr('is_active') | list | length %}
+        {% if active_schedule_count %}
+            {% for level_label, level_schedules in schedule_groups %}
+                {% set active_level_schedules = level_schedules | selectattr('is_active') | list %}
+                {% if active_level_schedules %}
+                <tr class="fee-schedules-print-level">
+                    <th colspan="3">
+                        <span class="fee-schedules-print-level-label">Niveau · {{ level_label }}</span>
+                        <span class="fee-schedules-print-level-count">{{ active_level_schedules | length }} tranche(s) active(s)</span>
+                    </th>
+                    <td colspan="2" class="fee-schedules-print-level-total">
+                        <span>Total à payer</span>
+                        <strong>{{ schedule_group_totals[level_label] | dec_fr }} FCFA</strong>
+                    </td>
+                </tr>
+                    {% for schedule in active_level_schedules %}
+                    <tr class="fee-schedules-print-row">
+                        <td>{{ schedule.name }}</td>
+                        <td>{{ schedule.category.name }}</td>
+                        <td>{{ schedule.academic_level or 'Tous les niveaux' }}</td>
+                        <td class="fee-schedules-print-amount">{{ schedule.amount_due | dec_fr }} FCFA</td>
+                        <td>{{ schedule.due_date | date_fr }}</td>
+                    </tr>
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
         {% else %}
             <tr><td colspan="5" class="fee-schedules-print-empty">Aucune tranche active n’est configurée pour cette année scolaire.</td></tr>
-        {% endfor %}
+        {% endif %}
         </tbody>
     </table>
 </section>
@@ -169,7 +187,15 @@
     .fee-schedules-print-table thead{display:table-header-group}
     .fee-schedules-print-table th,.fee-schedules-print-table td{padding:7pt 8pt;border:1px solid #444;text-align:left;vertical-align:top;overflow-wrap:anywhere}
     .fee-schedules-print-table th{background:#e8edf2!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .fee-schedules-print-table tbody tr{break-inside:avoid;page-break-inside:avoid}
+    .fee-schedules-print-level{break-inside:avoid;page-break-inside:avoid}
+    .fee-schedules-print-level th{background:#17324d!important;color:#fff!important;border-color:#17324d!important;padding:9pt 10pt}
+    .fee-schedules-print-level-label{display:block;font-size:12pt;letter-spacing:.2pt}
+    .fee-schedules-print-level-count{display:block;margin-top:2pt;color:#d8e4ee;font-size:8.5pt;font-weight:500}
+    .fee-schedules-print-level-total{background:#f2e7c9!important;border-color:#b79a58!important;text-align:right!important;vertical-align:middle!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .fee-schedules-print-level-total span{display:block;margin-bottom:2pt;color:#51421d;font-size:8pt;font-weight:700;letter-spacing:.6pt;text-transform:uppercase}
+    .fee-schedules-print-level-total strong{display:block;color:#172d43;font-size:15pt;white-space:nowrap}
+    .fee-schedules-print-row{break-inside:avoid;page-break-inside:avoid}
+    .fee-schedules-print-row:nth-child(odd){background:#f6f8fa!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .fee-schedules-print-amount{font-weight:700;text-align:right!important;white-space:nowrap}
     .fee-schedules-print-empty{text-align:center!important;padding:16pt!important}
 }
