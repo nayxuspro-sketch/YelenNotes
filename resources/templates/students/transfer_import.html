@@ -95,7 +95,18 @@
           {% for cls in destination_classes %}<option value="{{ cls.id }}">{{ cls.school_year.label }} · {{ cls.cycle_name or 'Cycle non précisé' }} · {{ cls.name }}</option>{% endfor %}
         </select>
       </div>
-      <div class="col-md-5">
+      <div class="col-12">
+        <label for="transfer-student-statuses" class="form-label">Statuts de l’inscription <span class="text-danger">*</span></label>
+        {% if student_statuses | selectattr('is_active') | list %}
+        <select id="transfer-student-statuses" name="student_status_ids" class="form-select" multiple size="4" required>
+          {% for status in student_statuses if status.is_active %}
+          <option value="{{ status.id }}">{{ status.label }}{% if status.is_schooling_mandatory %} · Scolarité obligatoire{% endif %}</option>
+          {% endfor %}
+        </select>
+        <div class="form-text">Choisissez au moins un statut applicable dans l’établissement d’accueil. Maintenez Ctrl (Windows/Linux) ou Cmd (Mac) pour en sélectionner plusieurs.</div>
+        {% else %}<div class="alert alert-warning mb-0">Aucun statut actif n’est disponible; créez ou réactivez un statut avant l’importation.</div>{% endif %}
+      </div>
+      <div class="col-md-7">
         <label for="confirm-passphrase" class="form-label">Saisir à nouveau la phrase secrète</label>
         <input id="confirm-passphrase" name="passphrase" type="password" class="form-control" minlength="12" maxlength="256" autocomplete="off" required>
       </div>
@@ -105,7 +116,7 @@
           <label for="confirm-review" class="form-check-label">J'ai vérifié l'école source, l'identité et le parcours affichés ci-dessus. J'accepte l'importation dans la classe choisie.</label>
         </div>
       </div>
-      <div class="col-12 d-flex flex-wrap gap-2"><button type="submit" class="btn btn-primary">Accepter et créer l'inscription</button><a class="btn btn-outline-secondary" href="{{ url_for('students.transfer_import') }}">Annuler</a></div>
+      <div class="col-12 d-flex flex-wrap gap-2"><button type="submit" class="btn btn-primary" {% if not student_statuses | selectattr('is_active') | list %}disabled{% endif %}>Accepter et créer l'inscription</button><a class="btn btn-outline-secondary" href="{{ url_for('students.transfer_import') }}">Annuler</a></div>
     </form>
     {% endif %}
   </div>

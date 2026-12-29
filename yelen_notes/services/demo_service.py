@@ -38,6 +38,7 @@ from yelen_notes.models import (
     ParentStudentLink,
     SchoolYear,
     StudentAbsenceRecord,
+    StudentStatus,
     Subject,
     TeacherClassAssignment,
     User,
@@ -46,6 +47,7 @@ from yelen_notes.models import (
 from yelen_notes.paths import RuntimePaths
 from yelen_notes.security import ensure_rbac_initialized, invalidate_rbac_cache
 from yelen_notes.services.grade_service import save_student_observation, upsert_single_grade
+from yelen_notes.services.student_status_service import replace_enrollment_student_statuses
 from yelen_notes.services.student_service import (
     create_and_enroll_student,
     promote_or_repeat_students,
@@ -201,6 +203,15 @@ def populate_demo_database(paths: RuntimePaths) -> dict[str, str]:
     db.session.add_all([s_prev_lec, s_prev_cal])
     db.session.flush()
 
+    demo_enrollment_status = StudentStatus(
+        establishment_id=1,
+        label="Statut de démonstration",
+        display_order=1,
+        is_active=True,
+    )
+    db.session.add(demo_enrollment_status)
+    db.session.flush()
+
     prev_pupils = [
         ("KABORÉ", "Aminata", "F", date(2015, 3, 14), "Public", "8.5", "17"),
         ("OUÉDRAOGO", "Moussa", "M", date(2015, 7, 22), "Public", "8.5", "17"),
@@ -219,6 +230,7 @@ def populate_demo_database(paths: RuntimePaths) -> dict[str, str]:
             commit=False,
         )
         db.session.flush()
+        replace_enrollment_student_statuses(enr.id, [demo_enrollment_status])
         upsert_single_grade(
             enrollment=enr, period=p_prev_1, subject=s_prev_lec, raw_input=g1, actor=admin, commit=False
         )
@@ -374,7 +386,7 @@ def populate_demo_database(paths: RuntimePaths) -> dict[str, str]:
         ("ZONGO", "Mariam", "F", date(2015, 2, 11), "Transférée", None),
     ]
     for ln, fn, sx, bd, sc, rep in extra_cm2:
-        create_and_enroll_student(
+        enr = create_and_enroll_student(
             academic_class=cm2,
             last_name=ln,
             first_names=fn,
@@ -384,6 +396,8 @@ def populate_demo_database(paths: RuntimePaths) -> dict[str, str]:
             repeated_class_detail=rep,
             commit=False,
         )
+        db.session.flush()
+        replace_enrollment_student_statuses(enr.id, [demo_enrollment_status])
     db.session.flush()
 
     subjects_spec = [

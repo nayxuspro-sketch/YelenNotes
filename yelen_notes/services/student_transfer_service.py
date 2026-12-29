@@ -34,6 +34,11 @@ from yelen_notes.models import (
     utcnow_naive,
 )
 from yelen_notes.services.student_service import generate_student_code, next_roll_number
+from yelen_notes.services.student_status_service import (
+    StudentStatusError,
+    replace_enrollment_student_statuses,
+    validate_student_status_ids,
+)
 
 TRANSFER_SCHEMA = "OVICLOUD-STUDENT-TRANSFER-V1"
 TRANSFER_KEY_FILENAME = "student_transfer_signing_{establishment_id}.pem"
@@ -392,7 +397,7 @@ def inspect_transfer_package(raw: bytes, *, passphrase: str, expected_fingerprin
     return payload, {"fingerprint": fingerprint, "raw_sha256": hashlib.sha256(raw).hexdigest(), "source_code": header["source_code"], "source_name": header["source_name"]}
 
 
-def import_transfer_payload(*, payload: dict[str, Any], package_info: dict[str, str], target_class: AcademicClass, actor, destination_establishment_id: int) -> tuple[Student, ClassEnrollment, StudentTransferRecord]:
+def import_transfer_payload(*, payload: dict[str, Any], package_info: dict[str, str], target_class: AcademicClass, actor, destination_establishment_id: int, status_ids: list[str]) -> tuple[Student, ClassEnrollment, StudentTransferRecord]:
     """Crée la fiche locale et une inscription; l'historique transféré est archivé en lecture seule."""
     _validate_payload(payload)
     if target_class.school_year.is_closed or not target_class.is_active:
@@ -428,6 +433,14 @@ def import_transfer_payload(*, payload: dict[str, Any], package_info: dict[str, 
             f"Un dossier local correspond déjà exactement à cette identité (matricule {duplicate.unique_code}). "
             "Vérifiez manuellement s'il s'agit du même élève avant de poursuivre."
         )
+    try:
+        selected_statuses = validate_student_status_ids(
+            status_ids,
+            destination_establishment_id,
+            require_at_least_one=True,
+        )
+    except StudentStatusError as exc:
+        raise StudentTransferError(str(exc)) from exc
 
     student = Student(
         establishment_id=destination_establishment_id,
@@ -463,4 +476,5 @@ def import_transfer_payload(*, payload: dict[str, Any], package_info: dict[str, 
     )
     db.session.add_all([student, enrollment, record])
     db.session.flush()
+    replace_enrollment_student_statuses(enrollment.id, selected_statuses)
     return student, enrollment, record

@@ -148,9 +148,9 @@
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">Statut Élève <span class="small text-muted">(plusieurs choix possibles)</span></label>
-                        <div class="d-flex flex-wrap gap-3">
+                    <div class="mb-3" data-student-status-required data-required-message="Une inscription doit conserver au moins un statut.">
+                        <label class="form-label">Statuts de l’inscription <span class="text-danger">*</span> <span class="small text-muted">(au moins un choix obligatoire)</span></label>
+                        <div class="d-flex flex-wrap gap-3" role="group" aria-required="true">
                             {% set assigned_student_status_ids = enrollment.student_status_links | map(attribute='status_id') | list %}
                             {% for student_status in student_statuses %}
                             <label class="form-check form-check-inline mb-0 {% if not student_status.is_active and student_status.id not in assigned_student_status_ids %}text-muted{% endif %}">
@@ -168,6 +168,10 @@
                             {% endfor %}
                             {% if can_edit %}<a class="small align-self-center" href="{{ url_for('students.student_statuses_manage', class_id=academic_class.id) }}">Gérer les statuts</a>{% endif %}
                         </div>
+                        {% if can_edit and not enrollment.student_status_links %}
+                        <div class="small text-warning mt-2">Cette inscription n’a encore aucun statut. Sélectionnez-en au moins un avant d’enregistrer.</div>
+                        {% endif %}
+                        <div class="invalid-feedback d-block" data-status-feedback hidden>Une inscription doit conserver au moins un statut.</div>
                     </div>
 
                     <div class="mb-4">
@@ -254,4 +258,18 @@
         </div>
     </div>
 </div>
+<script>
+document.querySelectorAll('[data-student-status-required]').forEach(function (group) {
+    const checkboxes = Array.from(group.querySelectorAll('input[type="checkbox"][name="student_status_ids"]'));
+    const feedback = group.querySelector('[data-status-feedback]');
+    if (!checkboxes.length) return;
+    const updateValidity = function () {
+        const selected = checkboxes.some(function (checkbox) { return checkbox.checked; });
+        checkboxes[0].setCustomValidity(selected ? '' : group.dataset.requiredMessage);
+        if (feedback) feedback.hidden = selected;
+    };
+    checkboxes.forEach(function (checkbox) { checkbox.addEventListener('change', updateValidity); });
+    updateValidity();
+});
+</script>
 {% endblock %}

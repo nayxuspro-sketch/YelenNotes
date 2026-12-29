@@ -8,8 +8,16 @@ from datetime import date, datetime
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from sqlalchemy.exc import IntegrityError
 
+from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, EstablishmentSettings, Student
+from yelen_notes.services.student_status_service import (
+    StudentStatusError,
+    ensure_default_student_statuses,
+    replace_enrollment_student_statuses,
+    validate_student_status_ids,
+)
 from yelen_notes.services.calculation_service import (
     PROPOSITION_PASSE,
     PROPOSITION_REDOUBLE,
@@ -86,6 +94,7 @@ def generate_student_import_template() -> bytes:
         "Classe redoublée",
         "Observations",
         "Matricule",
+        "Statuts de l'inscription",
     ]
     ws.append(headers)
     for col_idx in range(1, len(headers) + 1):
@@ -108,6 +117,7 @@ def generate_student_import_template() -> bytes:
         ["Classe redoublée", "Non", "Préciser la classe et/ou l'année redoublée le cas échéant."],
         ["Observations", "Non", "Remarque libre facultative."],
         ["Matricule", "Non", "Identifiant unique interne si l'élève existe déjà d'une année précédente."],
+        ["Statuts de l'inscription", "Oui", "Un ou plusieurs statuts actifs du catalogue de l'établissement, séparés par des points-virgules (ex. PDI; Affecté)."],
     ]
     for r_idx, row in enumerate(help_rows, start=1):
         help_ws.append(row)
@@ -154,6 +164,7 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
         "repeated": ("classe redoublée", "classe redoublee", "redoublement", "redoublée"),
         "observations": ("observations", "observation", "remarques"),
         "code": ("matricule", "code", "identifiant"),
+        "statuses": ("statuts de l'inscription", "statuts de l’inscription", "statuts inscription", "statut de l'inscription", "statut inscription"),
     }
     for key, names in aliases.items():
         for idx, header in enumerate(raw_headers):
@@ -161,7 +172,7 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
                 col_map[key] = idx
                 break
 
-    required = ("last_name", "first_names", "sex", "birth_date")
+    required = ("last_name", "first_names", "sex", "birth_date", "statuses")
     missing_cols = [k for k in required if k not in col_map]
     if missing_cols:
         labels_fr = {
@@ -169,6 +180,7 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
             "first_names": "Prénoms",
             "sex": "Sexe",
             "birth_date": "Date de naissance",
+            "statuses": "Statuts de l'inscription",
         }
         missing_str = ", ".join(labels_fr[m] for m in missing_cols)
         result.errors.append(
@@ -176,6 +188,11 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
         )
         return result
 
+    establishment_id = academic_class.establishment_id or academic_class.school_year.establishment_id or 1
+    status_catalog = ensure_default_student_statuses(establishment_id)
+    active_statuses_by_label = {
+        status.label.casefold(): status for status in status_catalog if status.is_active
+    }
     seen_in_file: set[tuple[str, str, date]] = set()
 
     for line_no, row in enumerate(rows[1:], start=2):
@@ -219,8 +236,30 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
                 result.errors.append(f"Ligne {line_no} : numéro d'ordre invalide (« {roll_val} »).")
                 continue
 
+        status_labels = [
+            label.strip()
+            for label in str(_cell("statuses") or "").split(";")
+            if label and label.strip()
+        ]
+        if not status_labels:
+            result.errors.append(f"Ligne {line_no} ({last_raw} {first_raw}) : choisissez au moins un statut d'inscription.")
+            continue
+        unknown_statuses = [label for label in status_labels if label.casefold() not in active_statuses_by_label]
+        if unknown_statuses:
+            result.errors.append(
+                f"Ligne {line_no} ({last_raw} {first_raw}) : statut(s) absent(s) ou inactif(s) dans le catalogue : "
+                f"{', '.join(unknown_statuses)}."
+            )
+            continue
+        status_ids = [str(active_statuses_by_label[label.casefold()].id) for label in status_labels]
+
         try:
-            create_and_enroll_student(
+            status_rows = validate_student_status_ids(
+                status_ids,
+                establishment_id,
+                require_at_least_one=True,
+            )
+            enrollment = create_and_enroll_student(
                 academic_class=academic_class,
                 last_name=last_raw,
                 first_names=first_raw,
@@ -232,11 +271,15 @@ def import_students_from_excel(file_bytes: bytes, academic_class: AcademicClass)
                 repeated_class_detail=str(_cell("repeated") or "").strip() or None,
                 observations=str(_cell("observations") or "").strip() or None,
                 is_active=True,
-                commit=True,
+                commit=False,
             )
+            db.session.flush()
+            replace_enrollment_student_statuses(enrollment.id, status_rows)
+            db.session.commit()
             result.imported_count += 1
-        except StudentValidationError as exc:
-            msg = str(exc)
+        except (StudentValidationError, StudentStatusError, IntegrityError) as exc:
+            db.session.rollback()
+            msg = str(exc) if not isinstance(exc, IntegrityError) else "Une valeur est déjà utilisée ou l'inscription est invalide."
             if "Doublon" in msg or "déjà inscrit" in msg:
                 result.skipped_duplicates.append(f"Ligne {line_no} : {msg}")
             else:

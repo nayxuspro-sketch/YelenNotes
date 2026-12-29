@@ -29,6 +29,7 @@ from yelen_notes.services.calculation_service import (
 )
 from yelen_notes.services.grade_service import upsert_single_grade
 from yelen_notes.services.student_service import create_and_enroll_student, promote_or_repeat_students
+from yelen_notes.services.student_status_service import ensure_default_student_statuses, replace_enrollment_student_statuses
 
 
 def test_end_of_year_proposition_rules_history_incomplete_and_exports(app, client, configured_school):
@@ -80,6 +81,10 @@ def test_end_of_year_proposition_rules_history_incomplete_and_exports(app, clien
             sex="M",
             birth_date=date(2014, 3, 10),
             schooling_status="6e année",
+        )
+        replace_enrollment_student_statuses(
+            prev_enr_b.id,
+            [ensure_default_student_statuses(1)[0]],
         )
         promote_or_repeat_students(
             source_class=prev_cm2,

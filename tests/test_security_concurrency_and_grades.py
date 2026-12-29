@@ -273,6 +273,13 @@ def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app
             sex="M",
             birth_date=date(2018, 2, 14),
         )
+        from yelen_notes.services.student_status_service import ensure_default_student_statuses, replace_enrollment_student_statuses
+
+        default_status = ensure_default_student_statuses(1)[0]
+        default_status_id = default_status.id
+        for enrollment in (enr_cm2_1, enr_cm2_2, enr_ce1):
+            replace_enrollment_student_statuses(enrollment.id, [default_status])
+        db.session.commit()
         cm2_id = cm2.id
         ce1_id = ce1.id
         enr_cm2_1_id = enr_cm2_1.id
@@ -288,6 +295,12 @@ def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app
     assert detail_page.status_code == 200
     assert "Modification autorisée" in detail_page.data.decode("utf-8")
     tok = extract_csrf_token(detail_page.data)
+    missing_status_update = client.post(
+        f"/eleves/{enr_cm2_1_id}",
+        data={"csrf_token": tok, "student_status_ids": []},
+        follow_redirects=True,
+    )
+    assert "au moins un statut" in missing_status_update.get_data(as_text=True)
 
     upd_resp = client.post(
         f"/eleves/{enr_cm2_1_id}",
@@ -302,6 +315,7 @@ def test_teacher_can_edit_assigned_class_student_records_and_enrollment_info(app
             "schooling_status": "6e année",
             "repeated_class_detail": "CM2 (2025-2026)",
             "observations": "État civil vérifié sur extrait de naissance",
+            "student_status_ids": [str(default_status_id)],
             "action": "save_and_next",
         },
         follow_redirects=False,

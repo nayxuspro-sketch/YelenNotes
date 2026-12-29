@@ -114,12 +114,28 @@ def test_student_record_is_created_unassigned_then_enrolled_by_matricule(app, cl
     enrollment_html = enrollment_page.get_data(as_text=True)
     assert matricule in enrollment_html
     assert "Awa" in enrollment_html
+    enrollment_token = extract_csrf_token(enrollment_page.data)
+    missing_status = client.post(
+        "/inscriptions",
+        data={
+            "csrf_token": enrollment_token,
+            "class_id": str(configured_school["cm2_id"]),
+            "unique_code": matricule,
+        },
+        follow_redirects=True,
+    )
+    assert "Choisissez au moins un statut" in missing_status.get_data(as_text=True)
+    with app.app_context():
+        assert ClassEnrollment.query.filter_by(student_id=student_id).count() == 0
+        from yelen_notes.services.student_status_service import ensure_default_student_statuses
+        default_status_id = ensure_default_student_statuses(1)[0].id
     enrolled = client.post(
         "/inscriptions",
         data={
-            "csrf_token": extract_csrf_token(enrollment_page.data),
+            "csrf_token": enrollment_token,
             "class_id": str(configured_school["cm2_id"]),
             "unique_code": matricule,
+            "student_status_ids": [str(default_status_id)],
         },
         follow_redirects=True,
     )
@@ -156,12 +172,16 @@ def test_same_student_cannot_be_assigned_to_two_classes_in_one_year(client, app,
         assert other_class.school_year_id == configured_school["year_id"]
 
     first_form = client.get(f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}")
+    with app.app_context():
+        from yelen_notes.services.student_status_service import ensure_default_student_statuses
+        default_status_id = ensure_default_student_statuses(1)[0].id
     first = client.post(
         "/inscriptions",
         data={
             "csrf_token": extract_csrf_token(first_form.data),
             "class_id": str(configured_school["cm2_id"]),
             "unique_code": matricule,
+            "student_status_ids": [str(default_status_id)],
         },
         follow_redirects=True,
     )

@@ -189,6 +189,7 @@ def transfer_import():
     establishment = _current_establishment()
     cycle_scope = _cycle_director_scope(current_user, establishment.id)
     destination_classes = _available_destination_classes(establishment.id, cycle_scope)
+    student_statuses = ensure_default_student_statuses(establishment.id)
     paths = current_app.config["RUNTIME_PATHS"]
     preview = None
 
@@ -236,6 +237,7 @@ def transfer_import():
                 "students/transfer_import.html",
                 establishment=establishment,
                 destination_classes=destination_classes,
+                student_statuses=student_statuses,
                 preview=preview,
                 expected_fingerprint=expected_fingerprint.strip(),
                 is_cycle_responsible=cycle_scope["is_cycle_responsible"],
@@ -256,6 +258,7 @@ def transfer_import():
                 target_class=target_class,
                 actor=current_user,
                 destination_establishment_id=establishment.id,
+                status_ids=request.form.getlist("student_status_ids"),
             )
             record_audit_log(
                 "STUDENT_TRANSFER_IMPORT",
@@ -292,6 +295,7 @@ def transfer_import():
         "students/transfer_import.html",
         establishment=establishment,
         destination_classes=destination_classes,
+        student_statuses=student_statuses,
         preview=preview,
         expected_fingerprint="",
         is_cycle_responsible=cycle_scope["is_cycle_responsible"],

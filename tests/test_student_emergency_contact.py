@@ -79,9 +79,17 @@ def test_emergency_contact_is_required_and_saved_with_multiposte(
         f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}"
     )
     csrf = re.search(r'<meta name="csrf-token" content="([^"]+)"', enrollment_page.get_data(as_text=True)).group(1)
+    with app.app_context():
+        from yelen_notes.services.student_status_service import ensure_default_student_statuses
+        default_status_id = ensure_default_student_statuses(1)[0].id
     response = client.post(
         "/inscriptions",
-        data={"csrf_token": csrf, "class_id": str(configured_school["cm2_id"]), "unique_code": matricule},
+        data={
+            "csrf_token": csrf,
+            "class_id": str(configured_school["cm2_id"]),
+            "unique_code": matricule,
+            "student_status_ids": [str(default_status_id)],
+        },
         follow_redirects=True,
     )
     assert response.status_code == 200

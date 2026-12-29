@@ -6,6 +6,7 @@ from datetime import date
 
 from yelen_notes.extensions import db
 from yelen_notes.models import AcademicClass, ClassEnrollment, Student, utcnow_naive
+from yelen_notes.services.student_status_service import replace_enrollment_student_statuses
 
 
 _UNSET = object()
@@ -584,6 +585,17 @@ def promote_or_repeat_students(
             counts["skipped_existing"] += 1
             continue
 
+        inherited_statuses = list(enrollment.student_statuses)
+        if not inherited_statuses:
+            raise StudentValidationError(
+                f"Attribuez au moins un statut à {enrollment.student.full_name} avant son passage d'année."
+            )
+        target_establishment_id = target_class.establishment_id or target_class.school_year.establishment_id or 1
+        if any(status.establishment_id != target_establishment_id for status in inherited_statuses):
+            raise StudentValidationError(
+                "Les statuts de l'inscription d'origine ne correspondent pas à l'établissement de la classe cible."
+            )
+
         repeated_info = enrollment.repeated_class_detail
         if clean_dec == "REDOUBLE":
             tag = f"{source_class.name} ({source_class.school_year.label})"
@@ -601,6 +613,8 @@ def promote_or_repeat_students(
         )
         current_roll += 1
         db.session.add(new_enr)
+        db.session.flush()
+        replace_enrollment_student_statuses(new_enr.id, inherited_statuses)
         counts["enrolled"] += 1
 
     db.session.flush()

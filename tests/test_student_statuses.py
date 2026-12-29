@@ -44,6 +44,22 @@ def test_default_catalog_supports_multiple_statuses_per_enrollment(app, configur
         assert {status.label for status in enrollment.student_statuses} == {"PDI", "Affecté"}
 
 
+def test_status_selection_is_required_when_enrolling_and_cannot_be_cleared(app, configured_school):
+    with app.app_context():
+        with pytest.raises(StudentStatusError, match="au moins un statut"):
+            validate_student_status_ids([], 1, require_at_least_one=True)
+        enrollment = create_and_enroll_student(
+            academic_class=db.session.get(AcademicClass, configured_school["cm2_id"]),
+            last_name="TESTSTATUS",
+            first_names="Élève",
+            sex="F",
+            birth_date=date(2016, 1, 1),
+        )
+        with pytest.raises(StudentStatusError, match="au moins un statut"):
+            replace_enrollment_student_statuses(enrollment.id, [])
+        db.session.rollback()
+
+
 def test_status_selection_rejects_other_establishment_and_new_inactive_status(app):
     with app.app_context():
         status = StudentStatus(establishment_id=1, label="Exonéré", display_order=1, is_active=False)
@@ -135,6 +151,23 @@ def test_new_student_status_can_be_created_as_mandatory_schooling(client, app, c
     enrollment_form = client.get(f"/inscriptions?class_id={configured_school['cm2_id']}&matricule={matricule}")
     assert "Scolarité obligatoire" in enrollment_form.get_data(as_text=True)
     enrollment_token = extract_csrf_token(enrollment_form.data)
+    form_html = enrollment_form.get_data(as_text=True)
+    assert "obligatoire, plusieurs choix possibles" in form_html
+    missing_status = client.post(
+        "/inscriptions",
+        data={
+            "csrf_token": enrollment_token,
+            "class_id": configured_school["cm2_id"],
+            "unique_code": matricule,
+        },
+        follow_redirects=True,
+    )
+    assert "Choisissez au moins un statut" in missing_status.get_data(as_text=True)
+    with app.app_context():
+        from yelen_notes.models import Student
+        student = Student.query.filter_by(last_name="TESTBLOCK").one()
+        assert student.enrollments == []
+
     enrolled = client.post(
         "/inscriptions",
         data={
