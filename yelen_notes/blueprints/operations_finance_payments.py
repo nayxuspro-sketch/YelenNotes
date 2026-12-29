@@ -246,6 +246,13 @@ def finance_schedules_manage():
         if not schedule_groups or schedule_groups[-1][0] != level_label:
             schedule_groups.append((level_label, []))
         schedule_groups[-1][1].append(schedule)
+    schedule_group_totals = {
+        level_label: sum(
+            (Decimal(str(schedule.amount_due)) for schedule in level_schedules if schedule.is_active),
+            Decimal("0.00"),
+        )
+        for level_label, level_schedules in schedule_groups
+    }
     paid_by_schedule: dict[int, Decimal] = {}
     if schedules:
         paid_rows = (
@@ -283,6 +290,7 @@ def finance_schedules_manage():
         categories=categories,
         schedules=schedules,
         schedule_groups=schedule_groups,
+        schedule_group_totals=schedule_group_totals,
         levels=levels,
         paid_by_schedule=paid_by_schedule,
         fee_category_totals=fee_category_totals,

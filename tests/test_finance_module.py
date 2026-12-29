@@ -718,6 +718,12 @@ def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_sch
                         category_id=category.id, name="Tranche CM2", academic_level="CM2",
                         amount_due=Decimal("2000")),
             FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
+                        category_id=category.id, name="Deuxième tranche CM2", academic_level="CM2",
+                        amount_due=Decimal("500")),
+            FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
+                        category_id=category.id, name="Tranche CM2 désactivée", academic_level="CM2",
+                        amount_due=Decimal("4000"), is_active=False),
+            FeeSchedule(establishment_id=1, school_year_id=configured_school["year_id"],
                         category_id=category.id, name="Tranche CE1", academic_level="CE1",
                         amount_due=Decimal("1500")),
         ])
@@ -729,6 +735,9 @@ def test_fee_schedules_are_grouped_by_academic_level(app, client, configured_sch
     cm2 = html.index("Niveau : CM2")
     assert all_levels < ce1 < cm2
     assert "Tranche sans niveau" in html and "Tranche CE1" in html and "Tranche CM2" in html
+    assert "Total à payer (tranches actives) : 1000,00 FCFA" in html
+    assert "Total à payer (tranches actives) : 1500,00 FCFA" in html
+    assert "Total à payer (tranches actives) : 2500,00 FCFA" in html
 
 
 def test_payment_report_filters_school_year_and_inclusive_date_range(app, client, configured_school, monkeypatch):
