@@ -445,19 +445,21 @@ def student_payment_receipt(payment_id: int):
     receipt = payment.receipt
     receipt_lines = list(receipt.payments) if receipt else [payment]
     receipt_lines.sort(key=lambda line: (line.fee_category_name_snapshot.lower(), line.fee_name_snapshot.lower(), line.id))
+    schedules = applicable_fee_schedules(enrollment, include_inactive=True)
     line_rows = []
-    seen_schedule_ids = set()
     receipt_total_due = Decimal("0.00")
     receipt_total_paid = Decimal("0.00")
     receipt_total_remaining = Decimal("0.00")
     paid_by_schedule_at_receipt = {}
-    if receipt and receipt_lines:
+    due_snapshot_by_schedule_at_receipt = {}
+    if receipt and schedules:
+        schedule_ids = {schedule.id for schedule in schedules}
         paid_rows = (
             db.session.query(StudentPayment.fee_schedule_id, db.func.sum(StudentPayment.amount))
             .join(StudentPaymentReceipt, StudentPaymentReceipt.id == StudentPayment.receipt_id)
             .filter(
                 StudentPayment.enrollment_id == enrollment.id,
-                StudentPayment.fee_schedule_id.in_({line.fee_schedule_id for line in receipt_lines}),
+                StudentPayment.fee_schedule_id.in_(schedule_ids),
                 StudentPaymentReceipt.id <= receipt.id,
             )
             .group_by(StudentPayment.fee_schedule_id)
@@ -466,26 +468,41 @@ def student_payment_receipt(payment_id: int):
         paid_by_schedule_at_receipt = {
             schedule_id: Decimal(str(paid_amount or 0)) for schedule_id, paid_amount in paid_rows
         }
-    for line in receipt_lines:
-        line_due = Decimal(str(line.amount_due_snapshot))
+        snapshot_rows = (
+            StudentPayment.query.join(StudentPaymentReceipt, StudentPaymentReceipt.id == StudentPayment.receipt_id)
+            .filter(
+                StudentPayment.enrollment_id == enrollment.id,
+                StudentPayment.fee_schedule_id.in_(schedule_ids),
+                StudentPaymentReceipt.id <= receipt.id,
+            )
+            .order_by(StudentPayment.id)
+            .all()
+        )
+        for paid_line in snapshot_rows:
+            due_snapshot_by_schedule_at_receipt[paid_line.fee_schedule_id] = Decimal(
+                str(paid_line.amount_due_snapshot)
+            )
+    for schedule in schedules:
+        line_due = due_snapshot_by_schedule_at_receipt.get(
+            schedule.id, Decimal(str(schedule.amount_due))
+        )
         line_paid = (
-            paid_by_schedule_at_receipt.get(line.fee_schedule_id, Decimal("0.00"))
+            paid_by_schedule_at_receipt.get(schedule.id, Decimal("0.00"))
             if receipt
-            else total_paid_for_schedule(enrollment.id, line.fee_schedule_id)
+            else total_paid_for_schedule(enrollment.id, schedule.id)
         )
         line_remaining = max(Decimal("0.00"), line_due - line_paid)
         line_rows.append({
-            "payment": line,
+            "schedule": schedule,
+            "category_name": schedule.category.name,
             "due": line_due,
             "paid": line_paid,
             "remaining": line_remaining,
             "status": "Soldé" if line_remaining <= 0 else "En cours" if line_paid > 0 else "Non payé",
         })
-        if line.fee_schedule_id not in seen_schedule_ids:
-            receipt_total_due += line_due
-            receipt_total_paid += line_paid
-            receipt_total_remaining += line_remaining
-            seen_schedule_ids.add(line.fee_schedule_id)
+        receipt_total_due += line_due
+        receipt_total_paid += line_paid
+        receipt_total_remaining += line_remaining
     receipt_amount = sum((Decimal(str(line.amount)) for line in receipt_lines), Decimal("0.00"))
     assigned_statuses = [link.status.label for link in enrollment.student_status_links]
     qr = qrcode.make(enrollment.student.unique_code)

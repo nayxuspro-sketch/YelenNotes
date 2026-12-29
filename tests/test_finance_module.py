@@ -225,7 +225,8 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "OviCloud Notes — Logiciel de gestion scolaire" in receipt_html
     assert "Imprimé par Admin Test" in receipt_html
     assert ".receipt-signature b{margin-top:64px" in receipt_html
-    assert ".receipt-signature b{margin-top:48px" in receipt_html
+    assert ".receipt-signature b{margin-top:17px" in receipt_html
+    assert "@page{size:A5 landscape;margin:6mm}" in receipt_html
     assert "École Primaire Publique de Tanghin" in receipt_html
     assert ".receipt-paid-hero" in receipt_html and "MONTANT ENCAISSÉ SUR CE REÇU" in receipt_html
     assert ".receipt-school h1{margin:0 0 5px;font-size:22px;font-weight:900" in receipt_html
@@ -470,7 +471,8 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
         tuition = FinanceCategory(establishment_id=1, name="Scolarité", is_schooling=True)
         canteen = FinanceCategory(establishment_id=1, name="Cantine", is_schooling=False)
         ape = FinanceCategory(establishment_id=1, name="Cotisation APE", is_schooling=False)
-        db.session.add_all([tuition, canteen, ape])
+        extras = FinanceCategory(establishment_id=1, name="Frais annexes", is_schooling=False)
+        db.session.add_all([tuition, canteen, ape, extras])
         db.session.flush()
         schedules = [
             FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
@@ -479,6 +481,8 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
                         category_id=canteen.id, name="Cantine novembre", academic_level="CM2", amount_due=Decimal("3000")),
             FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
                         category_id=ape.id, name="Cotisation annuelle", academic_level="CM2", amount_due=Decimal("2000")),
+            FeeSchedule(establishment_id=1, school_year_id=enrollment.academic_class.school_year_id,
+                        category_id=extras.id, name="Assurance scolaire", academic_level="CM2", amount_due=Decimal("2500")),
         ]
         db.session.add_all(schedules)
         db.session.commit()
@@ -492,31 +496,40 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
         data={
             "csrf_token": token,
             "enrollment_id": enrollment_id,
-            "fee_schedule_ids": [schedule_ids[0], schedule_ids[1], schedule_ids[2]],
+            "fee_schedule_ids": schedule_ids,
             f"payment_amount_{schedule_ids[0]}": "10000",
             f"payment_amount_{schedule_ids[1]}": "3000",
-            f"payment_amount_{schedule_ids[2]}": "0",
+            f"payment_amount_{schedule_ids[2]}": "1000",
+            f"payment_amount_{schedule_ids[3]}": "0",
             "payment_date": "2026-11-25",
             "payment_method": "Mobile Money",
-            "due_date": "",
+            "due_date": "2026-12-25",
         },
     )
     assert response.status_code == 302
     receipt_page = client.get(response.headers["Location"])
     receipt_html = receipt_page.get_data(as_text=True)
     assert receipt_page.status_code == 200
-    assert "Scolarité — Scolarité CM2" in receipt_html
-    assert "Cantine — Cantine novembre" in receipt_html
-    assert "Cotisation APE" not in receipt_html
-    assert "13000" in "".join(character for character in receipt_html if character.isdigit())
+    assert "Scolarité" in receipt_html and "Scolarité CM2" in receipt_html
+    assert "Cantine" in receipt_html and "Cantine novembre" in receipt_html
+    assert "Cotisation APE" in receipt_html and "Cotisation annuelle" in receipt_html
+    assert "Assurance scolaire" in receipt_html
+    assert '<table class="receipt-breakdown">' in receipt_html, receipt_html[:5000]
+    assert "Soldé" in receipt_html and "En cours" in receipt_html and "Non payé" in receipt_html
+    breakdown_start = receipt_html.index('<table class="receipt-breakdown">')
+    breakdown_end = receipt_html.index("</table>", breakdown_start)
+    breakdown = receipt_html[breakdown_start:breakdown_end]
+    assert "17500,00" in breakdown
+    assert "14000,00" in breakdown
+    assert "3500,00" in breakdown
 
     with app.app_context():
         payments = StudentPayment.query.filter_by(enrollment_id=enrollment_id).order_by(StudentPayment.id).all()
-        assert len(payments) == 2
+        assert len(payments) == 3
         assert payments[0].receipt_id == payments[1].receipt_id
         receipt = db.session.get(StudentPaymentReceipt, payments[0].receipt_id)
         assert receipt.receipt_number.startswith("REC-2026-")
-        assert len(receipt.payments) == 2
+        assert len(receipt.payments) == 3
         payment_id = payments[0].id
         receipt_number = receipt.receipt_number
 
@@ -524,7 +537,7 @@ def test_multiple_fee_lines_are_saved_and_printed_on_one_receipt(app, client, co
         "/comptabilite", query_string={"receipt_search": receipt_number}
     ).get_data(as_text=True)
     assert accounting_html.count('/comptabilite/recu/') == 2
-    assert "2 ligne(s)" in accounting_html
+    assert "3 ligne(s)" in accounting_html
     assert "Imprimer" in accounting_html
     assert receipt_number in accounting_html
     printable_receipt = client.get(f"/comptabilite/recu/{payment_id}?print=1")
