@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.61 — liaison des titulaires aux comptes enseignants réseau
+
+- Le champ « Compte enseignant lié » reconnaît les comptes au rôle enseignant classique ainsi que les rôles enseignant primaire et enseignant secondaire du réseau.
+- La sélection et la validation vérifient le rôle actif et l’appartenance au même établissement; un compte déjà lié à un autre titulaire reste indisponible.
+- Pour désigner un titulaire de classe primaire, un compte réservé uniquement au secondaire est refusé.
+- Le formulaire précise les critères d’éligibilité des comptes proposés.
+
+La release Windows v1.8.61 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.

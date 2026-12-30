@@ -39,7 +39,7 @@
                             <option value="">— Aucun compte lié —</option>
                             {% for account in teacher_accounts %}<option value="{{ account.id }}">{{ account.full_name }} · {{ account.username }}</option>{% endfor %}
                         </select>
-                        <div class="form-text">La classe est déduite des classes affectées à ce compte enseignant.</div>
+                        <div class="form-text">Comptes actifs enseignants de cet établissement, non encore liés. Les rôles enseignant primaire et secondaire du réseau sont reconnus; pour un titulaire de classe, le compte doit aussi être compatible avec le primaire. La classe est déduite des classes affectées au compte.</div>
                     </div>
                     <div class="form-check border rounded px-3 py-2 mb-3">
                         <input class="form-check-input" type="checkbox" id="new-is-class-titular" name="is_class_titular" value="1">

@@ -2,7 +2,14 @@ import json
 
 from conftest import extract_csrf_token
 from yelen_notes.extensions import db
-from yelen_notes.models import EstablishmentSettings, Titulaire
+from yelen_notes.models import (
+    EstablishmentSettings,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+    Role,
+    Titulaire,
+    User,
+    UserRole,
+)
 
 
 def _login_admin(client):
@@ -79,6 +86,51 @@ def test_titulars_can_be_created_and_updated_with_multiple_cycles(app, client, c
         assert titulaire.sex == "H"
         assert json.loads(titulaire.cycle_names_json) == ["Primaire"]
         assert titulaire.is_active is False
+
+
+def test_primary_network_teacher_account_can_be_linked_as_titular(app, client, configured_school):
+    with app.app_context():
+        settings = EstablishmentSettings.get_singleton()
+        settings.educational_cycles_json = '["primaire"]'
+        network_teacher = User(
+            username="jacques.lompo",
+            full_name="LOMPO Jacques",
+            role=ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+            establishment_id=1,
+            is_active=True,
+        )
+        network_teacher.set_password("JacquesPass2026!")
+        db.session.add(network_teacher)
+        db.session.flush()
+        role = Role.query.filter_by(code=ROLE_ENSEIGNANT_PRIMAIRE_RESEAU).one()
+        db.session.add(UserRole(user_id=network_teacher.id, role_id=role.id))
+        db.session.commit()
+        network_teacher_id = network_teacher.id
+
+    assert _login_admin(client).status_code == 200
+    page = client.get("/titulaires")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "LOMPO Jacques · jacques.lompo" in html
+    assert "rôles enseignant primaire et secondaire du réseau sont reconnus" in html
+
+    response = client.post(
+        "/titulaires",
+        data={
+            "csrf_token": extract_csrf_token(page.data),
+            "full_name": "LOMPO Jacques",
+            "sex": "H",
+            "cycle_names": ["Primaire"],
+            "user_id": str(network_teacher_id),
+            "is_class_titular": "1",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    with app.app_context():
+        titulaire = Titulaire.query.filter_by(full_name="LOMPO Jacques").one()
+        assert titulaire.user_id == network_teacher_id
+        assert titulaire.is_class_titular is True
 
 
 def test_class_titular_flag_is_restricted_to_primary_cycle(app, client, configured_school):
