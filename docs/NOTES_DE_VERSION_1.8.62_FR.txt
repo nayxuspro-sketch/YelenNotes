@@ -1,0 +1,6 @@
+OviCloud Notes v1.8.62 — alignement du reçu à l’impression
+
+- La référence, le titre et la date d’émission restent à droite de l’en-tête lors de l’impression du reçu A5 paysage, comme dans l’aperçu de l’application.
+- La règle responsive réservant une ligne entière au bloc de référence est désormais limitée à l’affichage écran; elle ne décale plus le bloc sur papier et préserve l’espace vertical des informations du reçu.
+
+La release Windows v1.8.62 est destinée à mettre à jour une installation existante compatible, pas à effectuer une nouvelle installation. Avant son application, effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application. La publication de l’asset signé dépend de la réussite du build Windows, de la suite de tests et du workflow protégé de publication.
