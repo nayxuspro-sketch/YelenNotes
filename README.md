@@ -12,7 +12,7 @@
 
 **Application web locale, hors ligne et portable de gestion et de calcul des notes scolaires pour les écoles primaires du Burkina Faso.**
 
-Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.59** améliore les reçus de paiement : toutes les rubriques applicables affichent leur statut et le reste à payer cumule les rubriques non soldées. Le reçu est mis en page pour l’impression A5 paysage. L’asset Windows signé `ovicloud-update-v1.8.59.zip`, une fois publié, met à jour une installation existante compatible; vérifiez sa signature dans l’application et effectuez une sauvegarde vérifiée avant l’installation. Ce n’est pas un installeur vierge. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md); pour les détails du transfert et de sa portée, consultez le [guide du passeport scolaire](docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md); pour la migration compatible des clés de licence, suivez la [procédure de rotation](docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md).
+Le nom commercial est désormais **OviCloud Notes**. Les chemins, identifiants de licence, dépôt technique et noms de fichiers historiques `YelenNotes.exe` / `YELEN-NOTES` restent inchangés pour préserver la compatibilité des installations existantes. La version **v1.8.60** aligne le lieu, la date et le bloc du signataire à droite, au bas du reçu A5 paysage, avec un espace dédié à la signature. L’asset Windows signé `ovicloud-update-v1.8.60.zip`, une fois publié, met à jour une installation existante compatible; vérifiez sa signature dans l’application et effectuez une sauvegarde vérifiée avant l’installation. Ce n’est pas un installeur vierge. Pour une première installation chez une école, suivez le [guide de déploiement](docs/GUIDE_INSTALLATION_DEPLOIEMENT_FR.md); pour les détails du transfert et de sa portée, consultez le [guide du passeport scolaire](docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md); pour la migration compatible des clés de licence, suivez la [procédure de rotation](docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md).
 
 Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges_Yelen_Notes.md), à l'[Architecture technique](docs/references/Architecture_technique_Yelen_Notes.md) et au [Dossier de conception validé](docs/conception/01_modele_donnees_calculs_securite_maquettes.md).
 
@@ -30,6 +30,7 @@ Conçue conformément au [Cahier des charges](docs/references/Cahier_des_charges
 - **États officiels imprimables (ReportLab PDF A4 & OpenPyXL Excel) :** relevés de notes, classements par ordre de mérite (périodiques et annuels), bulletins scolaires périodiques et annuels (individuels, par sélection ou classe entière) avec aperçu avant impression et historisation pluriannuelle de la direction et du titulariat. Depuis la v1.8.44, le bloc du signataire au post-primaire/secondaire réserve une zone manuscrite entre son titre et son nom.
 - **Passeport scolaire sécurisé (v1.8.45) :** transfert interétablissements hors ligne, signé et chiffré, limité à l’identité minimale, aux inscriptions et aux résultats des années clôturées. L’établissement d’accueil vérifie séparément l’empreinte source, examine le contenu et accepte manuellement; l’historique reste en lecture seule et n’affecte pas les calculs locaux.
 - **Statuts d’inscription obligatoires (v1.8.57) :** chaque nouvelle inscription doit avoir au moins un statut; les imports et passages d’année préservent cette exigence.
+- **Reçu de paiement (v1.8.60) :** lieu, date et bloc du signataire alignés à droite au bas du reçu A5 paysage; espace manuscrit réservé pour la signature.
 - **Reçu de paiement (v1.8.59) :** affiche toutes les rubriques applicables avec leur statut; le solde global additionne seulement les restes dus. Mise en page optimisée pour le format A5 paysage.
 - **Fiche des tranches de frais (v1.8.58) :** regroupe les tranches actives par niveau et affiche un total à payer par groupe sur la fiche imprimable.
 - **Fiche des tranches de frais (v1.8.56) :** impression en format paysage des colonnes tranche, catégorie, niveau, montant et échéance initiale.
@@ -140,6 +141,7 @@ Pour une installation multiposte centralisée, installez le programme uniquement
 - [Notes de version v1.8.51](docs/NOTES_DE_VERSION_1.8.51_FR.txt)
 - [Notes de version v1.8.52](docs/NOTES_DE_VERSION_1.8.52_FR.txt)
 - [Notes de version v1.8.53](docs/NOTES_DE_VERSION_1.8.53_FR.txt)
+- [Notes de version v1.8.60](docs/NOTES_DE_VERSION_1.8.60_FR.txt)
 - [Notes de version v1.8.59](docs/NOTES_DE_VERSION_1.8.59_FR.txt)
 - [Notes de version v1.8.58](docs/NOTES_DE_VERSION_1.8.58_FR.txt)
 - [Notes de version v1.8.57](docs/NOTES_DE_VERSION_1.8.57_FR.txt)

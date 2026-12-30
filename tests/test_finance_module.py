@@ -224,8 +224,11 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "data:image/png;base64," in receipt_html
     assert "OviCloud Notes — Logiciel de gestion scolaire" in receipt_html
     assert "Imprimé par Admin Test" in receipt_html
-    assert ".receipt-signature b{margin-top:64px" in receipt_html
-    assert ".receipt-signature b{margin-top:17px" in receipt_html
+    assert "class=\"receipt-signature-place-date\"" in receipt_html
+    assert "class=\"receipt-signature-title\"" in receipt_html
+    assert "class=\"receipt-signature-name\"" in receipt_html
+    assert ".receipt-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:auto" in receipt_html
+    assert "min-height:136mm" in receipt_html
     assert "@page{size:A5 landscape;margin:6mm}" in receipt_html
     assert "École Primaire Publique de Tanghin" in receipt_html
     assert ".receipt-paid-hero" in receipt_html and "MONTANT ENCAISSÉ SUR CE REÇU" in receipt_html
