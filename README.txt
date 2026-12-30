@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.62
+Écoles primaires du Burkina Faso — Version 1.8.63
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La version v1.8.62 corrige l’impression du reçu A5 paysage : la référence reste à droite de l’en-tête, comme dans l’aperçu, afin de préserver la place du contenu. Elle conserve la prise en charge des comptes enseignants classiques ou réseau pour les titulaires; pour une classe primaire, seuls les comptes compatibles avec le primaire peuvent être liés. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.62.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La version v1.8.63 place le lieu, la date et le bloc signataire immédiatement sous le total du reçu, afin de les garder près des montants et d’éviter qu’ils soient repoussés en bas ou sur la page suivante. Elle conserve la référence à droite de l’en-tête à l’impression et la prise en charge des comptes enseignants classiques ou réseau pour les titulaires. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.63.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)

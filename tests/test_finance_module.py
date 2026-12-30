@@ -227,7 +227,9 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert "class=\"receipt-signature-place-date\"" in receipt_html
     assert "class=\"receipt-signature-title\"" in receipt_html
     assert "class=\"receipt-signature-name\"" in receipt_html
-    assert ".receipt-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:auto" in receipt_html
+    assert ".receipt-signature-row{display:flex;justify-content:flex-end;margin:0;break-inside:avoid;page-break-inside:avoid}" in receipt_html
+    assert ".receipt-footer{display:flex;justify-content:flex-start;align-items:flex-end;gap:16px;margin-top:6px;padding-top:0;border-top:0}" in receipt_html
+    assert receipt_html.index("</table>") < receipt_html.index('class="receipt-signature-row"')
     assert "min-height:136mm" in receipt_html
     assert "@page{size:A5 landscape;margin:6mm}" in receipt_html
     assert "@media screen and (max-width:700px)" in receipt_html
