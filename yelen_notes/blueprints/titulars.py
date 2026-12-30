@@ -8,7 +8,15 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 from flask_login import current_user
 
 from yelen_notes.extensions import db
-from yelen_notes.models import EstablishmentSettings, ROLE_ENSEIGNANT, Titulaire, TitulaireCycle, User
+from yelen_notes.models import (
+    EstablishmentSettings,
+    ROLE_ENSEIGNANT,
+    ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+    ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+    Titulaire,
+    TitulaireCycle,
+    User,
+)
 from yelen_notes.security import (
     get_current_establishment_id,
     has_permission,
@@ -21,6 +29,28 @@ from yelen_notes.services.cycle_registry import ensure_educational_cycle
 
 
 titulars_bp = Blueprint("titulars", __name__)
+
+
+TEACHER_ROLE_CODES = frozenset(
+    {
+        ROLE_ENSEIGNANT,
+        ROLE_ENSEIGNANT_PRIMAIRE_RESEAU,
+        ROLE_ENSEIGNANT_SECONDAIRE_RESEAU,
+    }
+)
+
+
+def _is_eligible_teacher_account(user: User, *, is_class_titular: bool = False) -> bool:
+    """Accepte les rôles enseignant standards et réseau actifs.
+
+    Un titulaire de classe primaire ne peut pas être lié à un compte réservé
+    exclusivement à l'enseignement secondaire.
+    """
+    role_codes = user.active_role_codes
+    eligible_codes = TEACHER_ROLE_CODES
+    if is_class_titular:
+        eligible_codes = eligible_codes - {ROLE_ENSEIGNANT_SECONDAIRE_RESEAU}
+    return bool(role_codes & eligible_codes)
 
 
 def _get_titulaire_or_404(titulaire_id: int) -> Titulaire:
@@ -65,11 +95,15 @@ def _validate_teacher_link(
         teacher = User.query.filter_by(
             id=user_id,
             establishment_id=establishment_id,
-            role=ROLE_ENSEIGNANT,
             is_active=True,
         ).first()
-        if teacher is None:
-            errors.append("Le compte sélectionné doit être un enseignant actif du même établissement.")
+        if teacher is None or not _is_eligible_teacher_account(
+            teacher,
+            is_class_titular=is_class_titular,
+        ):
+            errors.append(
+                "Le compte sélectionné doit être un compte enseignant actif compatible du même établissement."
+            )
         duplicate = Titulaire.query.filter(
             Titulaire.user_id == user_id,
             Titulaire.id != (titulaire_id or -1),
@@ -87,11 +121,13 @@ def _render_titulars(establishment_id: int, can_create: bool, can_update: bool):
         .all()
     )
     linked_user_ids = {titulaire.user_id for titulaire in titulars if titulaire.user_id is not None}
-    teacher_accounts = (
-        User.query.filter_by(establishment_id=establishment_id, role=ROLE_ENSEIGNANT, is_active=True)
+    teacher_accounts = [
+        user
+        for user in User.query.filter_by(establishment_id=establishment_id, is_active=True)
         .order_by(User.full_name, User.id)
         .all()
-    )
+        if _is_eligible_teacher_account(user)
+    ]
     titular_rows = []
     for titulaire in titulars:
         selected_cycles = sorted(
