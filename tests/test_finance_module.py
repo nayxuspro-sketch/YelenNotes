@@ -230,6 +230,8 @@ def test_finance_views_and_printable_receipt_render_for_network_license(app, cli
     assert ".receipt-footer{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-top:auto" in receipt_html
     assert "min-height:136mm" in receipt_html
     assert "@page{size:A5 landscape;margin:6mm}" in receipt_html
+    assert "@media screen and (max-width:700px)" in receipt_html
+    assert ".receipt-number-box{grid-column:auto;padding:5px 7px;border-radius:5px}" in receipt_html
     assert "École Primaire Publique de Tanghin" in receipt_html
     assert ".receipt-paid-hero" in receipt_html and "MONTANT ENCAISSÉ SUR CE REÇU" in receipt_html
     assert ".receipt-school h1{margin:0 0 5px;font-size:22px;font-weight:900" in receipt_html
