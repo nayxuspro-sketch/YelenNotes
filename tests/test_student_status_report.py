@@ -78,10 +78,10 @@ def test_student_status_report_groups_active_enrollments_by_year_class_status_an
     html = response.get_data(as_text=True)
     assert "État par statut d'élève" in html
     assert "Année scolaire 2026-2027" in html
-    assert "Un élève peut avoir plusieurs statuts" in html
-    assert "Classe CM2 A" in html and "Classe CE1" in html
+    assert "un élève peut porter plusieurs statuts" in html
+    assert "CM2 A" in html and "CE1" in html
     assert "Synthèse annuelle par statut" in html
-    assert "Exporter Excel (.xlsx)" in html
+    assert "Exporter Excel" in html
 
     export_response = client.get(
         f"/eleves/etat-par-statut/excel?year_id={configured_school['year_id']}"
@@ -119,8 +119,8 @@ def test_student_status_report_respects_teacher_class_scope_and_rejects_other_ye
     response = client.get(f"/eleves/etat-par-statut?year_id={configured_school['year_id']}")
     assert response.status_code == 200
     html = response.get_data(as_text=True)
-    assert "Classe CM2 A" in html
-    assert "Classe CE1" not in html
+    assert "CM2 A" in html
+    assert "CE1" not in html
 
     forbidden = client.get("/eleves/etat-par-statut?year_id=999999")
     assert forbidden.status_code == 403

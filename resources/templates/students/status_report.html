@@ -2,99 +2,150 @@
 {% from "components/ui.html" import icon %}
 {% block title %}État par statut d'élève{% endblock %}
 {% block content %}
-<div class="container-fluid py-3 student-status-report">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3 no-print">
+<div class="container-fluid py-3 status-report-page">
+  <div class="page-toolbar d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3 no-print">
     <div>
+      <div class="page-eyebrow">VIE SCOLAIRE <span>/</span> STATISTIQUES</div>
       <h1 class="yn-page-title mb-1">État par statut d'élève</h1>
-      <p class="text-muted small mb-0">Effectifs par classe, statut et genre pour l'année scolaire sélectionnée.</p>
+      <p class="page-subtitle mb-0">Une lecture claire des effectifs par classe, statut et genre.</p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      {% if selected_year %}<button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche</button>{% endif %}
-      {% if selected_year and can_export %}
-      <a class="btn btn-sm btn-primary" href="{{ url_for('students.student_status_report_excel', year_id=selected_year.id) }}">{{ icon('download', 15) }} Exporter Excel (.xlsx)</a>
-      {% endif %}
+    {% if selected_year %}
+    <div class="d-flex flex-wrap gap-2 report-actions">
+      <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche</button>
+      {% if can_export %}<a class="btn btn-sm btn-primary" href="{{ url_for('students.student_status_report_excel', year_id=selected_year.id) }}">{{ icon('download', 15) }} Exporter Excel</a>{% endif %}
     </div>
+    {% endif %}
   </div>
 
   {% if years %}
-  <form method="get" class="card mb-3 no-print">
-    <div class="card-body d-flex flex-wrap align-items-end gap-2 py-2">
-      <div style="min-width:240px;max-width:380px" class="flex-grow-1">
-        <label for="status-report-year" class="form-label fw-semibold mb-1">Année scolaire</label>
-        <select id="status-report-year" name="year_id" class="form-select form-select-sm">
-          {% for year in years %}<option value="{{ year.id }}" {% if selected_year and selected_year.id == year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
-        </select>
-      </div>
-      <button class="btn btn-sm btn-outline-primary">Afficher</button>
-    </div>
+  <form method="get" class="year-filter no-print">
+    <div class="filter-icon">{{ icon('calendar', 17) }}</div>
+    <div class="filter-copy"><label for="status-report-year">Année scolaire</label><span>Sélectionnez l’année à consulter</span></div>
+    <select id="status-report-year" name="year_id" class="form-select form-select-sm">
+      {% for year in years %}<option value="{{ year.id }}" {% if selected_year and selected_year.id == year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-sm btn-dark" type="submit">Afficher l’état {{ icon('arrow-right', 14) }}</button>
   </form>
   {% endif %}
 
   {% if selected_year and report %}
-  <section class="status-report-paper">
-    <header class="report-heading">
-      <div class="report-school">{{ settings.school_name or "Établissement scolaire" }}</div>
-      <h2>ÉTAT PAR STATUT D'ÉLÈVE</h2>
-      <div>Année scolaire {{ selected_year.label }}</div>
-      <div class="report-scope">Effectifs actifs des classes accessibles à votre compte</div>
+  <main class="report-sheet">
+    <header class="report-masthead">
+      <div class="school-lockup">
+        {% if settings.logo_filename %}<img class="school-mark" src="{{ url_for('settings.school_logo') }}" alt="Logo de l’établissement">{% else %}<div class="school-mark school-mark-placeholder">YN</div>{% endif %}
+        <div class="school-copy">
+          <div class="document-eyebrow">DOCUMENT DE PILOTAGE SCOLAIRE</div>
+          <div class="school-name">{{ settings.school_name or "Établissement scolaire" }}</div>
+        </div>
+      </div>
+      <div class="document-title">
+        <div class="title-symbol">{{ icon('users', 19) }}</div>
+        <div><h2>État par statut d'élève</h2><p>Répartition des inscriptions actives</p></div>
+      </div>
+      <div class="year-stamp"><span>ANNÉE SCOLAIRE</span><strong>{{ selected_year.label }}</strong></div>
     </header>
 
-    <div class="alert alert-info py-2 small report-note">
-      Un élève peut avoir plusieurs statuts. Il est compté dans chacun de ses statuts : les totaux par statut peuvent donc se chevaucher. L’effectif unique de chaque classe et de l’année est indiqué séparément.
+    <section class="overview-grid" aria-label="Effectif unique de l'année">
+      <article class="overview-card overview-total">
+        <span class="overview-icon">{{ icon('users', 18) }}</span>
+        <div><span class="overview-label">EFFECTIF UNIQUE</span><strong>{{ report.unique_year_total.total }}</strong><small>élèves actifs</small></div>
+      </article>
+      <article class="overview-card overview-girls">
+        <span class="overview-icon">F</span>
+        <div><span class="overview-label">FILLES</span><strong>{{ report.unique_year_total.F }}</strong><small>{% if report.unique_year_total.total %}{{ (report.unique_year_total.F * 100 / report.unique_year_total.total)|round(1) }} % de l’effectif{% else %}aucune inscription active{% endif %}</small></div>
+      </article>
+      <article class="overview-card overview-boys">
+        <span class="overview-icon">M</span>
+        <div><span class="overview-label">GARÇONS</span><strong>{{ report.unique_year_total.M }}</strong><small>{% if report.unique_year_total.total %}{{ (report.unique_year_total.M * 100 / report.unique_year_total.total)|round(1) }} % de l’effectif{% else %}aucune inscription active{% endif %}</small></div>
+      </article>
+      <article class="overview-card overview-classes">
+        <span class="overview-icon">{{ icon('layout-grid', 18) }}</span>
+        <div><span class="overview-label">CLASSES ACCESSIBLES</span><strong>{{ classes|length }}</strong><small>dans votre périmètre</small></div>
+      </article>
+    </section>
+
+    <div class="method-note">
+      <span class="note-icon">{{ icon('info', 16) }}</span>
+      <p><strong>À savoir :</strong> un élève peut porter plusieurs statuts et sera alors compté dans chacun d’eux. Les totaux par statut peuvent se chevaucher; l’effectif unique de chaque classe et de l’année est calculé séparément.</p>
     </div>
 
     {% for section in report.class_sections %}
-    <section class="class-section">
-      <h3>Classe {{ section.academic_class.name }} <small>· {{ selected_year.label }}</small></h3>
+    <section class="class-panel">
+      <header class="class-panel-head">
+        <div class="class-ident">
+          <span class="class-index">{{ '%02d'|format(loop.index) }}</span>
+          <div><span class="class-kicker">DÉTAIL PAR CLASSE</span><h3>{{ section.academic_class.name }}</h3>{% if section.academic_class.level_label %}<span class="class-level">{{ section.academic_class.level_label }}</span>{% endif %}</div>
+        </div>
+        <div class="class-counts" aria-label="Effectif unique de la classe">
+          <span class="mini-count girl-count"><i>F</i>{{ section.unique_counts.F }}</span>
+          <span class="mini-count boy-count"><i>M</i>{{ section.unique_counts.M }}</span>
+          <span class="class-total"><small>TOTAL</small><strong>{{ section.unique_counts.total }}</strong></span>
+        </div>
+      </header>
+
       {% if section.rows %}
       <div class="table-responsive">
-        <table class="table table-sm table-bordered align-middle status-table">
-          <thead><tr><th>Statut de l'élève</th><th>Filles</th><th>Garçons</th><th>Total du statut</th></tr></thead>
+        <table class="table status-table align-middle mb-0">
+          <thead><tr><th scope="col">Statut de l’élève</th><th scope="col" class="number-col">Filles</th><th scope="col" class="number-col">Garçons</th><th scope="col" class="number-col">Total du statut</th></tr></thead>
           <tbody>
             {% for row in section.rows %}
             <tr>
-              <td>{{ row.status.label }}{% if not row.status.is_active %} <span class="badge text-bg-secondary">inactif</span>{% endif %}</td>
-              <td>{{ row.F }}</td><td>{{ row.M }}</td><td class="fw-semibold">{{ row.total }}</td>
+              <td><span class="status-dot" aria-hidden="true"></span><span class="status-name">{{ row.status.label }}</span>{% if not row.status.is_active %}<span class="inactive-tag">inactif</span>{% endif %}</td>
+              <td class="number-col girl-value">{{ row.F }}</td>
+              <td class="number-col boy-value">{{ row.M }}</td>
+              <td class="number-col"><div class="status-total-cell"><strong>{{ row.total }}</strong><span class="count-track"><i style="width:{{ (row.total * 100 / section.unique_counts.total)|round(0) if section.unique_counts.total else 0 }}%"></i></span></div></td>
             </tr>
             {% endfor %}
-            <tr class="unique-total"><th>Effectif unique de la classe</th><th>{{ section.unique_counts.F }}</th><th>{{ section.unique_counts.M }}</th><th>{{ section.unique_counts.total }}</th></tr>
           </tbody>
+          <tfoot><tr><th>Effectif unique de la classe</th><th class="number-col">{{ section.unique_counts.F }}</th><th class="number-col">{{ section.unique_counts.M }}</th><th class="number-col">{{ section.unique_counts.total }}</th></tr></tfoot>
         </table>
       </div>
-      {% else %}<p class="text-muted small">Aucun statut configuré pour cet établissement.</p>{% endif %}
+      {% else %}<div class="empty-status">Aucun statut configuré pour cet établissement.</div>{% endif %}
     </section>
     {% else %}
-    <div class="alert alert-secondary">Aucune classe n'est accessible pour cette année scolaire.</div>
+    <div class="empty-report">{{ icon('layers', 20) }}<strong>Aucune classe accessible</strong><span>Il n’y a pas de classe à afficher pour cette année et ce compte.</span></div>
     {% endfor %}
 
-    <section class="year-summary">
-      <h3>Synthèse annuelle par statut</h3>
+    <section class="annual-panel">
+      <header class="annual-head">
+        <div><span class="class-kicker">VUE D’ENSEMBLE</span><h3>Synthèse annuelle par statut</h3><p>Somme des effectifs des classes accessibles, statut par statut.</p></div>
+        <span class="annual-year">{{ selected_year.label }}</span>
+      </header>
       <div class="table-responsive">
-        <table class="table table-sm table-bordered align-middle status-table">
-          <thead><tr><th>Statut de l'élève</th><th>Filles</th><th>Garçons</th><th>Total du statut</th></tr></thead>
+        <table class="table status-table annual-table align-middle mb-0">
+          <thead><tr><th scope="col">Statut de l’élève</th><th scope="col" class="number-col">Filles</th><th scope="col" class="number-col">Garçons</th><th scope="col" class="number-col">Total du statut</th></tr></thead>
           <tbody>
             {% for row in report.year_rows %}
             <tr>
-              <td>{{ row.status.label }}{% if not row.status.is_active %} <span class="badge text-bg-secondary">inactif</span>{% endif %}</td>
-              <td>{{ row.F }}</td><td>{{ row.M }}</td><td class="fw-semibold">{{ row.total }}</td>
+              <td><span class="status-dot" aria-hidden="true"></span><span class="status-name">{{ row.status.label }}</span>{% if not row.status.is_active %}<span class="inactive-tag">inactif</span>{% endif %}</td>
+              <td class="number-col girl-value">{{ row.F }}</td><td class="number-col boy-value">{{ row.M }}</td><td class="number-col total-value">{{ row.total }}</td>
             </tr>
-            {% else %}<tr><td colspan="4" class="text-center text-muted">Aucun statut à afficher.</td></tr>{% endfor %}
-            <tr class="unique-total"><th>Effectif unique de l'année</th><th>{{ report.unique_year_total.F }}</th><th>{{ report.unique_year_total.M }}</th><th>{{ report.unique_year_total.total }}</th></tr>
+            {% else %}<tr><td colspan="4" class="empty-cell">Aucun statut à afficher.</td></tr>{% endfor %}
           </tbody>
+          <tfoot><tr><th>Effectif unique de l’année</th><th class="number-col">{{ report.unique_year_total.F }}</th><th class="number-col">{{ report.unique_year_total.M }}</th><th class="number-col">{{ report.unique_year_total.total }}</th></tr></tfoot>
         </table>
       </div>
     </section>
-    <footer class="report-footer">{{ classes|length }} classe{{ 's' if classes|length != 1 else '' }} · Année scolaire {{ selected_year.label }}</footer>
-  </section>
+
+    <footer class="report-footer"><span>{{ settings.school_name or "Établissement scolaire" }}</span><span>{{ classes|length }} classe{{ 's' if classes|length != 1 else '' }} · Année scolaire {{ selected_year.label }}</span></footer>
+  </main>
   {% else %}
-  <div class="alert alert-warning">Aucune année scolaire accessible pour établir cet état.</div>
+  <div class="empty-report no-year">{{ icon('calendar', 22) }}<strong>Aucune année scolaire accessible</strong><span>Configurez ou sélectionnez une année scolaire pour établir cette fiche.</span></div>
   {% endif %}
 </div>
 
 <style>
-.status-report-paper{max-width:1100px;margin:0 auto;padding:24px 28px;background:#fff;border:1px solid #dce4ee;border-radius:12px;color:#172b4d;box-shadow:0 8px 24px rgba(23,43,77,.07)}
-.report-heading{text-align:center;border-bottom:2px solid #174a7e;padding-bottom:12px;margin-bottom:14px}.report-school{font-size:17px;font-weight:800;text-transform:uppercase}.report-heading h2{margin:5px 0;font-size:17px;font-weight:850;color:#174a7e}.report-heading>div:not(.report-school){font-size:12px;font-weight:700}.report-heading .report-scope{margin-top:4px;font-size:10px;color:#607086;font-weight:500}
-.report-note{margin-bottom:18px}.class-section,.year-summary{margin-top:18px;break-inside:avoid-page}.class-section h3,.year-summary h3{font-size:14px;font-weight:800;color:#174a7e;margin-bottom:7px}.class-section h3 small{font-size:11px;color:#607086;font-weight:500}.status-table{margin-bottom:0;font-size:12px}.status-table thead th{background:#edf3f9;color:#174a7e;font-size:10px}.status-table th:not(:first-child),.status-table td:not(:first-child){width:17%;text-align:center}.status-table .unique-total th{background:#e8f2ef;color:#172b4d}.report-footer{margin-top:16px;padding-top:8px;border-top:1px solid #dce4ee;text-align:right;color:#607086;font-size:10px}
-@media print{@page{size:A4 landscape;margin:12mm}html,body{background:#fff!important;color:#172b4d!important;font-size:10pt}.yn-sidebar,.yn-topbar,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.status-report-paper{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}.report-heading{padding-bottom:3mm;margin-bottom:4mm}.report-school{font-size:14pt}.report-heading h2{font-size:14pt}.report-note{padding:2mm 3mm!important;margin-bottom:4mm!important;font-size:8pt!important}.class-section,.year-summary{margin-top:4mm;break-inside:auto;page-break-inside:auto}.class-section h3,.year-summary h3{font-size:11pt;margin-bottom:2mm}.status-table{font-size:9pt}.status-table thead{display:table-header-group}.status-table thead th{font-size:8pt}.status-table th,.status-table td{padding:1.5mm 2mm!important}.status-table tbody tr{break-inside:avoid;page-break-inside:avoid}.report-footer{font-size:8pt}}
+.status-report-page{--report-ink:#15344b;--report-ink-soft:#355267;--report-muted:#718596;--report-line:#e1e9ee;--report-blue:#174a7e;--report-teal:#168278;--report-canvas:#f5f8fa;color:var(--report-ink)}
+.status-report-page .page-toolbar{max-width:1280px;margin-inline:auto}.status-report-page .page-eyebrow{font-size:.67rem;font-weight:850;letter-spacing:.14em;color:#178078;margin-bottom:6px}.status-report-page .page-eyebrow span{padding:0 5px;color:#a0b0bc}.status-report-page .page-subtitle{font-size:.9rem;color:var(--report-muted)}.report-actions .btn{display:inline-flex;align-items:center;gap:7px;border-radius:9px;padding:8px 12px;font-weight:700}.report-actions .btn-primary{background:#174a7e;border-color:#174a7e;box-shadow:0 4px 10px #174a7e25}.report-actions .btn-primary:hover{background:#11395f}
+.year-filter{max-width:1280px;margin:0 auto 18px;padding:12px 14px;display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--report-line);border-radius:12px;box-shadow:0 4px 14px #15344b08}.filter-icon{width:37px;height:37px;display:grid;place-items:center;border-radius:10px;background:#eaf4f3;color:#14796f;flex:none}.filter-copy{display:flex;flex-direction:column;min-width:160px}.filter-copy label{font-size:.8rem;font-weight:800;margin:0;color:var(--report-ink)}.filter-copy span{font-size:.7rem;color:var(--report-muted)}.year-filter select{width:min(240px,34vw);min-height:34px;border-color:#d5e0e7;border-radius:8px;font-weight:700;color:var(--report-ink)}.year-filter .btn{border-radius:8px;font-weight:700;padding-inline:13px}
+.report-sheet{max-width:1280px;margin:0 auto;padding:26px 28px 18px;border:1px solid #dce5eb;border-radius:16px;background:#fff;box-shadow:0 14px 36px #15344b0d}.report-masthead{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:18px;padding:0 0 19px;border-bottom:1px solid var(--report-line)}.school-lockup{display:flex;align-items:center;gap:13px;min-width:0}.school-mark{width:48px;height:48px;object-fit:contain;padding:4px;border:1px solid var(--report-line);border-radius:12px;background:#fff;flex:none}.school-mark-placeholder{display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#174a7e,#178278);font-size:16px;font-weight:900;letter-spacing:-1px}.school-copy{min-width:0}.document-eyebrow,.class-kicker{display:block;font-size:.63rem;font-weight:850;letter-spacing:.13em;color:#7b8e9b}.school-name{margin-top:3px;font-size:1.02rem;line-height:1.25;font-weight:850;color:var(--report-ink);overflow-wrap:anywhere}.document-title{grid-column:1;grid-row:2;display:flex;align-items:center;gap:11px;padding-top:15px}.title-symbol{width:39px;height:39px;display:grid;place-items:center;border-radius:12px;color:#fff;background:linear-gradient(145deg,#174a7e,#178278);box-shadow:0 6px 14px #174a7e24}.document-title h2{margin:0;font-size:1.32rem;line-height:1.2;letter-spacing:-.025em;font-weight:900;color:var(--report-ink)}.document-title p{margin:4px 0 0;color:var(--report-muted);font-size:.78rem}.year-stamp{grid-column:2;grid-row:1/3;align-self:stretch;min-width:155px;display:flex;flex-direction:column;justify-content:center;padding:12px 15px;border:1px solid #dcebe8;border-radius:13px;background:linear-gradient(140deg,#f4faf8,#f3f7fb);text-align:right}.year-stamp span{font-size:.61rem;letter-spacing:.12em;font-weight:850;color:#69827f}.year-stamp strong{margin-top:3px;font-size:1.34rem;letter-spacing:-.03em;color:#13796f}
+.overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:17px 0 14px}.overview-card{min-height:86px;display:flex;align-items:center;gap:11px;padding:13px 14px;border:1px solid var(--report-line);border-radius:12px;background:#fff}.overview-icon{width:36px;height:36px;display:grid;place-items:center;border-radius:11px;background:#eaf1f5;color:#174a7e;font-size:.8rem;font-weight:900;flex:none}.overview-total{background:linear-gradient(125deg,#f1f7fb,#fff);border-color:#dce7ef}.overview-total .overview-icon{color:#fff;background:#174a7e}.overview-girls{background:linear-gradient(125deg,#fff5f7,#fff);border-color:#f1dfe5}.overview-girls .overview-icon{background:#f8e8ed;color:#a84363}.overview-boys{background:linear-gradient(125deg,#f3f8fd,#fff);border-color:#dfe9f3}.overview-boys .overview-icon{background:#e6eff8;color:#326f9e}.overview-classes{background:linear-gradient(125deg,#f2faf8,#fff);border-color:#dcece7}.overview-classes .overview-icon{background:#e2f1ec;color:#14766d}.overview-card>div{min-width:0;display:flex;flex-direction:column}.overview-label{font-size:.59rem;letter-spacing:.08em;font-weight:850;color:#718596;white-space:nowrap}.overview-card strong{font-size:1.32rem;line-height:1.15;font-weight:900;color:var(--report-ink);font-variant-numeric:tabular-nums}.overview-card small{margin-top:2px;font-size:.66rem;color:var(--report-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.method-note{display:flex;align-items:flex-start;gap:9px;margin:0 0 17px;padding:10px 12px;border:1px solid #d9e9e7;border-radius:10px;background:#f4faf9;color:#3e6065}.note-icon{color:#13796f;line-height:1.2}.method-note p{margin:0;font-size:.73rem;line-height:1.5}.method-note strong{color:#1f5557}
+.class-panel{margin-top:13px;border:1px solid var(--report-line);border-radius:13px;overflow:hidden;background:#fff;break-inside:avoid-page}.class-panel-head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 15px;background:linear-gradient(95deg,#f7fafc,#fff);border-bottom:1px solid var(--report-line)}.class-ident{display:flex;align-items:center;gap:11px;min-width:0}.class-index{width:35px;height:35px;display:grid;place-items:center;border:1px solid #d9e8e5;border-radius:10px;background:#eaf4f1;color:#15776f;font-size:.72rem;font-weight:900;font-variant-numeric:tabular-nums;flex:none}.class-ident h3{margin:1px 0 0;font-size:1rem;line-height:1.2;font-weight:900;color:var(--report-ink)}.class-kicker{font-size:.56rem;letter-spacing:.12em;color:#8395a2}.class-level{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:20px;background:#edf2f6;color:#627889;font-size:.61rem;font-weight:750}.class-counts{display:flex;align-items:center;gap:8px;flex:none}.mini-count{display:flex;align-items:center;gap:5px;color:#355267;font-size:.79rem;font-weight:850;font-variant-numeric:tabular-nums}.mini-count i{width:20px;height:20px;display:grid;place-items:center;border-radius:7px;font-size:.58rem;font-style:normal;font-weight:900}.girl-count i{background:#f9e8ed;color:#a84363}.boy-count i{background:#e6eff8;color:#326f9e}.class-total{display:flex;flex-direction:column;align-items:flex-end;padding-left:10px;border-left:1px solid #dce5eb}.class-total small{font-size:.5rem;letter-spacing:.1em;font-weight:850;color:#8395a2}.class-total strong{font-size:1.1rem;line-height:1.1;color:#13796f;font-weight:900;font-variant-numeric:tabular-nums}
+.status-table{--bs-table-bg:transparent;--bs-table-color:var(--report-ink);font-size:.78rem}.status-table thead th{padding:8px 13px;border:0;background:#f3f6f8;color:#667d8d;font-size:.6rem;letter-spacing:.09em;font-weight:850;text-transform:uppercase}.status-table tbody td{padding:8px 13px;border-color:#edf1f4;vertical-align:middle}.status-table tbody tr:last-child td{border-bottom-color:#e4eaee}.status-table tbody tr:hover{background:#f9fbfc}.status-table th:first-child,.status-table td:first-child{text-align:left}.number-col{text-align:right!important;font-variant-numeric:tabular-nums}.status-dot{display:inline-block;width:7px;height:7px;margin:0 8px 1px 0;border-radius:50%;background:#19847b;box-shadow:0 0 0 3px #e6f2ef}.status-name{font-weight:750;color:#29485e}.inactive-tag{margin-left:7px;padding:2px 6px;border-radius:20px;background:#eef1f4;color:#657888;font-size:.57rem;font-weight:800;vertical-align:middle}.girl-value{color:#a84363!important;font-weight:800}.boy-value{color:#326f9e!important;font-weight:800}.status-total-cell{display:flex;justify-content:flex-end;align-items:center;gap:9px}.status-total-cell strong,.total-value{font-weight:900;color:#174a7e}.count-track{width:58px;height:4px;overflow:hidden;border-radius:8px;background:#edf1f4}.count-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#1d8e83,#69b9a2)}.status-table tfoot th{padding:9px 13px;border-top:1px solid #d5e1e7;background:#f4f8f8;color:#1b4f53;font-size:.7rem;font-weight:900}.status-table tfoot th:first-child{text-align:left}.empty-status{padding:16px;color:var(--report-muted);font-size:.78rem}.empty-report{max-width:1280px;margin:20px auto;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:8px;border:1px dashed #cbd9e1;border-radius:14px;background:#fff;color:#718596;text-align:center}.empty-report strong{color:var(--report-ink);font-size:1rem}.empty-report span{font-size:.8rem}.no-year{max-width:1280px}
+.annual-panel{margin-top:19px;padding:15px;border:1px solid #dce8e8;border-radius:14px;background:linear-gradient(145deg,#f5faf9,#fff 65%)}.annual-head{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:0 2px 11px}.annual-head h3{margin:2px 0;font-size:1.02rem;font-weight:900;color:#174a55}.annual-head p{margin:0;color:var(--report-muted);font-size:.71rem}.annual-year{padding:6px 10px;border:1px solid #d5e7e3;border-radius:8px;background:#fff;color:#14796f;font-size:.7rem;font-weight:850;white-space:nowrap}.annual-table{background:#fff;border:1px solid #e1e9ec;border-radius:9px;overflow:hidden}.annual-table tfoot th{background:#e8f3f0;color:#155f59}.report-footer{display:flex;justify-content:space-between;gap:12px;margin-top:16px;padding-top:9px;border-top:1px solid var(--report-line);color:#8293a0;font-size:.64rem;font-weight:650}
+@media(max-width:850px){.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-sheet{padding:20px}.class-panel-head{align-items:flex-start}.overview-card{min-height:78px}}
+@media(max-width:575.98px){.report-sheet{padding:15px 11px;border-radius:12px}.report-masthead{gap:12px}.school-mark{width:39px;height:39px}.school-lockup{gap:9px}.school-name{font-size:.87rem}.document-title{padding-top:12px}.document-title h2{font-size:1.05rem}.title-symbol{width:34px;height:34px}.year-stamp{min-width:116px;padding:9px}.year-stamp strong{font-size:1.1rem}.year-stamp span{font-size:.52rem}.overview-grid{gap:7px;margin:12px 0}.overview-card{min-height:72px;gap:8px;padding:9px}.overview-icon{width:30px;height:30px;border-radius:9px}.overview-label{font-size:.52rem}.overview-card strong{font-size:1.12rem}.overview-card small{font-size:.59rem}.method-note{padding:9px}.class-panel-head{gap:8px;padding:10px}.class-counts{gap:5px}.mini-count{gap:3px;font-size:.69rem}.mini-count i{width:17px;height:17px}.class-total{padding-left:7px}.status-table{min-width:480px}.annual-panel{padding:10px}.year-filter{gap:8px;padding:10px}.filter-copy{min-width:0;flex:1}.year-filter select{width:100%;order:3;flex-basis:100%}.year-filter .btn{margin-left:auto}.report-footer{font-size:.57rem}}
+@media print{@page{size:A4 landscape;margin:10mm}html,body{background:#fff!important;color:#15344b!important;font-size:9pt!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.yn-sidebar,.yn-topbar,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.status-report-page{padding:0!important}.report-sheet{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}.report-masthead{padding-bottom:3mm;gap:3mm}.school-mark{width:12mm;height:12mm}.document-eyebrow,.class-kicker{font-size:6pt}.school-name{font-size:10pt}.document-title{padding-top:2mm}.document-title h2{font-size:13pt}.document-title p{font-size:7pt}.title-symbol{width:9mm;height:9mm}.year-stamp{min-width:35mm;padding:2mm 3mm}.year-stamp span{font-size:5.5pt}.year-stamp strong{font-size:12pt}.overview-grid{grid-template-columns:repeat(4,1fr);gap:2mm;margin:3mm 0}.overview-card{min-height:16mm;padding:2mm 3mm;gap:2mm;break-inside:avoid;box-shadow:none!important}.overview-icon{width:8mm;height:8mm;border-radius:2mm}.overview-label{font-size:5.5pt}.overview-card strong{font-size:12pt}.overview-card small{font-size:5.5pt}.method-note{margin-bottom:3mm;padding:2mm 3mm;break-inside:avoid}.method-note p{font-size:6.5pt}.class-panel{margin-top:3mm;border-radius:2mm;break-inside:auto;page-break-inside:auto}.class-panel-head{padding:2mm 3mm}.class-index{width:7mm;height:7mm;border-radius:2mm}.class-ident h3{font-size:9pt}.class-kicker{font-size:5pt}.class-level{font-size:5pt;padding:1mm 2mm}.class-counts{gap:3mm}.mini-count{font-size:7pt}.mini-count i{width:5mm;height:5mm}.class-total strong{font-size:10pt}.class-total small{font-size:4.5pt}.status-table{font-size:7pt}.status-table thead{display:table-header-group}.status-table thead th{padding:1.6mm 3mm;font-size:5.5pt}.status-table tbody td{padding:1.5mm 3mm}.status-table tfoot th{padding:1.6mm 3mm;font-size:6pt}.status-dot{width:1.5mm;height:1.5mm;margin-right:2mm;box-shadow:none}.inactive-tag{font-size:5pt;padding:.5mm 1.5mm}.count-track{width:13mm;height:1mm}.annual-panel{margin-top:4mm;padding:2.5mm;border-radius:2mm;break-inside:avoid-page}.annual-head{padding-bottom:2mm}.annual-head h3{font-size:9pt}.annual-head p{font-size:6pt}.annual-year{padding:1mm 2mm;font-size:6pt}.report-footer{margin-top:3mm;padding-top:2mm;font-size:5.5pt}.class-panel,.annual-panel{color-adjust:exact}}
 </style>
 {% endblock %}
