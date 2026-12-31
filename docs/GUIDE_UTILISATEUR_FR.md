@@ -1,4 +1,4 @@
-# Guide utilisateur — OviCloud Notes v1.8.63
+# Guide utilisateur — OviCloud Notes v1.8.64
 
 <table>
   <tr>
@@ -23,7 +23,7 @@
 - [9. Suivre la validité de la licence](#9-suivre-la-validité-de-la-licence)
 - [10. Mise à jour et dépannage](#10-mise-à-jour-et-dépannage)
 
-> Guide utilisateur OviCloud Notes v1.8.63. Lorsque l’asset signé v1.8.63 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
+> Guide utilisateur OviCloud Notes v1.8.64. Lorsque l’asset signé v1.8.64 sera publié, téléchargez-le uniquement depuis la release officielle, faites une sauvegarde vérifiée et contrôlez la signature dans l’application avant son application.
 
 **Édition française · Écoles primaires · Burkina Faso**
 
@@ -85,7 +85,13 @@ Vous pouvez rechercher par nom, prénom ou matricule, filtrer les élèves, ouvr
 
 Si un élève quitte l'école, utilisez la fonction de désactivation prévue plutôt que de supprimer son historique pédagogique. Les procédures de passage d'année et de redoublement sont accessibles depuis le module élèves : vérifiez chaque décision avant validation.
 
-### 4.1. Transférer un élève vers un autre établissement
+### 4.1. Consulter l’état par statut d’élève
+
+Dans **Vie scolaire & Familles → Élèves & Inscriptions → État par statut d’élève**, choisissez l’année scolaire puis cliquez sur **Afficher**. La fiche présente, pour chaque classe accessible, les effectifs filles, garçons et total de chaque statut, ainsi qu’une synthèse annuelle. Utilisez **Imprimer la fiche** pour l’impression ou **Exporter Excel (.xlsx)** pour télécharger les deux feuilles de détail par classe et de synthèse annuelle.
+
+Seules les inscriptions actives sont comptabilisées. Un élève associé à plusieurs statuts est compté dans chacun d’eux; les totaux par statut peuvent donc se chevaucher. Les effectifs uniques de chaque classe et de l’année sont présentés séparément. L’accès respecte les classes autorisées au compte connecté.
+
+### 4.2. Transférer un élève vers un autre établissement
 
 Le **Passeport scolaire · transfert** sert au changement d’établissement, quel que soit le cycle configuré. À l’école de départ, un compte autorisé choisit l’inscription active, confirme l’autorisation familiale ou administrative requise et crée un paquet `.ovt` chiffré et signé. Le système ne transmet que l’identité minimale, les inscriptions et les résultats des années scolaires clôturées; les coordonnées familiales, photos, absences, paiements et observations privées sont exclus. L’export ne supprime pas le dossier source. Si le compte est associé à un responsable de cycle, il ne peut exporter que les inscriptions des cycles actifs qui lui sont associés; cette limite est vérifiée par le serveur.
 
@@ -272,4 +278,4 @@ Pour les procédures détaillées de restauration, récupération d'accès et mi
 
 ---
 
-**Fin du guide utilisateur · OviCloud Notes v1.8.63**
+**Fin du guide utilisateur · OviCloud Notes v1.8.64**

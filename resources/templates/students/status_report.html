@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "components/ui.html" import icon %}
+{% block title %}État par statut d'élève{% endblock %}
+{% block content %}
+<div class="container-fluid py-3 student-status-report">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3 no-print">
+    <div>
+      <h1 class="yn-page-title mb-1">État par statut d'élève</h1>
+      <p class="text-muted small mb-0">Effectifs par classe, statut et genre pour l'année scolaire sélectionnée.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if selected_year %}<button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()">{{ icon('printer', 15) }} Imprimer la fiche</button>{% endif %}
+      {% if selected_year and can_export %}
+      <a class="btn btn-sm btn-primary" href="{{ url_for('students.student_status_report_excel', year_id=selected_year.id) }}">{{ icon('download', 15) }} Exporter Excel (.xlsx)</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if years %}
+  <form method="get" class="card mb-3 no-print">
+    <div class="card-body d-flex flex-wrap align-items-end gap-2 py-2">
+      <div style="min-width:240px;max-width:380px" class="flex-grow-1">
+        <label for="status-report-year" class="form-label fw-semibold mb-1">Année scolaire</label>
+        <select id="status-report-year" name="year_id" class="form-select form-select-sm">
+          {% for year in years %}<option value="{{ year.id }}" {% if selected_year and selected_year.id == year.id %}selected{% endif %}>{{ year.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-sm btn-outline-primary">Afficher</button>
+    </div>
+  </form>
+  {% endif %}
+
+  {% if selected_year and report %}
+  <section class="status-report-paper">
+    <header class="report-heading">
+      <div class="report-school">{{ settings.school_name or "Établissement scolaire" }}</div>
+      <h2>ÉTAT PAR STATUT D'ÉLÈVE</h2>
+      <div>Année scolaire {{ selected_year.label }}</div>
+      <div class="report-scope">Effectifs actifs des classes accessibles à votre compte</div>
+    </header>
+
+    <div class="alert alert-info py-2 small report-note">
+      Un élève peut avoir plusieurs statuts. Il est compté dans chacun de ses statuts : les totaux par statut peuvent donc se chevaucher. L’effectif unique de chaque classe et de l’année est indiqué séparément.
+    </div>
+
+    {% for section in report.class_sections %}
+    <section class="class-section">
+      <h3>Classe {{ section.academic_class.name }} <small>· {{ selected_year.label }}</small></h3>
+      {% if section.rows %}
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle status-table">
+          <thead><tr><th>Statut de l'élève</th><th>Filles</th><th>Garçons</th><th>Total du statut</th></tr></thead>
+          <tbody>
+            {% for row in section.rows %}
+            <tr>
+              <td>{{ row.status.label }}{% if not row.status.is_active %} <span class="badge text-bg-secondary">inactif</span>{% endif %}</td>
+              <td>{{ row.F }}</td><td>{{ row.M }}</td><td class="fw-semibold">{{ row.total }}</td>
+            </tr>
+            {% endfor %}
+            <tr class="unique-total"><th>Effectif unique de la classe</th><th>{{ section.unique_counts.F }}</th><th>{{ section.unique_counts.M }}</th><th>{{ section.unique_counts.total }}</th></tr>
+          </tbody>
+        </table>
+      </div>
+      {% else %}<p class="text-muted small">Aucun statut configuré pour cet établissement.</p>{% endif %}
+    </section>
+    {% else %}
+    <div class="alert alert-secondary">Aucune classe n'est accessible pour cette année scolaire.</div>
+    {% endfor %}
+
+    <section class="year-summary">
+      <h3>Synthèse annuelle par statut</h3>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle status-table">
+          <thead><tr><th>Statut de l'élève</th><th>Filles</th><th>Garçons</th><th>Total du statut</th></tr></thead>
+          <tbody>
+            {% for row in report.year_rows %}
+            <tr>
+              <td>{{ row.status.label }}{% if not row.status.is_active %} <span class="badge text-bg-secondary">inactif</span>{% endif %}</td>
+              <td>{{ row.F }}</td><td>{{ row.M }}</td><td class="fw-semibold">{{ row.total }}</td>
+            </tr>
+            {% else %}<tr><td colspan="4" class="text-center text-muted">Aucun statut à afficher.</td></tr>{% endfor %}
+            <tr class="unique-total"><th>Effectif unique de l'année</th><th>{{ report.unique_year_total.F }}</th><th>{{ report.unique_year_total.M }}</th><th>{{ report.unique_year_total.total }}</th></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <footer class="report-footer">{{ classes|length }} classe{{ 's' if classes|length != 1 else '' }} · Année scolaire {{ selected_year.label }}</footer>
+  </section>
+  {% else %}
+  <div class="alert alert-warning">Aucune année scolaire accessible pour établir cet état.</div>
+  {% endif %}
+</div>
+
+<style>
+.status-report-paper{max-width:1100px;margin:0 auto;padding:24px 28px;background:#fff;border:1px solid #dce4ee;border-radius:12px;color:#172b4d;box-shadow:0 8px 24px rgba(23,43,77,.07)}
+.report-heading{text-align:center;border-bottom:2px solid #174a7e;padding-bottom:12px;margin-bottom:14px}.report-school{font-size:17px;font-weight:800;text-transform:uppercase}.report-heading h2{margin:5px 0;font-size:17px;font-weight:850;color:#174a7e}.report-heading>div:not(.report-school){font-size:12px;font-weight:700}.report-heading .report-scope{margin-top:4px;font-size:10px;color:#607086;font-weight:500}
+.report-note{margin-bottom:18px}.class-section,.year-summary{margin-top:18px;break-inside:avoid-page}.class-section h3,.year-summary h3{font-size:14px;font-weight:800;color:#174a7e;margin-bottom:7px}.class-section h3 small{font-size:11px;color:#607086;font-weight:500}.status-table{margin-bottom:0;font-size:12px}.status-table thead th{background:#edf3f9;color:#174a7e;font-size:10px}.status-table th:not(:first-child),.status-table td:not(:first-child){width:17%;text-align:center}.status-table .unique-total th{background:#e8f2ef;color:#172b4d}.report-footer{margin-top:16px;padding-top:8px;border-top:1px solid #dce4ee;text-align:right;color:#607086;font-size:10px}
+@media print{@page{size:A4 landscape;margin:12mm}html,body{background:#fff!important;color:#172b4d!important;font-size:10pt}.yn-sidebar,.yn-topbar,.no-print{display:none!important}.yn-app-shell,main,.container,.container-fluid{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}.status-report-paper{max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none}.report-heading{padding-bottom:3mm;margin-bottom:4mm}.report-school{font-size:14pt}.report-heading h2{font-size:14pt}.report-note{padding:2mm 3mm!important;margin-bottom:4mm!important;font-size:8pt!important}.class-section,.year-summary{margin-top:4mm;break-inside:auto;page-break-inside:auto}.class-section h3,.year-summary h3{font-size:11pt;margin-bottom:2mm}.status-table{font-size:9pt}.status-table thead{display:table-header-group}.status-table thead th{font-size:8pt}.status-table th,.status-table td{padding:1.5mm 2mm!important}.status-table tbody tr{break-inside:avoid;page-break-inside:avoid}.report-footer{font-size:8pt}}
+</style>
+{% endblock %}

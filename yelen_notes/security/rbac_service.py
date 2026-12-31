@@ -86,7 +86,7 @@ PERMISSIONS_CATALOG: list[tuple[str, str, str, str, str]] = [
     ("students.create", "students", "Dossiers élèves", PERM_CREATE, "Enregistrer un dossier permanent d'élève et générer son matricule, sans affectation à une classe"),
     ("students.update", "students", "Identités & infos élèves", PERM_UPDATE, "Modifier l'identité et les informations scolaires des élèves"),
     ("students.delete", "students", "Statut élève", PERM_DELETE, "Désactiver ou réactiver un élève dans une classe"),
-    ("students.export", "students", "Listes élèves", PERM_EXPORT, "Exporter la liste des élèves au format Excel"),
+    ("students.export", "students", "Listes élèves", PERM_EXPORT, "Exporter les listes d'élèves et l'état annuel par statut au format Excel"),
     ("student_cards.view", "student_cards", "Cartes scolaires", PERM_VIEW, "Consulter les photos et préparer les cartes scolaires"),
     ("student_cards.update", "student_cards", "Photos élèves", PERM_UPDATE, "Importer, remplacer ou supprimer les photos des élèves"),
     ("student_cards.print", "student_cards", "Cartes scolaires", PERM_PRINT, "Générer et imprimer les cartes scolaires PDF"),
