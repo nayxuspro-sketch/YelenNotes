@@ -1,0 +1,8 @@
+OviCloud Notes v1.8.67 — état par statut plus lisible
+
+- Clarifie la part de l’effectif unique représentée par chaque statut; les élèves portant plusieurs statuts peuvent apparaître dans plusieurs lignes.
+- Améliore les repères visuels des effectifs et les totaux uniques par classe et pour l’année.
+- Adapte la lecture des tableaux aux petits écrans et rétablit leur présentation tabulaire à l’impression.
+- Aucun changement aux calculs, aux données ni à l’export Excel.
+
+La release Windows v1.8.67 est une mise à jour d’une installation existante compatible, pas un installeur vierge. Effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application avant installation.
