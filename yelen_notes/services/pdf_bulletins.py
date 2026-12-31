@@ -29,9 +29,10 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from yelen_notes.models import ANNUAL_WEIGHTED, EstablishmentSettings
+from yelen_notes.models import ANNUAL_WEIGHTED, ConductPeriodPolicy, EstablishmentSettings
 from yelen_notes.paths import RuntimePaths
 from yelen_notes.services.class_titular_service import class_titular_display
+from yelen_notes.services.conduct_service import conduct_score
 from yelen_notes.services.numbered_pdf_canvas import NumberedCanvas
 from yelen_notes.services.bulletin_signature_service import (
     load_or_create_bulletin_signing_key,
@@ -235,6 +236,20 @@ def _build_single_periodic_bulletin_flowables(
         )
     )
     flow.append(sum_tbl)
+    conduct_policy = (
+        ConductPeriodPolicy.query.filter_by(period_id=results.period.id).first()
+        if _is_post_primary_or_secondary_class(ac) else None
+    )
+    if conduct_policy:
+        conduct = conduct_score(enr.id, results.period.id)
+        flow.append(Spacer(1, 2 * mm))
+        flow.append(Paragraph(
+            f"<b>NOTE DE CONDUITE — {_safe(results.period.name)} :</b> "
+            f"{format_compact_decimal_fr(conduct['initial'])} − {format_compact_decimal_fr(conduct['penalties'])} "
+            f"+ {format_compact_decimal_fr(conduct['bonuses'])} = "
+            f"<b>{format_compact_decimal_fr(conduct['score'])} / {format_compact_decimal_fr(conduct_policy.maximum_score)}</b>",
+            styles["cell"],
+        ))
     flow.append(Spacer(1, 3 * mm))
 
     # Les signatures du primaire restent inchangées; au post-primaire/secondaire, le bloc indique le lieu et la date d’impression.
@@ -585,6 +600,20 @@ def _build_single_annual_bulletin_flowables(
         )
     )
     flow.append(syn_tbl)
+    annual_conduct = []
+    if _is_post_primary_or_secondary_class(ac):
+        for period in annual_results.periods:
+            conduct_policy = ConductPeriodPolicy.query.filter_by(period_id=period.id).first()
+            if conduct_policy:
+                conduct = conduct_score(enr.id, period.id)
+                annual_conduct.append(
+                    f"{_safe(period.short_code or period.name)} : "
+                    f"{format_compact_decimal_fr(conduct['score'])}/{format_compact_decimal_fr(conduct_policy.maximum_score)} "
+                    f"(−{format_compact_decimal_fr(conduct['penalties'])}, +{format_compact_decimal_fr(conduct['bonuses'])})"
+                )
+    if annual_conduct:
+        flow.append(Spacer(1, 2 * mm))
+        flow.append(Paragraph("<b>BILAN ANNUEL DE CONDUITE :</b> " + " · ".join(annual_conduct), styles["cell"]))
     flow.append(Spacer(1, 3 * mm))
 
     t_obs = _safe(student_row.teacher_observation or "....................................................................................................")

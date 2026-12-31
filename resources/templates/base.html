@@ -122,7 +122,7 @@
                 {% if show_student_nav or (feature_enabled('family_communication.center') and has_any_perm('users.update', 'users.manage')) %}
                 <div class="yn-nav-category">Vie scolaire & Familles</div>
                 {% if show_student_nav %}
-                {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' %}
+                {% set grp_students_open = ep.startswith('students.') or ep.startswith('student_cards.') or ep == 'operations.absences_manage' or ep == 'conduct.index' %}
                 <div class="yn-nav-item yn-nav-group {% if grp_students_open %}has-active{% endif %}">
                     <button type="button" class="yn-nav-group-btn" title="Élèves & Inscriptions">
                         {{ icon('users', 17) }}
@@ -153,6 +153,7 @@
                         {% endif %}
                         {% if feature_enabled('absences.register') and can_perm('absences.view') %}
                         <a href="{{ url_for('operations.absences_manage') }}" class="yn-nav-sublink {% if ep == 'operations.absences_manage' %}active{% endif %}">Absences & Discipline</a>
+                        <a href="{{ url_for('conduct.index') }}" class="yn-nav-sublink {% if ep == 'conduct.index' %}active{% endif %}">Notes de conduite</a>
                         {% endif %}
                     </div>
                 </div>

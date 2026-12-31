@@ -277,6 +277,10 @@
                 <strong>RANG :</strong> {{ prev_row.rank_label }} ·
                 <strong>APPRÉCIATION :</strong> {{ prev_row.appreciation or '—' }}
             </div>
+            {% set conduct = conduct_summaries.get(prev_row.enrollment.id) %}
+            {% if conduct and conduct.period %}
+            <div class="border rounded p-2 small mb-2"><strong>CONDUITE · {{ conduct.period_name }} :</strong> {{ conduct.period.initial | compact_fr }} − {{ conduct.period.penalties | compact_fr }} + {{ conduct.period.bonuses | compact_fr }} = <strong>{{ conduct.period.score | compact_fr }} / {{ conduct.maximum | compact_fr }}</strong></div>
+            {% endif %}
             {% else %}
             <table class="table table-bordered table-sm small align-middle mb-2">
                 <thead>
@@ -309,6 +313,8 @@
                     <strong>DÉCISION DE FIN D'ANNÉE :</strong>{% if prev_row.annual_decision_mention %} {{ prev_row.annual_decision_mention }}{% endif %}
                 </div>
             </div>
+            {% set conduct = conduct_summaries.get(prev_row.enrollment.id) %}
+            {% if conduct and conduct.annual %}<div class="border rounded p-2 small mb-2"><strong>BILAN ANNUEL DE CONDUITE :</strong> {% for item in conduct.annual %}{{ item.name }} : {{ item.score.score | compact_fr }}/{{ item.maximum | compact_fr }} (−{{ item.score.penalties | compact_fr }}, +{{ item.score.bonuses | compact_fr }}){% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
             {% endif %}
 
             <div class="row g-2 small mt-2">
