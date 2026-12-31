@@ -20,6 +20,10 @@ from yelen_notes.blueprints.students_records import (
     student_detail,
     correct_enrollment_class,
 )
+from yelen_notes.blueprints.students_status_report import (
+    student_status_report,
+    student_status_report_excel,
+)
 from yelen_notes.blueprints.students_admin import (
     students_bulk_edit,
     toggle_student_status,

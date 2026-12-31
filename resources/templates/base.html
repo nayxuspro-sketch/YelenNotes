@@ -136,6 +136,9 @@
                         {% if feature_enabled('student_management.enrollments') and has_any_perm('students.view', 'enrollments.view', 'enrollments.create') %}
                         <a href="{{ url_for('students.students_list') }}" class="yn-nav-sublink {% if ep in ('students.students_list', 'students.student_detail', 'students.students_bulk_edit') %}active{% endif %}">Inscription & Réinscription</a>
                         {% endif %}
+                        {% if feature_enabled('student_management.statuses') and can_perm('students.view') %}
+                        <a href="{{ url_for('students.student_status_report') }}" class="yn-nav-sublink {% if ep in ('students.student_status_report', 'students.student_status_report_excel') %}active{% endif %}">État par statut d'élève</a>
+                        {% endif %}
                         {% if feature_enabled('student_management.class_lists') and can_perm('students.view') %}
                         <a href="{{ url_for('students.alphabetical_class_list') }}" class="yn-nav-sublink {% if ep == 'students.alphabetical_class_list' %}active{% endif %}">Liste alphabétique par classe</a>
                         {% endif %}
