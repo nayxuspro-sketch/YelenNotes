@@ -82,6 +82,10 @@ def test_student_status_report_groups_active_enrollments_by_year_class_status_an
     assert "CM2 A" in html and "CE1" in html
     assert "Synthèse annuelle par statut" in html
     assert "Exporter Excel" in html
+    assert "-webkit-print-color-adjust: exact !important" in html
+    assert "print-color-adjust: exact !important" in html
+    assert "color: #983555 !important" in html
+    assert "font-size: 9pt !important" in html
 
     export_response = client.get(
         f"/eleves/etat-par-statut/excel?year_id={configured_school['year_id']}"

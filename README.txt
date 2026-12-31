@@ -1,10 +1,10 @@
 ================================================================================
 OVICLOUD NOTES — Application locale de gestion et de calcul des notes scolaires
-Écoles primaires du Burkina Faso — Version 1.8.67
+Écoles primaires du Burkina Faso — Version 1.8.68
 ================================================================================
 Nom commercial mis à jour vers OviCloud Notes. Les noms techniques historiques YelenNotes.exe,
 YELEN-NOTES et les chemins de données sont conservés pour protéger les licences et installations existantes.
-La version v1.8.67 améliore la lisibilité de l’état par statut d’élève, clarifie la part de l’effectif unique représentée par chaque statut et adapte l’affichage au mobile et à l’impression. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.67.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
+La version v1.8.68 corrige l’impression de l’état par statut d’élève : les repères de couleur sont conservés et les écritures sont plus grandes et plus contrastées. Téléchargez l’asset Windows signé `ovicloud-update-v1.8.68.zip` depuis la release officielle lorsqu’il sera publié; vérifiez sa signature dans l’application et faites une sauvegarde vérifiée avant l’installation. Il s’agit d’une mise à jour d’une installation existante compatible, pas d’un installeur vierge. Pour un nouveau poste client, demandez le dossier portable complet ou le Kit Client École au Super administrateur. Consultez `docs/FONCTION_PASSEPORT_SCOLAIRE_FR.md` avant tout transfert; pour la rotation compatible des clés de licence, suivez `docs/PROCEDURE_ROTATION_CLE_LICENCE_FR.md`.
 
 
 FONCTIONNEMENT HORS LIGNE (WINDOWS 10 / WINDOWS 11 — 64 BITS)
