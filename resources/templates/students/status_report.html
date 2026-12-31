@@ -307,62 +307,97 @@
   .report-footer { align-items: flex-start; font-size: .6rem; }
 }
 @media print {
-  @page { size: A4 landscape; margin: 10mm; }
-  html, body { background: #fff !important; color: var(--ink) !important; font-size: 9pt !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { size: A4 landscape; margin: 9mm; }
+  html, body {
+    background: #fff !important;
+    color: #123047 !important;
+    font: 10pt/1.35 Arial, Helvetica, sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .status-report-page, .status-report-page * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .status-report-page { color: #123047 !important; font-size: 9.5pt !important; }
   .yn-sidebar, .yn-topbar, .no-print { display: none !important; }
   .yn-app-shell, main, .container, .container-fluid { display: block !important; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
   .status-report-page { padding: 0 !important; }
-  .report-sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
-  .report-masthead { grid-template-columns: 1fr 1.2fr auto; gap: 4mm; padding-bottom: 3mm; }
+  .report-sheet { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff !important; box-shadow: none; }
+  .report-masthead { grid-template-columns: 1fr 1.2fr auto; gap: 4mm; padding-bottom: 3mm; border-bottom: 1.2pt solid #15527d !important; }
   .school-mark { width: 12mm; height: 12mm; }
-  .document-eyebrow, .class-kicker { font-size: 5.5pt; }
-  .school-name { font-size: 10pt; }
+  .document-eyebrow, .class-kicker { color: #36566c !important; font-size: 7.5pt !important; }
+  .school-name { color: #123047 !important; font-size: 11pt; }
   .document-title { grid-column: auto; grid-row: auto; gap: 2mm; }
-  .document-title h2 { font-size: 12pt; }
-  .document-title p { font-size: 7pt; }
-  .title-symbol { width: 9mm; height: 9mm; }
-  .year-stamp { grid-column: auto; grid-row: auto; min-width: 34mm; padding: 2mm 3mm; }
-  .year-stamp span { font-size: 5pt; }
-  .year-stamp strong { font-size: 12pt; }
+  .document-title h2 { color: #123047 !important; font-size: 13pt; }
+  .document-title p { color: #36566c !important; font-size: 9pt !important; }
+  .title-symbol { width: 9mm; height: 9mm; border: 1pt solid #087c70 !important; background: #e6f2ee !important; color: #087c70 !important; }
+  .year-stamp { grid-column: auto; grid-row: auto; min-width: 34mm; padding: 2mm 3mm; border: 1pt solid #9abac8 !important; background: #eef5f8 !important; }
+  .year-stamp span { color: #36566c !important; font-size: 7.5pt !important; }
+  .year-stamp strong { color: #15527d !important; font-size: 13pt; }
   .overview-grid { grid-template-columns: repeat(4,1fr); gap: 2mm; margin: 3mm 0; }
-  .overview-card { min-height: 15mm; padding: 2mm 3mm; gap: 2mm; box-shadow: none !important; break-inside: avoid; }
-  .overview-icon { width: 8mm; height: 8mm; }
-  .overview-label { font-size: 5.5pt; }
-  .overview-card strong { font-size: 12pt; }
-  .overview-card small { font-size: 5.5pt; }
-  .method-note { margin-bottom: 3mm; padding: 2mm 3mm; break-inside: avoid; }
-  .method-note p { font-size: 6.5pt; }
-  .class-panel { margin-top: 3mm; border-radius: 2mm; break-inside: auto; page-break-inside: auto; }
-  .class-panel-head { padding: 2mm 3mm; }
-  .class-index { width: 7mm; height: 7mm; }
-  .class-ident h3 { font-size: 9pt; }
-  .class-level { font-size: 5pt; padding: 1mm 2mm; }
+  .overview-card { min-height: 17mm; padding: 2mm 3mm; gap: 2mm; border-width: 1pt !important; box-shadow: none !important; break-inside: avoid; }
+  .overview-total { border-color: #9abac8 !important; background: #edf5f8 !important; }
+  .overview-girls { border-color: #d9a9b8 !important; background: #fff2f5 !important; }
+  .overview-boys { border-color: #a9c3d8 !important; background: #eef5fb !important; }
+  .overview-classes { border-color: #a8cfc1 !important; background: #eff8f4 !important; }
+  .overview-icon { width: 8mm; height: 8mm; border: .8pt solid currentColor !important; }
+  .overview-total .overview-icon { color: #15527d !important; background: #dcebf2 !important; }
+  .overview-girls .overview-icon { color: #983555 !important; background: #f8e5eb !important; }
+  .overview-boys .overview-icon { color: #285d88 !important; background: #dfebf5 !important; }
+  .overview-classes .overview-icon { color: #087c70 !important; background: #e0f0e9 !important; }
+  .overview-label { color: #36566c !important; font-size: 8pt !important; }
+  .overview-card strong { color: #123047 !important; font-size: 14pt; }
+  .overview-card small { color: #36566c !important; font-size: 8pt !important; }
+  .method-note { margin-bottom: 3mm; padding: 2mm 3mm; border: 1pt solid #9abfb2 !important; background: #eef7f3 !important; color: #234f48 !important; break-inside: avoid; }
+  .note-icon, .method-note strong { color: #08685f !important; }
+  .method-note p { color: #234f48 !important; font-size: 8.5pt !important; line-height: 1.4; }
+  .class-panel { margin-top: 3mm; overflow: visible; border: 1pt solid #b8cbd4 !important; border-radius: 2mm; background: #fff !important; break-inside: auto; page-break-inside: auto; }
+  .class-panel-head { padding: 2mm 3mm; border-bottom: 1pt solid #b8cbd4 !important; border-left: 1.2mm solid #087c70 !important; background: #f1f6f8 !important; }
+  .class-index { width: 7mm; height: 7mm; border: 1pt solid #75aa9d !important; background: #e4f1ec !important; color: #08685f !important; }
+  .class-ident h3 { color: #123047 !important; font-size: 10.5pt; }
+  .class-level { border-color: #b9cbd4 !important; background: #edf2f5 !important; color: #36566c !important; font-size: 8pt !important; }
   .class-counts { gap: 3mm; margin-left: 0; }
-  .mini-count { font-size: 7pt; }
-  .mini-count i { width: 5mm; height: 5mm; }
-  .class-total strong { font-size: 10pt; }
-  .class-total small { font-size: 4.5pt; }
-  .status-table { display: table; min-width: 0 !important; font-size: 7pt; }
+  .mini-count { color: #23475d !important; font-size: 9pt !important; }
+  .mini-count i { width: 5mm; height: 5mm; border: .7pt solid currentColor !important; }
+  .girl-count i { color: #983555 !important; background: #f8e5eb !important; }
+  .boy-count i { color: #285d88 !important; background: #dfebf5 !important; }
+  .class-total { border-left-color: #aebfc8 !important; }
+  .class-total strong { color: #08685f !important; font-size: 12pt; }
+  .class-total small { color: #36566c !important; font-size: 7.5pt !important; }
+  .table-responsive { overflow: visible !important; }
+  .status-table { display: table; width: 100% !important; min-width: 0 !important; border-collapse: collapse !important; background: #fff !important; color: #123047 !important; font-size: 9pt !important; }
   .status-table thead { position: static; display: table-header-group; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
-  .status-table thead th { padding: 1.6mm 3mm; font-size: 5.5pt; }
+  .status-table thead th { padding: 2mm 3mm; border: 0 !important; border-bottom: 1.2pt solid #15527d !important; background: #e7eff3 !important; color: #23475d !important; font-size: 8pt !important; }
   .status-table tbody { display: table-row-group; padding: 0; }
-  .status-table tbody tr { display: table-row; overflow: visible; border: 0; border-radius: 0; }
-  .status-table tbody td { display: table-cell; padding: 1.5mm 3mm; border-bottom: .2mm solid #eaf0f3; }
-  .status-table tbody td:first-child { grid-column: auto; border-bottom: .2mm solid #eaf0f3; background: transparent; }
+  .status-table tbody tr { display: table-row; overflow: visible; border: 0; border-radius: 0; background: #fff !important; }
+  .status-table tbody td { display: table-cell; padding: 2mm 3mm; border: 0 !important; border-bottom: .4pt solid #d4e0e6 !important; background: #fff !important; color: #123047 !important; font-size: 9pt !important; }
+  .status-table tbody td:first-child { grid-column: auto; border-bottom: .4pt solid #d4e0e6 !important; background: #fff !important; }
   .status-table tbody td::before { display: none !important; }
+  .status-dot { width: 2.2mm; height: 2.2mm; border: .5pt solid #075f56 !important; background: #087c70 !important; box-shadow: none !important; }
+  .status-name { color: #23475d !important; font-size: 9pt !important; }
+  .inactive-tag { border-color: #aebec7 !important; background: #edf1f3 !important; color: #405967 !important; font-size: 7.5pt !important; }
+  .girl-value { color: #983555 !important; font-weight: 900 !important; }
+  .boy-value { color: #285d88 !important; font-weight: 900 !important; }
+  .status-total-cell { justify-content: flex-end; gap: 2mm; }
+  .status-total-cell strong, .total-value { color: #15527d !important; font-size: 9.5pt !important; }
+  .share-value { min-width: 12mm; color: #36566c !important; font-size: 8pt !important; }
+  .count-track { width: 14mm; height: 1.4mm; border: .4pt solid #91a8b4 !important; background: #e2eaee !important; }
+  .count-track i { background: #087c70 !important; background-image: linear-gradient(90deg,#087c70,#59a895) !important; }
   .status-table tfoot { display: table-footer-group; padding: 0; }
   .status-table tfoot tr { display: table-row; border: 0; border-radius: 0; }
-  .status-table tfoot th { display: table-cell; padding: 1.6mm 3mm; font-size: 6pt; }
+  .status-table tfoot th { display: table-cell; padding: 2mm 3mm; border: 0 !important; border-top: 1.2pt solid #087c70 !important; background: #e4f0ec !important; color: #174f48 !important; font-size: 8.5pt !important; }
   .status-table tfoot th:first-child { grid-column: auto; }
   .status-table tfoot th::before { display: none !important; }
-  .share-value { font-size: 5.5pt; }
-  .count-track { width: 12mm; height: 1mm; }
-  .annual-panel { margin-top: 4mm; padding: 2.5mm; border-radius: 2mm; break-inside: avoid-page; }
+  .empty-status, .empty-cell { color: #36566c !important; font-size: 8.5pt !important; }
+  .annual-panel { margin-top: 4mm; padding: 2.5mm; border: 1pt solid #9abfb2 !important; border-radius: 2mm; background: #f0f7f4 !important; break-inside: avoid-page; }
   .annual-head { padding-bottom: 2mm; }
-  .annual-head h3 { font-size: 9pt; }
-  .annual-head p { font-size: 6pt; }
-  .annual-year { padding: 1mm 2mm; font-size: 6pt; }
-  .report-footer { margin-top: 3mm; padding-top: 2mm; font-size: 5.5pt; }
+  .annual-head h3 { color: #174f48 !important; font-size: 10pt; }
+  .annual-head p { color: #36566c !important; font-size: 8pt !important; }
+  .annual-year { padding: 1mm 2mm; border: 1pt solid #9abfb2 !important; background: #fff !important; color: #08685f !important; font-size: 8pt !important; }
+  .annual-table { overflow: visible; border: 1pt solid #b5cdc5 !important; background: #fff !important; }
+  .annual-table tfoot th { background: #dcebe5 !important; color: #174f48 !important; }
+  .report-footer { margin-top: 3mm; padding-top: 2mm; border-top: 1pt solid #9aaeb8 !important; color: #36566c !important; font-size: 8pt !important; }
 }
 </style>
 {% endblock %}

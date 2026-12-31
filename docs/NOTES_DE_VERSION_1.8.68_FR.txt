@@ -1,0 +1,7 @@
+OviCloud Notes v1.8.68 — impression plus lisible de l’état par statut
+
+- Corrige la fiche imprimée qui perdait ses repères couleur; les couleurs des cartes, en-têtes, totaux et effectifs filles/garçons sont maintenant explicitement conservées à l’impression.
+- Augmente la taille et le contraste des textes, en particulier dans les tableaux et les libellés de synthèse.
+- Aucun changement aux calculs, aux données ni à l’export Excel.
+
+La release Windows v1.8.68 est une mise à jour d’une installation existante compatible, pas un installeur vierge. Effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l’application avant installation.
