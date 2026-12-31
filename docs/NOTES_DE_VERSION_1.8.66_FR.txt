@@ -1,0 +1,9 @@
+OviCloud Notes v1.8.66 — suivi des notes de conduite
+
+- Ajoute un module de conduite pour les classes du post-primaire et du secondaire, configurable par période : note de départ, minimum et maximum.
+- Permet de configurer les motifs de retenue et de bonification, leurs points, leur origine et les règles de prise en compte des absences/retards justifiés ou non.
+- Soumet les événements à une personne validatrice désignée; les points en attente ou rejetés ne changent pas la note.
+- Permet de lier un événement à une absence ou à un retard existant et de suivre une éventuelle saisine ainsi que la décision du conseil de discipline.
+- Affiche le détail des retenues, bonifications et note calculée sur les bulletins périodiques et annuels; les événements approuvés sont intégrés au PDF officiel signé.
+
+La release Windows v1.8.66 est une mise à jour d'une installation existante compatible, pas un installeur vierge. Effectuez une sauvegarde vérifiée et contrôlez la signature Ed25519 dans l'application avant installation.

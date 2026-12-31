@@ -61,6 +61,13 @@ from yelen_notes.models.entities_students import (
     StudentTransferRecord,
 )
 
+from yelen_notes.models.entities_conduct import (
+    ConductPeriodPolicy,
+    ConductPeriodValidator,
+    ConductCategory,
+    StudentConductEvent,
+)
+
 from yelen_notes.models.entities_finance import (
     AccountingEntry,
     FinanceCategory,

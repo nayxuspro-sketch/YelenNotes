@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% block title %}Conduite des élèves{% endblock %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+      <div class="text-uppercase small text-primary fw-semibold">Vie scolaire · Post-primaire & secondaire</div>
+      <h1 class="h3 mb-1">Suivi de la conduite</h1>
+      <p class="text-muted mb-0">Événements soumis à validation, barème transparent et note reportée au bulletin.</p>
+    </div>
+    <a class="btn btn-outline-secondary" href="{{ url_for('operations.absences_manage') }}">Suivi des absences</a>
+  </div>
+
+  <form method="get" class="card card-body mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-md-5"><label class="form-label" for="class_id">Classe</label>
+        <select class="form-select" name="class_id" id="class_id" required>
+          {% for item in classes %}<option value="{{ item.id }}" {% if selected_class and selected_class.id == item.id %}selected{% endif %}>{{ item.name }} · {{ item.school_year.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4"><label class="form-label" for="period_id">Période</label>
+        <select class="form-select" name="period_id" id="period_id" required>
+          {% for item in periods %}<option value="{{ item.id }}" {% if selected_period and selected_period.id == item.id %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3"><button class="btn btn-primary w-100">Afficher</button></div>
+    </div>
+    {% if not classes %}<div class="alert alert-info mt-3 mb-0">Aucune classe de post-primaire ou secondaire n'est disponible dans votre périmètre.</div>{% endif %}
+  </form>
+
+  {% if selected_class and selected_period %}
+  {% if can_configure %}
+  <div class="row g-4 mb-4">
+    <div class="col-xl-5">
+      <section class="card h-100">
+        <div class="card-header"><h2 class="h5 mb-0">Barème et validateurs · {{ selected_period.name }}</h2></div>
+        <div class="card-body">
+          <p class="small text-muted">Le barème est propre à cette période. Seuls les événements approuvés modifient la note; les points restent bornés par les limites configurées.</p>
+          <form method="post" class="row g-3">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="configure_policy"><input type="hidden" name="class_id" value="{{ selected_class.id }}"><input type="hidden" name="period_id" value="{{ selected_period.id }}">
+            <div class="col-sm-4"><label class="form-label">Note de départ</label><input class="form-control" type="number" min="0" max="1000" step="0.01" name="initial_score" value="{{ policy.initial_score if policy else '20' }}" required></div>
+            <div class="col-sm-4"><label class="form-label">Minimum</label><input class="form-control" type="number" min="0" max="1000" step="0.01" name="minimum_score" value="{{ policy.minimum_score if policy else '0' }}" required></div>
+            <div class="col-sm-4"><label class="form-label">Maximum</label><input class="form-control" type="number" min="0" max="1000" step="0.01" name="maximum_score" value="{{ policy.maximum_score if policy else '20' }}" required></div>
+            <div class="col-12"><label class="form-label">Personnes habilitées à valider</label>
+              <select class="form-select" name="validator_ids" multiple size="5" aria-describedby="validator-help">
+                {% for user in available_validators %}<option value="{{ user.id }}" {% if user.id in selected_validator_ids %}selected{% endif %}>{{ user.full_name or user.username }} · {{ user.username }}</option>{% endfor %}
+              </select><div id="validator-help" class="form-text">Sélectionnez une ou plusieurs personnes. Sans validateur configuré, les propositions restent en attente.</div>
+            </div>
+            <div class="col-12"><button class="btn btn-primary">Enregistrer le barème</button></div>
+          </form>
+        </div>
+      </section>
+    </div>
+    <div class="col-xl-7">
+      <section class="card h-100">
+        <div class="card-header"><h2 class="h5 mb-0">Motifs et points</h2></div>
+        <div class="card-body">
+          <div class="table-responsive mb-3"><table class="table table-sm align-middle"><thead><tr><th>Motif</th><th>Type</th><th>Points</th><th>Origine</th><th>Justification</th><th>État</th><th></th></tr></thead><tbody>
+          {% for category in categories %}<tr><td>{{ category.label }}</td><td>{{ 'Retenue' if category.kind == 'PENALTY' else 'Bonification' }}</td><td>{{ category.points }}</td><td>{{ {'MANUAL':'Manuel','ABSENCE':'Absence','RETARD':'Retard','BEHAVIOR':'Comportement'}[category.source_type] }}</td><td>{{ {'ANY':'Indifférente','JUSTIFIED':'Justifiée','UNJUSTIFIED':'Non justifiée'}[category.justification_filter] }}</td><td>{{ 'Actif' if category.active else 'Inactif' }}</td><td><button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillConductCategory({{ category.id }}, {{ category.label|tojson }}, '{{ category.kind }}', '{{ category.points }}', '{{ category.source_type }}', '{{ category.justification_filter }}', {{ 'true' if category.active else 'false' }})">Modifier</button></td></tr>{% else %}<tr><td colspan="7" class="text-muted">Aucun motif configuré.</td></tr>{% endfor %}
+          </tbody></table></div>
+          <form method="post" class="row g-2 border-top pt-3" id="category-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="save_category"><input type="hidden" name="class_id" value="{{ selected_class.id }}"><input type="hidden" name="period_id" value="{{ selected_period.id }}"><input type="hidden" name="category_id" id="category_id">
+            <div class="col-lg-4"><label class="form-label">Libellé</label><input class="form-control" name="label" id="category_label" maxlength="100" required></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Type</label><select class="form-select" name="kind" id="category_kind"><option value="PENALTY">Retenue</option><option value="BONUS">Bonification</option></select></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Points</label><input class="form-control" name="points" id="category_points" type="number" min="0.01" max="1000" step="0.01" required></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Origine</label><select class="form-select" name="source_type" id="category_source"><option value="MANUAL">Manuel</option><option value="ABSENCE">Absence</option><option value="RETARD">Retard</option><option value="BEHAVIOR">Comportement</option></select></div>
+            <div class="col-6 col-lg-2"><label class="form-label">Justification</label><select class="form-select" name="justification_filter" id="category_justification"><option value="ANY">Indifférente</option><option value="JUSTIFIED">Justifiée</option><option value="UNJUSTIFIED">Non justifiée</option></select></div>
+            <div class="col-auto"><input type="hidden" name="active" value="0"><div class="form-check mt-2"><input class="form-check-input" type="checkbox" name="active" id="category_active" value="1" checked><label class="form-check-label" for="category_active">Actif</label></div></div>
+            <div class="col-auto d-flex gap-2"><button class="btn btn-sm btn-primary">Enregistrer le motif</button><button class="btn btn-sm btn-outline-secondary" type="button" onclick="resetConductCategory()">Nouveau</button></div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-4"><div class="card h-100"><div class="card-body">
+      <h2 class="h5">Soumettre un événement</h2><p class="small text-muted">La soumission ne change pas la note tant qu'un validateur ne l'a pas approuvée.</p>
+      {% if can_submit %}
+      <form method="post" class="vstack gap-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="submit_event"><input type="hidden" name="class_id" value="{{ selected_class.id }}"><input type="hidden" name="period_id" value="{{ selected_period.id }}">
+        <div><label class="form-label">Élève</label><select class="form-select" name="enrollment_id" required><option value="">Choisir…</option>{% for enrollment in enrollments %}<option value="{{ enrollment.id }}">{{ enrollment.roll_number }} · {{ enrollment.student.full_name }}</option>{% endfor %}</select></div>
+        <div><label class="form-label">Motif</label><select class="form-select" name="category_id" required><option value="">Choisir…</option>{% for category in categories if category.active %}<option value="{{ category.id }}">{{ category.label }} · {{ '−' if category.kind == 'PENALTY' else '+' }}{{ category.points }}</option>{% endfor %}</select></div>
+        <div><label class="form-label">Date</label><input class="form-control" type="date" name="event_date" value="{{ today.isoformat() if today else '' }}" required></div>
+        <div><label class="form-label">Absence ou retard associé (si applicable)</label><select class="form-select" name="absence_record_id"><option value="">Aucun</option>{% for record in absences if record.id not in linked_absence_ids %}<option value="{{ record.id }}">{{ record.event_date }} · {{ record.enrollment.student.full_name }} · {{ 'Absence' if record.event_type == 'ABSENCE' else 'Retard' }} · {{ 'justifiée' if record.justified else 'non justifiée' }}</option>{% endfor %}</select><div class="form-text">Le motif choisi doit correspondre au type et au statut de justification de l'enregistrement.</div></div>
+        <div><label class="form-label">Précisions (facultatif)</label><textarea class="form-control" name="description" rows="2" maxlength="500"></textarea></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="refer_to_council" value="1" id="refer_to_council"><label class="form-check-label" for="refer_to_council">Soumettre aussi au conseil de discipline</label></div>
+        <button class="btn btn-primary">Envoyer pour validation</button>
+      </form>
+      {% else %}<div class="alert alert-warning mb-0">Vous n'avez pas le droit de soumettre des événements.</div>{% endif %}
+    </div></div></div>
+    <div class="col-lg-8"><div class="card h-100"><div class="card-header"><h2 class="h5 mb-0">Notes de conduite · {{ selected_period.name }}</h2></div><div class="table-responsive"><table class="table table-hover align-middle mb-0"><thead><tr><th>Élève</th><th>Départ</th><th>Retenues</th><th>Ajouts</th><th>Note</th></tr></thead><tbody>
+      {% for enrollment in enrollments %}{% set result = scores[enrollment.id] %}<tr><td>{{ enrollment.roll_number }} · {{ enrollment.student.full_name }}</td><td>{{ result.initial }}</td><td class="text-danger">−{{ result.penalties }}</td><td class="text-success">+{{ result.bonuses }}</td><td class="fw-bold">{{ result.score }}</td></tr>{% else %}<tr><td colspan="5" class="text-center text-muted py-4">Aucun élève inscrit actif dans cette classe.</td></tr>{% endfor %}
+    </tbody></table></div><div class="card-footer small text-muted">Note calculée avec les seuls événements approuvés et bornée par le barème de la période.</div></div></div>
+  </div>
+
+  <section class="card"><div class="card-header"><h2 class="h5 mb-0">Événements, validation et conseil de discipline</h2></div><div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Date / élève</th><th>Motif</th><th>Points</th><th>Suivi</th><th>État</th><th>Traitement</th></tr></thead><tbody>
+    {% for event in events %}<tr>
+      <td>{{ event.event_date }}<br><span class="small text-muted">{{ event.enrollment.student.full_name }}</span></td>
+      <td>{{ event.category.label }}{% if event.description %}<div class="small text-muted">{{ event.description }}</div>{% endif %}{% if event.absence_record %}<div class="small text-muted">Lié à {{ 'l’absence' if event.absence_record.event_type == 'ABSENCE' else 'un retard' }} du {{ event.absence_record.event_date }}</div>{% endif %}</td>
+      <td class="{{ 'text-danger' if event.kind_snapshot == 'PENALTY' else 'text-success' }}">{{ '−' if event.kind_snapshot == 'PENALTY' else '+' }}{{ event.points_snapshot }}</td>
+      <td>{% if event.council_status == 'REFERRED' %}<span class="badge text-bg-warning">À examiner au conseil</span>{% elif event.council_status == 'DECIDED' %}<span class="badge text-bg-info">Décision enregistrée</span><div class="small">{{ event.council_decision_note }}</div>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+      <td>{% if event.status == 'PENDING' %}<span class="badge text-bg-warning">En attente</span>{% elif event.status == 'APPROVED' %}<span class="badge text-bg-success">Approuvé</span>{% else %}<span class="badge text-bg-secondary">Refusé</span>{% endif %}{% if event.validation_note %}<div class="small text-muted">{{ event.validation_note }}</div>{% endif %}</td>
+      <td style="min-width:230px">
+        {% if can_validate and event.status == 'PENDING' %}<form method="post" class="d-flex gap-1 mb-2"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="class_id" value="{{ selected_class.id }}"><input type="hidden" name="period_id" value="{{ selected_period.id }}"><input type="hidden" name="event_id" value="{{ event.id }}"><input class="form-control form-control-sm" name="validation_note" placeholder="Note (facultatif)"><button class="btn btn-sm btn-success" name="action" value="approve">Valider</button><button class="btn btn-sm btn-outline-danger" name="action" value="reject">Refuser</button></form>{% endif %}
+        {% if can_validate and event.council_status == 'REFERRED' %}<form method="post" class="d-flex gap-1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="class_id" value="{{ selected_class.id }}"><input type="hidden" name="period_id" value="{{ selected_period.id }}"><input type="hidden" name="event_id" value="{{ event.id }}"><input class="form-control form-control-sm" name="council_decision_note" placeholder="Décision du conseil" required><button class="btn btn-sm btn-outline-primary" name="action" value="decide_council">Enregistrer décision</button></form>{% endif %}
+        {% if (not can_validate or (event.status != 'PENDING' and event.council_status != 'REFERRED')) %}<span class="small text-muted">—</span>{% endif %}
+      </td>
+    </tr>{% else %}<tr><td colspan="6" class="text-center text-muted py-4">Aucun événement de conduite pour cette période.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+  {% endif %}
+</div>
+<script>
+function fillConductCategory(id, label, kind, points, source, justification, active) {
+  document.getElementById('category_id').value = id;
+  document.getElementById('category_label').value = label;
+  document.getElementById('category_kind').value = kind;
+  document.getElementById('category_points').value = points;
+  document.getElementById('category_source').value = source;
+  document.getElementById('category_justification').value = justification;
+  document.getElementById('category_active').checked = active;
+  document.getElementById('category-form').scrollIntoView({behavior:'smooth', block:'center'});
+}
+function resetConductCategory() {
+  document.getElementById('category-form').reset();
+  document.getElementById('category_id').value = '';
+  document.getElementById('category_active').checked = true;
+}
+</script>
+{% endblock %}

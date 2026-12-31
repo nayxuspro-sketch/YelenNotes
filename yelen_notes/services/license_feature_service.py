@@ -222,6 +222,7 @@ _ENDPOINT_FEATURES: dict[str, str] = {
     "operations.finance_schedules_manage": "accounting.fee_categories",
     "operations.student_payment_record": "accounting.payments",
     "operations.student_payment_receipt": "accounting.payments",
+    "conduct.index": "absences.register",
     "reports.period_releve": "bulletins_results.releves",
     "reports.period_releve_pdf": "bulletins_results.releves",
     "reports.period_releve_excel": "bulletins_results.releves",

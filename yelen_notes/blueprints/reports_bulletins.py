@@ -7,6 +7,8 @@ from yelen_notes.blueprints.reports_context import (
     _select_context,
     synthesize_french_bulletin_audio_for_route as synthesize_french_bulletin_audio,
 )
+from yelen_notes.models import ConductPeriodPolicy
+from yelen_notes.services.conduct_service import conduct_score, is_supported_conduct_class
 
 
 def _build_bulletin_audio_summary(
@@ -46,9 +48,38 @@ def _build_bulletin_audio_summary(
     return " ".join(parts)[:MAX_BULLETIN_AUDIO_CHARS]
 
 
+def _bulletin_conduct_context(enrollment_ids, periods, selected_period=None):
+    """Prépare les notes approuvées de conduite sans inclure les événements en attente."""
+    result = {}
+    for enrollment_id in enrollment_ids:
+        if selected_period is not None:
+            policy = ConductPeriodPolicy.query.filter_by(period_id=selected_period.id).first()
+            if policy:
+                result[enrollment_id] = {
+                    "period": conduct_score(enrollment_id, selected_period.id),
+                    "period_name": selected_period.name,
+                    "maximum": policy.maximum_score,
+                    "annual": [],
+                }
+            continue
+        period_rows = []
+        for period in periods or []:
+            policy = ConductPeriodPolicy.query.filter_by(period_id=period.id).first()
+            if policy:
+                period_rows.append({
+                    "name": period.short_code or period.name,
+                    "score": conduct_score(enrollment_id, period.id),
+                    "maximum": policy.maximum_score,
+                })
+        if period_rows:
+            result[enrollment_id] = {"period": None, "annual": period_rows}
+    return result
+
+
 @reports_bp.route("/resultats/bulletins")
 @permission_required("bulletins.view", module="bulletins")
 def bulletins_center():
+
     if is_strictly_scoped_parent(current_user):
         return redirect(url_for("operations.parent_portal"))
     selected_year, classes, periods, selected_class, selected_period = _select_context()
@@ -82,6 +113,13 @@ def bulletins_center():
             general_scale=bulletin_results.general_scale,
         )
 
+    conduct_summaries = _bulletin_conduct_context(
+        [row.enrollment.id for row in (bulletin_results.active_rows if bulletin_results else [])]
+        if selected_class and is_supported_conduct_class(selected_class) else [],
+        annual_results.periods if scope == "ANNUEL" and annual_results else periods,
+        selected_period if scope == "PERIODE" else None,
+    )
+
     return render_template(
         "reports/bulletins.html",
         settings=settings,
@@ -95,6 +133,7 @@ def bulletins_center():
         annual_results=annual_results,
         preview_enrollment_id=preview_enrollment_id,
         audio_summary=audio_summary,
+        conduct_summaries=conduct_summaries,
         can_generate_bulletin_audio=has_permission(current_user, "bulletins.print"),
         can_manage_bulletin_keys=is_super_admin(current_user),
     )
